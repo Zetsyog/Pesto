@@ -431,7 +431,7 @@ void TpzTilingPass::codegen(Bundle &bundle, std::vector<pesto::pass::ptile::Clas
 
 			std::string stmtStr = nameHelper.outerForLBName() + " = 0;";
 			stmtStr += nameHelper.outerForUBName() + " = ";
-			stmtStr += std::string() + "ceild((" + max_str + ") - (" + min_str + ")";
+			stmtStr += std::string() + "ceild((" + max_str + ") - (" + min_str + ") + 1";
 			stmtStr += ", " + nameHelper.divName() + ") - 1;";
 			stmtStr += nthreadsName + " = omp_get_max_threads();";
 
@@ -567,7 +567,7 @@ void TpzTilingPass::codegen(Bundle &bundle, std::vector<pesto::pass::ptile::Clas
 
 			// inner tile offset
 			stmtStr += offsetName + " = max(";
-			stmtStr += "floord((" + nameHelper.innerForUBName() + " - " + nameHelper.innerForLBName() + ") - " +
+			stmtStr += "floord((" + nameHelper.innerForUBName() + " - " + nameHelper.innerForLBName() + " + 1) - " +
 					   "DIV0" + ", 2)";
 			stmtStr += ", 0);";
 
