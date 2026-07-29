@@ -238,18 +238,19 @@ void TpzTilingPass::tileClastFor(Bundle &bundle, struct clast_for *clastFor, pes
 
 	isl_set *innerDomain = this->computeInnerDomain(*clastIR, clastTilingPairs);
 	
+	// PHIL: commented by me
 	// Rename scattering dimensions to t2/t4/t6 once, before both codegen (which
 	// emits the gen_maxcut comment) and Trahrhe header generation consume the
 	// domain. The multi-statement domain reconstruction (PickMax + convex_hull)
 	// can leave the innermost dimension anonymous (printed as i2); Trahrhe writes
 	// these names with fputs and segfaults on a null one.
-	{
+	/*{
 		int nd = isl_set_dim(innerDomain, isl_dim_set);
 		for (int i = 0; i < nd; i++) {
 			std::string nm = "t" + std::to_string(2 * (i + 1)); // t2, t4, t6
 			innerDomain = isl_set_set_dim_name(innerDomain, isl_dim_set, i, nm.c_str());
 		}
-	}
+	} */
 
 // isl_printer_print_set asserts on a null tuple name; the PickMax
 	// reconstruction cleared it. Give the domain a tuple name.
@@ -829,8 +830,7 @@ void TpzTilingPass::codegen(Bundle &bundle, std::vector<pesto::pass::ptile::Clas
 	}
 }
 
-__isl_give isl_set *TpzTilingPass::computeInnerDomain(pesto::ir::ClastIR &clastIR,
-													  std::vector<ptile::ClastTilingPair> &clastTilingPairs) {
+__isl_give isl_set *TpzTilingPass::computeInnerDomain(pesto::ir::ClastIR &clastIR, std::vector<ptile::ClastTilingPair> &clastTilingPairs) {
 
 	CloogProgram *cloogProgram = clastIR.getCloogProgram();
 	struct clast_for *rootFor = clastTilingPairs[0].innerFor;
@@ -957,7 +957,7 @@ __isl_give isl_set *TpzTilingPass::computeInnerDomain(pesto::ir::ClastIR &clastI
 	}
 
 	logger->debug("innerDomain dims: {} tiling levels: {}", isl_set_dim(set, isl_dim_set), clastTilingPairs.size());
-
+	
 	for (size_t i = 0; i < clastTilingPairs.size(); ++i) {
 		ptile::ClastTilingPair &pair = clastTilingPairs[i];
 		set = isl_set_set_dim_name(set, isl_dim_set, i, pair.innerFor->iterator);
