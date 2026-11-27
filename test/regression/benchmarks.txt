@@ -50,7 +50,7 @@ polybench  stencils/jacobi-2d                  trapezoidal  default pluto-like t
 polybench  stencils/seidel-2d                  trapezoidal  default pluto-like tpz  handtuned   pluto 
 polybench  linear-algebra/blas/symm            trapezoidal  default pluto-like tpz  handtuned   pluto 
 polybench  linear-algebra/solvers/lu           trapezoidal  default pluto-like tpz  handtuned   pluto 
-polybench  linear-algebra/solvers/cholesky     trapezoidal  default pluto-like tpz  handtuned   pluto 
+polybench  linear-algebra/solvers/cholesky     trapezoidal  default pluto-like                  pluto  # handtuned and tpz need patch to work
 polybench  medley/nussinov                     trapezoidal  default pluto-like      handtuned   # tpz not supported, pluto is incorrect
 polybench  linear-algebra/solvers/trisolv      trapezoidal  default pluto-like                  pluto # tpz and handtuned needs patch to work
 

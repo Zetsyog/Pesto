@@ -60,6 +60,7 @@ externalproject_add(
     --prefix=${BARVINOK_INSTALL_DIR}
     --with-isl=system --with-isl-prefix=${ISL_PREFIX}/install
     --with-polylib=system --with-polylib-prefix=${POLYLIB_PREFIX}/install
+    --with-ntl=system --with-ntl-prefix=${NTL_PREFIX}
     --with-pet=no
     --with-glpk=no
     --disable-shared-barvinok
