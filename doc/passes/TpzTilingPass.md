@@ -10,12 +10,31 @@ Trapezoidal tiling (`isl-tpz-tiling`).
             "uuid": "isl-tpz-tiling",
             "useMinVolume": false,
             "tileReduction": true,
+            "reductionExtent": "auto",
             "clast": { "codegenContext": 0 }
         },
         ...
     ]
 }
 ```
+
+### `reductionExtent`
+
+How the domain counted by Trahrhe bounds the reduction dimension `t_red`. The
+same domain sets the slice bounds, so it decides both load balance and
+correctness.
+
+- `"auto"` (default): the deepest statements' real extent (e.g. `0 <= t3 < t2`)
+  when the reduction is non-empty at every outer point, as on nw and sw.
+  Otherwise `0 <= t_red <= t_outer`.
+- `"tight"`: always the real extent. Slices are better balanced, but where the
+  reduction is empty the outer points are dropped: on cholesky this loses the
+  `t2 = 0` column and gives wrong results. The pass warns in that case and
+  suggests `"auto"` or `"wide"`. lu, mcc, and PolyBench nussinov also trigger
+  the warning, yet are correct with `"tight"`.
+- `"wide"`: always `0 <= t_red <= t_outer`.
+
+Any other value is an error.
 
 ### `clast`
 
