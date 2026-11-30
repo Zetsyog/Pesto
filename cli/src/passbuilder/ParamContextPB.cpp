@@ -20,15 +20,9 @@ ParamContextPB::~ParamContextPB() {}
 std::unique_ptr<pesto::pass::IPass> ParamContextPB::build(PassManagerBuilder &builder, const json &j) {
 	(void)builder;
 
+	checkKeys(getID(), j, {"value"});
 	if (!j.contains("value")) {
-		logger->error("Missing option \"value\" for ParamContextPass");
-		throw std::invalid_argument("Missing option \"value\" for ParamContextPass");
-	}
-
-	for (auto &[key, val] : j.items()) {
-		if (key != "uuid" && key != "value") {
-			logger->warn("Unknown option {} in param-context pass. Ignoring.", key.c_str());
-		}
+		configError(getID(), "option 'value' is required");
 	}
 
 	auto pass = std::make_unique<pesto::pass::ParamContextPass>(parseParamConstraint(j["value"], "value", *logger));

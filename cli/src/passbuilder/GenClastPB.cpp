@@ -28,7 +28,6 @@ std::unique_ptr<pesto::pass::IPass> GenClastPB::build(PassManagerBuilder &builde
 void GenClastPB::configure(pass::GenClastPass &passRef, const json &j) {
 	auto *pass = &passRef;
 
-	// TODO: cleaner parsing
 	for (auto &[key, val] : j.items()) {
 		// ignore uuid
 		if (key == "uuid") {
@@ -161,7 +160,7 @@ void GenClastPB::configure(pass::GenClastPass &passRef, const json &j) {
 			continue;
 		}
 
-		logger->error("Invalid option: {}", key.c_str());
-		throw std::invalid_argument("Invalid option: " + key);
+		configError(j.contains("uuid") && j["uuid"].is_string() ? j["uuid"].get<std::string>() : getID(),
+					"unknown option '" + key + "'");
 	}
 }

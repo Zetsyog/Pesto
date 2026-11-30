@@ -27,39 +27,23 @@ std::unique_ptr<pesto::pass::IPass> TpzTilingPB::build(PassManagerBuilder &build
 		if (key == "uuid") {
 			continue;
 		} else if (key == "useMinVolume") {
-			if (!val.is_boolean()) {
-				logger->warn("Option {} must be a boolean. Ignoring.", key.c_str());
-				continue;
-			}
-			pass->setUseMinVolume(val.get<bool>());
+			pass->setUseMinVolume(getBool(getID(), key, val));
 		} else if (key == "reductionTileAboveGap") {
-			if (!val.is_boolean()) {
-				logger->warn("Option {} must be a boolean. Ignoring.", key.c_str());
-				continue;
-			}
-			pass->setReductionAboveGap(val.get<bool>());
+			pass->setReductionAboveGap(getBool(getID(), key, val));
 		} else if (key == "tileReduction") {
-			if (!val.is_boolean()) {
-				logger->warn("Option {} must be a boolean. Ignoring.", key.c_str());
-				continue;
-			}
-			pass->setTileReduction(val.get<bool>());
+			pass->setTileReduction(getBool(getID(), key, val));
 		} else if (key == "reductionExtent") {
-			const std::string v = val.is_string() ? val.get<std::string>() : std::string();
+			const std::string v = getEnum(getID(), key, val, {"tight", "auto", "wide"});
 			if (v == "tight") {
 				pass->setReductionExtent(TpzTilingPass::ReductionExtent::Tight);
 			} else if (v == "auto") {
 				pass->setReductionExtent(TpzTilingPass::ReductionExtent::Auto);
-			} else if (v == "wide") {
-				pass->setReductionExtent(TpzTilingPass::ReductionExtent::Wide);
 			} else {
-				logger->error("Option {} must be \"tight\", \"auto\" or \"wide\".", key.c_str());
-				throw std::invalid_argument("'reductionExtent' must be \"tight\", \"auto\" or \"wide\"");
+				pass->setReductionExtent(TpzTilingPass::ReductionExtent::Wide);
 			}
 		} else if (key == "clast") {
 			if (!val.is_object()) {
-				logger->error("'clast' attribute must be an object.");
-				throw std::invalid_argument("'clast' attribute must be an object");
+				configError(getID(), "option 'clast' must be a JSON object");
 			}
 			auto clastPB = builder.getPassBuilder(GenClastPB::getID());
 			if (!clastPB.has_value()) {
@@ -69,7 +53,8 @@ std::unique_ptr<pesto::pass::IPass> TpzTilingPB::build(PassManagerBuilder &build
 			// Apply on the preset pass so defaults not given in 'clast' are kept.
 			static_cast<GenClastPB &>(clastPB->get()).configure(pass->getGenClastPass(), val);
 		} else {
-			logger->warn("Unknown option {}. Ignoring.", key.c_str());
+			checkKeys(getID(), j,
+					  {"useMinVolume", "reductionTileAboveGap", "tileReduction", "reductionExtent", "clast"});
 		}
 	}
 

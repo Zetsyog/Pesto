@@ -5,7 +5,9 @@
  * Copyright (c) 2024 Clément Rossetti
  */
 
+#include <algorithm>
 #include <fstream>
+#include <vector>
 #include <iostream>
 
 #include <pesto/PassBuilder.hpp>
@@ -78,6 +80,15 @@ std::unique_ptr<pesto::PassManager> PassManagerBuilder::build(std::string path) 
 	std::unique_ptr<PassManager> pm = std::make_unique<PassManager>();
 
 	try {
+		if (!j.is_object()) {
+			throw std::invalid_argument("The configuration must be a JSON object with a 'passes' array");
+		}
+		for (auto &[key, val] : j.items()) {
+			(void)val;
+			if (key != "passes") {
+				throw std::invalid_argument("Unknown top-level configuration key '" + key + "' (only 'passes' is allowed)");
+			}
+		}
 		if (!j.at("passes").is_array()) {
 			throw std::invalid_argument("Configuration field 'passes' must be an array");
 		}
@@ -102,14 +113,23 @@ bool PassManagerBuilder::hasPassBuilder(std::string uuid) {
 
 std::unique_ptr<pesto::pass::IPass> PassManagerBuilder::buildPass(const json &j) {
 	// Build a pass from a JSON object
-	if (j.contains("uuid") == false) {
-		throw std::invalid_argument("Each pass must contain a uuid field");
+	if (!j.is_object() || !j.contains("uuid") || !j["uuid"].is_string()) {
+		throw std::invalid_argument("Each pass must be a JSON object with a string 'uuid' field");
 	}
 	std::string uuid = j["uuid"];
 	auto builder = this->getPassBuilder(uuid);
 	if (!builder.has_value()) {
-		logger->error("Could not find pass builder with uuid {}", uuid.c_str());
-		throw std::runtime_error("Parsing error: unknown pass uuid");
+		std::vector<std::string> ids;
+		for (auto &[id, pb] : builders) {
+			(void)pb;
+			ids.push_back(id);
+		}
+		std::sort(ids.begin(), ids.end());
+		std::string known;
+		for (auto &id : ids) {
+			known += (known.empty() ? "" : ", ") + id;
+		}
+		throw std::invalid_argument("Unknown pass uuid '" + uuid + "' (known: " + known + ")");
 	}
 
 	std::unique_ptr<pesto::pass::IPass> pass = builder->get().build(*this, j);
