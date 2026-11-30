@@ -1516,8 +1516,16 @@ __isl_give isl_set *TpzTilingPass::computeInnerDomain(pesto::ir::ClastIR &clastI
 		// The intersection below also constrains the outer dims: cholesky's
 		// finalisations sit at t2 = 0, where its reduction 0 <= t3 < t2 is
 		// empty, so intersecting drops t2 = 0 and the gap starts at t1 = 3.
-		// Keep the real extent only where the reduction covers the whole
-		// outer domain (nw); otherwise fall back to the interval below.
+		// reductionExtent picks the trade-off:
+		//  - wide:  never intersect, use the interval below;
+		//  - auto:  intersect only where the reduction covers the whole outer
+		//           domain (nw), fall back to the interval otherwise;
+		//  - tight: always intersect, and warn when that drops outer points.
+		if (nRed > 0 && dp.acc && this->reductionExtent_ == ReductionExtent::Wide) {
+			logger->debug("inner domain: reductionExtent=wide, using 0 <= t_red <= t_outer");
+			isl_set_free(dp.acc);
+			dp.acc = nullptr;
+		}
 		if (nRed > 0 && dp.acc) {
 			isl_set *deepOuter = isl_set_project_out(isl_set_copy(dp.acc), isl_dim_set, nOuter, maxDim - nOuter);
 			isl_set *outerNoName = isl_set_set_tuple_name(isl_set_copy(outer), nullptr);
@@ -1530,10 +1538,17 @@ __isl_give isl_set *TpzTilingPass::computeInnerDomain(pesto::ir::ClastIR &clastI
 			isl_set_free(deepOuter);
 			isl_set_free(outerNoName);
 			if (covers != isl_bool_true) {
-				logger->debug("inner domain: the reduction is empty on part of the outer domain, "
-							  "using 0 <= t_red <= t_outer");
-				isl_set_free(dp.acc);
-				dp.acc = nullptr;
+				if (this->reductionExtent_ == ReductionExtent::Tight) {
+					logger->warn("reductionExtent=tight: the reduction is empty on part of the outer domain, "
+								 "so the tight extent drops those points and the generated code may miss "
+								 "iterations (cholesky's t2 = 0 column). Use \"reductionExtent\": \"auto\" or "
+								 "\"wide\".");
+				} else {
+					logger->debug("inner domain: the reduction is empty on part of the outer domain, "
+								  "using 0 <= t_red <= t_outer");
+					isl_set_free(dp.acc);
+					dp.acc = nullptr;
+				}
 			}
 		}
 		// Re-add the reduction dim with its own bounds: 0 <= t_red <= t_{nOuter-1}.

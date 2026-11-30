@@ -440,6 +440,9 @@ Solved since the 2026-11-27 probe:
   statements beside the reduction, which then ran once per z tile. And the
   sqrt ran after both fronts of a slice, after reads of it in the same slice.
   It now runs inside the front, guarded on its scattered point coordinate.
+  The reduction extent is the `reductionExtent` option of TpzTiling: the
+  default `auto` uses the wide extent on cholesky, lu, mcc, and PolyBench
+  nussinov, where `tight` (the previous behaviour) may balance slices better.
 - NPDP triang (`handtuned`), after this probe: the scop had two top-level
   loops, and TpzTiling tiles only one. The kernel (NPDP_Bench `f9c9f60`) now
   keeps every scop statement on the same `gap` range. TpzTiling now rejects

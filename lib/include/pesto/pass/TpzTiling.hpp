@@ -77,6 +77,18 @@ class TpzTilingPass : public IPass {
 		this->tileReduction_ = v;
 	}
 
+	/**
+	 * How the inner domain bounds the reduction dimension.
+	 * Tight: intersect with the deepest statements' domain (best balance, but
+	 *        drops outer points where the reduction is empty: wrong on cholesky).
+	 * Auto:  tight when the reduction covers the outer domain, wide otherwise.
+	 * Wide:  always 0 <= t_red <= t_outer.
+	 */
+	enum class ReductionExtent { Tight, Auto, Wide };
+	void setReductionExtent(ReductionExtent v) {
+		this->reductionExtent_ = v;
+	}
+
 	/** Clast generation used before tiling (preset with optFirstLevel=-1, optLastLevel=1). */
 	GenClastPass &getGenClastPass() {
 		return *this->genClastPass;
@@ -132,6 +144,8 @@ class TpzTilingPass : public IPass {
 	std::optional<bool> reductionAboveGap_; // non renseigné = automatique
 
 	bool tileReduction_ = true;
+
+	ReductionExtent reductionExtent_ = ReductionExtent::Auto;
 
 	bool isCanonicalLayout(__isl_keep isl_union_set *deltas);
 
