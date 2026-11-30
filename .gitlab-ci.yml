@@ -10,16 +10,27 @@ stages:
   - test
   - package
   - release
+variables:
+  # Selectable in the "Run pipeline" form. The workflow rules switch scheduled and
+  # tag pipelines to large; a variable set in the form or on a schedule wins.
+  PESTO_BENCH_DATASET:
+    value: "medium"
+    options: ["small", "medium", "large"]
+    description: "Benchmark dataset of test:compiler-regressions"
 workflow:
   rules:
     # MR to main → normal CI
     - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main"
-    # scheduled pipelines → allowed
+    # scheduled pipelines (weekly) → allowed, large regressions
     - if: $CI_PIPELINE_SOURCE == "schedule"
+      variables:
+        PESTO_BENCH_DATASET: "large"
     # optional: manual runs
     - if: $CI_PIPELINE_SOURCE == "web"
     # release tags (see doc/releasing.md)
     - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+(-rc\.\d+)?$/
+      variables:
+        PESTO_BENCH_DATASET: "large"
     - when: never
 
 build:pesto:
@@ -36,7 +47,7 @@ build:pesto:
   variables:
     PESTO_CMAKE_ARGS: >-
       -DCMAKE_BUILD_TYPE=Debug -DPESTO_ENABLE_SANITIZERS=ON
-      -DPESTO_ENABLE_BENCHMARKS=OFF -DPESTO_BENCH_DATASET=large
+      -DPESTO_ENABLE_BENCHMARKS=OFF
       -DPESTO_REGRESSION_ARTIFACT_DIR=/regression-artifacts
     # The test directory is EXCLUDE_FROM_ALL: name the unit-test binary explicitly.
     PESTO_BUILD_TARGETS: "pesto-cli pesto_gtest"
@@ -66,19 +77,24 @@ build:pesto:
       docker pull $DOCKER_IMAGE
 test:compiler-regressions:
   extends: .test
+  # Headroom for the large dataset, which can get close to or exceed one hour.
+  timeout: 3h
   script:
     - |
       mkdir -p compiler-regressions
+      # Only the dataset is reconfigured (pesto is not rebuilt), so the image does
+      # not depend on the pipeline type.
       # --parallel matches the runner's 4 CPUs: bench cases run their kernels on
       # up to 4 OpenMP threads, and oversubscribing the runner made the ASan
       # builds of the large dataset time out.
       # Only failed cases are kept: every case directory holds binaries and
       # multi-megabyte result dumps, and all of them together exceed the
       # artifact size limit (413). Big dumps of the failed ones are compressed.
-      docker run --rm \
+      docker run --rm -e PESTO_BENCH_DATASET \
         -v "$CI_PROJECT_DIR/compiler-regressions:/regression-artifacts" \
         "$DOCKER_IMAGE" \
         sh -c '
+          cmake -S . -B build -DPESTO_BENCH_DATASET="$PESTO_BENCH_DATASET" || exit 1;
           ctest --test-dir build --output-on-failure --parallel 4 -L "workflow|regression";
           status=$?;
           for result in /regression-artifacts/*/result.txt; do
@@ -92,9 +108,10 @@ test:compiler-regressions:
     paths:
       - compiler-regressions/
     expire_in: 1 week
-# Every PolyBench/NPDP kernel through every pipeline, on the medium dataset to
-# keep it fast (only the dataset is reconfigured: pesto is not rebuilt); report only, never a
-# merge gate (allowlisted pairs already run in test:compiler-regressions).
+# Every PolyBench/NPDP kernel through every pipeline, always on the medium dataset
+# to keep it fast, even in large pipelines (only the dataset is reconfigured: pesto
+# is not rebuilt); report only, never a merge gate (allowlisted pairs already run
+# in test:compiler-regressions).
 test:bench-probe:
   extends: .test
   rules:

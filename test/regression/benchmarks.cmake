@@ -54,7 +54,7 @@ set(PESTO_BENCH_PIPELINES default pluto-like algebraic hybrid tpz)
 
 set(PESTO_BENCH_DATASETS small medium large)
 set(PESTO_BENCH_DATASET
-	large
+	medium
 	CACHE STRING "Problem sizes of the benchmark regressions and probe (small, medium, large)"
 )
 set_property(CACHE PESTO_BENCH_DATASET PROPERTY STRINGS ${PESTO_BENCH_DATASETS})

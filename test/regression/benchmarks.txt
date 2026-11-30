@@ -13,7 +13,7 @@
 #   "pluto" cases are only registered when PESTO_BENCH_POLYCC is set.
 # * Leaving a likely pipeline out of the tested ones needs a reason in a trailing
 #   comment. Promote a pipeline once the probe report shows it passing.
-# * PESTO_BENCH_DATASET (small, medium, large; default large) sets the problem sizes.
+# * PESTO_BENCH_DATASET (small, medium, large; default medium) sets the problem sizes.
 #
 # Add a kernel: add a row. Stop testing a pair: drop the pipeline from its row and
 # say why.
