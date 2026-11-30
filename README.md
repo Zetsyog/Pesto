@@ -281,3 +281,9 @@ cmake --build build -j
 - Commit message conventions, template and hook: [doc/contributing.md](doc/contributing.md).
 - Cutting a release, the release artifacts, and building the offline source tarball:
   [doc/releasing.md](doc/releasing.md).
+
+## License
+
+Pesto is under the [MIT license](LICENSE). The `pesto` executable statically links
+GPL and LGPL libraries (barvinok, CLooG, candl, ...), which matters when you
+redistribute binaries: see [THIRD_PARTY.md](THIRD_PARTY.md).
