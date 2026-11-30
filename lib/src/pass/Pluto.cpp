@@ -246,24 +246,44 @@ int PlutoPass::findParallelDim(isl_ctx *ctx, osl_scop_p scop, __isl_keep isl_uni
 		p = isl_printer_set_output_format(p, ISL_FORMAT_ISL);
 		p = isl_printer_print_map(p, D);
 		char *s = isl_printer_get_str(p);
-		logger->warn("scattering deps:\n{}", s);
+		logger->debug("scattering deps:\n{}", s);
 		free(s);
 		isl_printer_free(p);
 	}
 
 	for (int d = 0; d < ndim && found < 0; d++) {
-		/* (a) real loop? */
-		isl_set *proj = isl_set_copy(range);
-		if (d + 1 < ndim) {
-			proj = isl_set_project_out(proj, isl_dim_set, d + 1, ndim - d - 1);
-		}
-		if (d > 0) {
-			proj = isl_set_project_out(proj, isl_dim_set, 0, d);
-		}
-		isl_bool single = isl_set_is_singleton(proj);
-		isl_set_free(proj);
-		if (single != isl_bool_false) {
-			logger->warn("  dim {} (t{}): scalar, skipped", d, d + 1);
+		/* (a) real loop? A dim is a loop only if some statement iterates over it.
+		 * Testing the range of all statements together is wrong: a sequence dim
+		 * (durbin: 0 for the statements before the loop, 1 for the loop body) has
+		 * several values overall but one per statement. It was taken for a loop,
+		 * no dependence is carried "at" it, and the whole scop was run in parallel. */
+		struct LoopProbe {
+			int d;
+			bool loop;
+		} lp{d, false};
+		isl_union_map_foreach_map(
+			schedProj,
+			+[](__isl_take isl_map *m, void *user) -> isl_stat {
+				auto *lp = static_cast<LoopProbe *>(user);
+				isl_set *r = isl_map_range(m);
+				int n = isl_set_dim(r, isl_dim_set);
+				if (lp->d < n) {
+					if (lp->d + 1 < n) {
+						r = isl_set_project_out(r, isl_dim_set, lp->d + 1, n - lp->d - 1);
+					}
+					if (lp->d > 0) {
+						r = isl_set_project_out(r, isl_dim_set, 0, lp->d);
+					}
+					if (isl_set_is_singleton(r) == isl_bool_false) {
+						lp->loop = true;
+					}
+				}
+				isl_set_free(r);
+				return isl_stat_ok;
+			},
+			&lp);
+		if (!lp.loop) {
+			logger->debug("  dim {} (t{}): scalar, skipped", d, d + 1);
 			continue;
 		}
 
@@ -276,21 +296,11 @@ int PlutoPass::findParallelDim(isl_ctx *ctx, osl_scop_p scop, __isl_keep isl_uni
 			}
 			carried = isl_map_order_lt(carried, isl_dim_in, d, isl_dim_out, d);
 
-			if (d == 3) {
-				isl_printer *p = isl_printer_to_str(ctx);
-				p = isl_printer_set_output_format(p, ISL_FORMAT_ISL);
-				p = isl_printer_print_map(p, carried);
-				char *s = isl_printer_get_str(p);
-				logger->warn("carried at d=3:\n{}", s);
-				free(s);
-				isl_printer_free(p);
-			}
-
 			parallel = (isl_map_is_empty(carried) == isl_bool_true);
 			isl_map_free(carried);
 		}
 
-		logger->warn("  dim {} (t{}): loop, {}", d, d + 1, parallel ? "PARALLEL" : "carries dependences");
+		logger->debug("  dim {} (t{}): loop, {}", d, d + 1, parallel ? "PARALLEL" : "carries dependences");
 		if (parallel) {
 			found = d;
 		}
@@ -341,7 +351,7 @@ pesto::Bundle PlutoPass::apply(pesto::Bundle &&bundle) {
 
 	osl_loop_p ll = (osl_loop_p)osl_generic_lookup(c_scop->extension, OSL_URI_LOOP);
 	if (ll == nullptr) {
-		logger->warn("pluto: no loop extension — no parallel loop was recorded");
+		logger->info("pluto: no loop extension — no parallel loop was recorded");
 	} else {
 		for (osl_loop_p l = ll; l != NULL; l = l->next) {
 			logger->info("pluto: loop iter='{}' directive={} nb_stmts={}", l->iter, l->directive, l->nb_stmts);
