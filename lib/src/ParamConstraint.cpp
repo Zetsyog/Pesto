@@ -95,8 +95,7 @@ std::vector<ParamRow> exprRows(const std::vector<std::string> &names, const std:
 	};
 
 	if (set == nullptr) {
-		fail("cannot parse it (unknown parameter or invalid isl syntax); scop parameters are " +
-			 paramTuple(names));
+		fail("cannot parse it (unknown parameter or invalid isl syntax); scop parameters are " + paramTuple(names));
 	}
 	if ((int)isl_set_dim(set, isl_dim_param) != (int)names.size()) {
 		fail("it names parameters that are not in the scop " + paramTuple(names));
@@ -255,8 +254,8 @@ void applyParamConstraint(osl_scop_p scop, const ParamConstraint &constraint) {
 				}
 			}
 			if (!found) {
-				throw std::invalid_argument("param constraint: unknown parameter '" + name +
-											"'; scop parameters are " + paramTuple(names));
+				throw std::invalid_argument("param constraint: unknown parameter '" + name + "'; scop parameters are " +
+											paramTuple(names));
 			}
 		}
 		rows = lowerBoundRows(bounds);

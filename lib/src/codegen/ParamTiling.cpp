@@ -394,8 +394,8 @@ void ParamTilingCodegen::genHeaderStmtScheduled(std::ostream &os) {
 		assert(data != nullptr);
 		std::string tileArrayName = data->trahrheNameHelper->tileArrayName();
 		std::string scheduleName = data->trahrheNameHelper->scheduleName();
-		os << this->nameHelper.outerForUBName() << " = " << scheduleName << ".fronts["
-		   << data->outer_for->iterator << "].len - 1;" << this->endline;
+		os << this->nameHelper.outerForUBName() << " = " << scheduleName << ".fronts[" << data->outer_for->iterator
+		   << "].len - 1;" << this->endline;
 	}
 }
 
@@ -409,7 +409,7 @@ void ParamTilingCodegen::genBodyStmtScheduled(std::ostream &os) {
 	}
 
 	TilingData *outerData = this->findTilingDataAtDepth(0);
-		assert(outerData != nullptr);
+	assert(outerData != nullptr);
 	std::string tileArrayName = outerData->trahrheNameHelper->tileArrayName();
 	std::string scheduleName = outerData->trahrheNameHelper->scheduleName();
 
