@@ -178,6 +178,8 @@ Bundle GenClastPass::apply(Bundle &&bundle) {
 		}
 	}
 	CloogOptions *cloogOptions = cloog_options_malloc(cloogState);
+	// CLooG prints its INFO lines itself: silence them along with pesto's own.
+	cloogOptions->quiet = this->logger->should_log(spdlog::level::info) ? 0 : 1;
 
 	unsigned int stmtsNb = osl_statement_number(scop->statement);
 

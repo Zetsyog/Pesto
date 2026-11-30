@@ -26,6 +26,7 @@ class Options {
 	std::optional<std::string> configPath();
 	bool readScop();
 	bool debug();
+	bool quiet();
 	bool printUsage();
 	bool printVersion();
 	bool indent();
@@ -38,6 +39,7 @@ class Options {
 	std::optional<std::string> configPath_;
 	int readScop_;
 	int debug_;
+	int quiet_;
 	int printUsage_;
 	int printVersion_;
 	int indent_;

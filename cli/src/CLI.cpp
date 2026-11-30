@@ -50,6 +50,10 @@ void CLI::printUsage(std::ostream &out) {
 		<< "\t\t\t"
 		<< "Enable debug mode (more verbose output, keep intermediate files...)" << std::endl;
 	out << "\t"
+		<< "--quiet,-q"
+		<< "\t\t"
+		<< "Only print warnings and errors" << std::endl;
+	out << "\t"
 		<< "--help,-h"
 		<< "\t\t"
 		<< "Print this help message" << std::endl;
@@ -64,17 +68,19 @@ void CLI::printVersion(std::ostream &out) {
 }
 
 int CLI::start(int argc, char **argv) try {
-	logger->info("Starting pesto-cli...");
-
 	auto options = parseOptions(argc, argv);
 
 	if (options->debug()) {
 		pesto::log::set_level(spdlog::level::debug);
 		spdlog::set_level(spdlog::level::debug);
 		logger->debug("Debug mode enabled");
+	} else if (options->quiet()) {
+		pesto::log::set_level(spdlog::level::warn);
+		spdlog::set_level(spdlog::level::warn);
 	} else {
 		pesto::log::set_level(spdlog::level::info);
 	}
+	logger->info("Starting pesto-cli...");
 
 	if (!options->isValid()) {
 		logger->error("Invalid options");
