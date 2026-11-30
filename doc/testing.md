@@ -386,8 +386,7 @@ Pesto:
   cannot be performed on this scop" (expected). gemm, 2mm, mvt, syrk, and syr2k
   do not abort, but give wrong results with one thread: TpzTiling should reject
   them.
-- TpzTiling also aborts on PolyBench nussinov and trisolv (`tpz`) and NPDP
-  triang (`handtuned`).
+- TpzTiling also aborts on PolyBench nussinov and trisolv (`tpz`).
 - Algebraic and hybrid tiling on PolyBench:
   - lu and cholesky give wrong results with uneven tiles and one thread.
   - trisolv does not compile: `SCHEDULE_ALLOC` is undefined.
@@ -433,3 +432,8 @@ Solved since the 2026-11-27 probe:
   with ASan/UBSan on the large dataset; the 300 s phase limit covers it.
 - Wrong results on jacobi-2d (`tpz`) with oversized tiles and 2 threads: fixed
   by centering the TpzTiling cut on its real height in the slice.
+- NPDP triang (`handtuned`), after this probe: the scop had two top-level
+  loops, and TpzTiling tiles only one. The kernel (NPDP_Bench `f9c9f60`) now
+  keeps every scop statement on the same `gap` range. TpzTiling now rejects
+  scops with several top-level loops, instead of emitting the others untiled
+  with stale tile bounds.

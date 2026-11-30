@@ -63,7 +63,7 @@ npdp       knuth                               default pluto-like handtuned plut
 npdp       nussinov                            default pluto-like handtuned       # pluto is failing
 npdp       mcc                                 default pluto-like handtuned pluto
 npdp       mcm                                 default pluto-like handtuned pluto
-npdp       triang                              default pluto-like           pluto # handtuned does not work for now
+npdp       triang                              default pluto-like handtuned pluto
 npdp       nw                                  default pluto-like handtuned pluto
 npdp       sw                                  default pluto-like handtuned pluto
 
