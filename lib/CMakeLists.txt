@@ -58,8 +58,6 @@ configure_file(
     COPYONLY # do not configure
 )
 
-add_dependencies(pesto trahrhe-src barvinok-src)
-
 target_include_directories(
     pesto PUBLIC $<BUILD_INTERFACE:${PESTO_SOURCE_HEADER_DIR}>
     $<BUILD_INTERFACE:${PESTO_BINARY_HEADER_DIR}> $<INSTALL_INTERFACE:include>
@@ -74,5 +72,5 @@ target_link_libraries(
     cloog
     osl
     trahrhe
-    ${GMP_LIBRARIES}
+    PkgConfig::GMP
 )

@@ -22,12 +22,4 @@ set(BUILD_TESTING
 )
 
 dump_cmake_variables("muparser.*")
-if(CMAKE_VERSION VERSION_LESS "3.28")
-    fetchcontent_getproperties(muparser)
-    if(NOT muparser_POPULATED)
-        fetchcontent_populate(muparser)
-        add_subdirectory(${muparser_SOURCE_DIR} ${muparser_BINARY_DIR} EXCLUDE_FROM_ALL)
-    endif()
-else()
-    fetchcontent_makeavailable(muparser)
-endif()
+fetchcontent_makeavailable(muparser)

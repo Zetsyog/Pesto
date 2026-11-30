@@ -110,7 +110,7 @@ function(_pesto_bench_command suite kernel pipeline work_dir var)
 		--gen-maxcut
 		"${PROJECT_SOURCE_DIR}/utilities/gen_maxcut.py"
 		--iscc
-		"${BARVINOK_INSTALL_DIR}/bin/iscc"
+		"$<TARGET_FILE:iscc>"
 		"--polycc=${PESTO_BENCH_POLYCC}"
 		"--polycc-flags=${PESTO_BENCH_POLYCC_FLAGS_${name}}"
 		PARENT_SCOPE

@@ -54,9 +54,6 @@
 
             pkgconf
             cmake
-            autoconf
-            automake
-            libtool
             bison
             flex
 
@@ -89,7 +86,7 @@
             export NIX_ENFORCE_NO_NATIVE=0
             export POLYCC="''${POLYCC:-$HOME/code/repo/pluto-dev/polycc}"
             export PLUTO="$POLYCC"
-            export PATH="$PWD/build/_deps/barvinok/install/bin:$PATH"
+            export PATH="$PWD/build/bin:$PATH" # iscc
           '';
         };
       }
