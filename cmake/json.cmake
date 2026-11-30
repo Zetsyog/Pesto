@@ -10,10 +10,11 @@
 # nlohmann_json
 message(STATUS "Fetching nlohmann_json")
 
+pesto_dep_source_args(json _json_src)
 fetchcontent_declare(
     json #
     DOWNLOAD_EXTRACT_TIMESTAMP true #
     EXCLUDE_FROM_ALL
-    URL "https://github.com/nlohmann/json/releases/download/v3.11.3/json.tar.xz"
+    ${_json_src}
 )
 fetchcontent_makeavailable(json)

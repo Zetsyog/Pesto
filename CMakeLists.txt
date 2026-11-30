@@ -56,6 +56,9 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra")
 
 include(FetchContent)
 
+# Pinned dependency sources (and vendored-archive switch)
+include(cmake/deps.cmake)
+
 # ##################################################################################################
 # Dependencies
 # ##################################################################################################

@@ -14,7 +14,6 @@ message(STATUS "Fetching trahrhe")
 # Check if trahrhe dependencies are installed
 find_program(MAXIMA "maxima" REQUIRED)
 
-set(TRAHRHE_GIT_URL "https://gitlab.inria.fr/crossett/trahrhe-blitzcrank.git")
 set(TRAHRHE_PREFIX "${CMAKE_BINARY_DIR}/_deps/trahrhe")
 set(TRAHRHE_STATIC_LIB "${TRAHRHE_PREFIX}/install/${CMAKE_INSTALL_LIBDIR}/libtrahrhe.a")
 
@@ -23,10 +22,10 @@ file(MAKE_DIRECTORY ${TRAHRHE_PREFIX}/install/include)
 message(STATUS "Barvinok path: ${BARVINOK_INSTALL_DIR}")
 
 message(STATUS "Using latest trahrhe from git")
+pesto_dep_source_args(trahrhe _trahrhe_src)
 externalproject_add(
     trahrhe-src
-    GIT_REPOSITORY ${TRAHRHE_GIT_URL}
-    GIT_TAG 02a81b5c00dd04f8ffb492a17b44438f6f07428e
+    ${_trahrhe_src}
     PREFIX ${TRAHRHE_PREFIX}
     SOURCE_DIR ${TRAHRHE_PREFIX}/src
     BINARY_DIR ${TRAHRHE_PREFIX}/build

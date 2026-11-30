@@ -19,10 +19,10 @@ file(MAKE_DIRECTORY ${PIPLIB_PREFIX}/install/include)
 # Dependencies
 pkg_check_modules(GMP REQUIRED gmp)
 
+pesto_dep_source_args(piplib _piplib_src)
 externalproject_add(
     piplib-src
-    GIT_REPOSITORY https://github.com/periscop/piplib.git
-    GIT_TAG 89090bfd8497c5a196ec1b1e3f314d9f8e20dacb # 
+    ${_piplib_src}
     PREFIX ${PIPLIB_PREFIX}
     SOURCE_DIR ${PIPLIB_PREFIX}/src
     INSTALL_DIR ${PIPLIB_PREFIX}/install

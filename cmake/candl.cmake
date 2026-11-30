@@ -19,10 +19,10 @@ file(MAKE_DIRECTORY ${CANDL_PREFIX}/install/include)
 # Dependencies
 pkg_check_modules(GMP REQUIRED gmp)
 
+pesto_dep_source_args(candl _candl_src)
 externalproject_add(
     candl-src
-    GIT_REPOSITORY https://github.com/periscop/candl.git
-    GIT_TAG 6820f76b7b6b29222ba9cd1e6c0cc4e08b561dc8 # 
+    ${_candl_src}
     GIT_SUBMODULES ""
     GIT_SUBMODULES_RECURSE false
     PREFIX ${CANDL_PREFIX}

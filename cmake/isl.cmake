@@ -20,10 +20,10 @@ file(MAKE_DIRECTORY ${ISL_PREFIX}/install/include)
 # Dependencies
 pkg_check_modules(GMP REQUIRED gmp)
 
+pesto_dep_source_args(isl _isl_src)
 externalproject_add(
     isl-src
-    GIT_REPOSITORY https://github.com/bondhugula/isl-for-pluto.git
-    GIT_TAG 0114734350a32cbc6811cfc12693f3f40d14621b # 
+    ${_isl_src}
     PREFIX ${ISL_PREFIX}
     SOURCE_DIR ${ISL_PREFIX}/src
     INSTALL_DIR ${ISL_PREFIX}/install

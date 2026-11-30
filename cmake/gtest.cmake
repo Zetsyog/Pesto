@@ -8,10 +8,10 @@
 
 
 # Google Test
+pesto_dep_source_args(googletest _googletest_src)
 fetchcontent_declare(
     googletest
-    GIT_REPOSITORY https://github.com/google/googletest.git
-    GIT_TAG b514bdc898e2951020cbdca1304b75f5950d1f59 # v1.15.2
+    ${_googletest_src}
     EXCLUDE_FROM_ALL
 )
 if(CMAKE_VERSION VERSION_LESS "3.28")

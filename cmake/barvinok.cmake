@@ -27,7 +27,6 @@ if(NOT NTL_FOUND)
     message(FATAL_ERROR "NTL library not found. Please install NTL.")
 endif()
 
-set(BARVINOK_VERSION 0.41.8)
 set(BARVINOK_PREFIX ${CMAKE_BINARY_DIR}/_deps/barvinok)
 set(BARVINOK_INSTALL_DIR
     "${BARVINOK_PREFIX}/install"
@@ -37,10 +36,10 @@ set(BARVINOK_INSTALL_DIR
 file(MAKE_DIRECTORY ${BARVINOK_PREFIX}/install/include)
 
 # Locate the Barvinok library
+pesto_dep_source_args(barvinok _barvinok_src)
 externalproject_add(
     barvinok-src
-    GIT_REPOSITORY https://repo.or.cz/barvinok.git
-    GIT_TAG barvinok-${BARVINOK_VERSION}
+    ${_barvinok_src}
     GIT_SUBMODULES ""
     PREFIX ${BARVINOK_PREFIX}
     SOURCE_DIR ${BARVINOK_PREFIX}/src
