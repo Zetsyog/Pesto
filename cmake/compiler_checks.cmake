@@ -11,6 +11,10 @@ foreach(pesto_checked_target IN ITEMS pesto pesto-cli pesto_gtest)
         target_compile_definitions(${pesto_checked_target} PRIVATE _GLIBCXX_ASSERTIONS)
         target_compile_options(${pesto_checked_target} PRIVATE
             -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -UNDEBUG)
-        target_link_options(${pesto_checked_target} PRIVATE -fsanitize=address,undefined)
+        # Static runtimes: a dynamic libasan must be the first DSO loaded, which an
+        # LD_PRELOAD or the environment can break ("ASan runtime does not come first").
+        target_link_options(${pesto_checked_target} PRIVATE -fsanitize=address,undefined
+            "$<$<CXX_COMPILER_ID:GNU>:-static-libasan;-static-libubsan>"
+            $<$<CXX_COMPILER_ID:Clang>:-static-libsan>)
     endif()
 endforeach()
