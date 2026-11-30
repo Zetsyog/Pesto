@@ -7,7 +7,8 @@ GitLab project (`origin`). The tag pipeline runs the normal build and test gate,
 ## Cutting a release
 
 1. Make sure `main` is green.
-2. Set the version in [CMakeLists.txt](../CMakeLists.txt). Drop the `-dev` suffix, or use `0-rc.1`
+2. In [CHANGELOG.md](../CHANGELOG.md), give the `unreleased` section its version and date.
+3. Set the version in [CMakeLists.txt](../CMakeLists.txt). Drop the `-dev` suffix, or use `0-rc.1`
    for a release candidate:
 
    ```cmake
@@ -16,7 +17,9 @@ GitLab project (`origin`). The tag pipeline runs the normal build and test gate,
    set(PESTO_VERSION_PATCH 0)
    ```
 
-3. Commit, tag and push:
+   `flake.nix` reads the version from there, so there is nothing else to bump.
+
+4. Commit, tag and push:
 
    ```bash
    git commit -am "chore(release): v0.2.0"
@@ -24,7 +27,7 @@ GitLab project (`origin`). The tag pipeline runs the normal build and test gate,
    git push origin main v0.2.0
    ```
 
-4. After the pipeline succeeds, bump to the next development version
+5. After the pipeline succeeds, bump to the next development version
    (`PESTO_VERSION_PATCH 1-dev`, or the next minor) and commit
    `chore(release): start 0.2.1-dev`.
 

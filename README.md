@@ -5,8 +5,12 @@
 Polyhedral Extensible loop-neST Optimizer (PESTO)
 
 ```bash
-./pesto <input_file> [-h,--help] [-v,--version]
+pesto [-c,--config <pipeline.json>] [-o,--output <file>] [-i,--indent] [-q,--quiet] [--debug] <input.c>
 ```
+
+The command line, the JSON pipeline format and the generated files are pesto's
+stable interface: see [doc/stability.md](doc/stability.md). Changes are listed in
+[CHANGELOG.md](CHANGELOG.md).
 
 This tool allows to easily apply polyhedral transformation on C code.
 
@@ -271,6 +275,8 @@ cmake --build build -j
 ```
 
 ## Contributing and releases
+
+- What 1.x keeps stable: [doc/stability.md](doc/stability.md). Changes: [CHANGELOG.md](CHANGELOG.md).
 
 - Commit message conventions, template and hook: [doc/contributing.md](doc/contributing.md).
 - Cutting a release, the release artifacts, and building the offline source tarball:
