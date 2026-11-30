@@ -98,9 +98,19 @@
               "sha256-M83kC0ILn0n7XU7s3IRFzcrxhMLkULZdO0viGzfo9Fw=";
         };
 
+        # The version comes from CMakeLists.txt (PESTO_VERSION_*), the single source of truth.
+        cmakeLists = builtins.readFile ./CMakeLists.txt;
+        versionField =
+          name:
+          let
+            m = builtins.match ".*\nset\\(PESTO_VERSION_${name} ([^ )]+)\\).*" cmakeLists;
+          in
+          if m == null then throw "flake.nix: PESTO_VERSION_${name} not found in CMakeLists.txt" else builtins.head m;
+        pestoVersion = "${versionField "MAJOR"}.${versionField "MINOR"}.${versionField "PATCH"}";
+
         pesto = pkgs.stdenv.mkDerivation {
           pname = "pesto";
-          version = "0.1.0-dev";
+          version = pestoVersion;
           # Only what the build reads, so that edits to tests or docs do not rebuild pesto.
           src = lib.fileset.toSource {
             root = ./.;
