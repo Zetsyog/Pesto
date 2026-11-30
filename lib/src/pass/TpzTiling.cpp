@@ -161,6 +161,29 @@ Bundle TpzTilingPass::apply(Bundle &&bundle) {
 		}
 		return nullptr;
 	};
+	// Only one top-level loop is tiled. Any other one would be emitted untiled,
+	// after the tiled one, with the bounds of the last tile (wrong results): this
+	// happens with several loop nests, or with one nest that CLooG splits at a
+	// condition on the outer iterator. Reject such scops instead.
+	std::function<size_t(struct clast_stmt *)> countTopLevelFors = [&](struct clast_stmt *s) -> size_t {
+		size_t n = 0;
+		for (; s != NULL; s = s->next) {
+			if (CLAST_STMT_IS_A(s, stmt_for))
+				n++;
+			else if (CLAST_STMT_IS_A(s, stmt_guard))
+				n += countTopLevelFors(((struct clast_guard *)s)->then);
+			else if (CLAST_STMT_IS_A(s, stmt_block))
+				n += countTopLevelFors(((struct clast_block *)s)->body);
+		}
+		return n;
+	};
+	if (size_t nFors = countTopLevelFors(&(root->stmt)); nFors > 1) {
+		this->logger->error("Trapezoidal tiling cannot be performed on this scop: it has {} top-level loops, "
+							"only one can be tiled",
+							nFors);
+		throw std::runtime_error("Trapezoidal tiling cannot be performed on this scop: several top-level loops");
+	}
+
 	if (struct clast_for *clastFor = findFirstFor(&(root->stmt)))
 		tileClastFor(bundle, clastFor, slope.value());
 	else
@@ -1114,8 +1137,8 @@ void TpzTilingPass::codegen(Bundle &bundle, std::vector<pesto::pass::ptile::Clas
 			// loop with slope 1: with stride 2 (diamond tiling) it is 2 * DIV0 - 2,
 			// and centering on DIV0 pushed the cut past the slice end. The second
 			// front then covered whole slices and adjacent slices raced.
-			std::string cutHeight = "floord(" + std::to_string(slope.y) + " * (" + rootHelper.innerForUBName() +
-									" - " + rootHelper.innerForLBName() + "), " + std::to_string(slope.x) + ")";
+			std::string cutHeight = "floord(" + std::to_string(slope.y) + " * (" + rootHelper.innerForUBName() + " - " +
+									rootHelper.innerForLBName() + "), " + std::to_string(slope.x) + ")";
 			stmtStr += offsetName + " = max(";
 			stmtStr += "floord((" + nameHelper.innerForUBName() + " - " + nameHelper.innerForLBName() + ") - " +
 					   cutHeight + ", 2)";
