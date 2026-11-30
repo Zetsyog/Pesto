@@ -12,7 +12,7 @@ standard library only; `gen_maxcut.py` additionally needs `sympy`).
 | [Workflow](#workflow) | `workflow` | CLI behaviour: default and JSON pipelines, errors, concurrent runs | seconds |
 | [Fixture regressions](#fixture-regressions) | `regression` | small synthetic kernels, `test/regression/fixtures/` | under a minute |
 | [Benchmark regressions](#benchmark-regression-cases) | `regression;bench` | the tested PolyBench/NPDP (kernel, pipeline) pairs of `benchmarks.txt` | minutes |
-| [Benchmark probe](#benchmark-probe) | (own directory) | every PolyBench/NPDP kernel through every pipeline of its class | ~10 min on 12 cores |
+| [Benchmark probe](#benchmark-probe) | (own directory) | every PolyBench/NPDP kernel through every pipeline | longer than the regressions; scales with the dataset |
 
 `check-regressions` runs the unit, workflow, fixture, and benchmark suites; it is
 the CI merge gate. The probe is a report, not a gate: it runs on scheduled pipelines.
@@ -117,6 +117,7 @@ See [The probe](#the-probe) for the report it writes and how to rerun a subset.
 | `-DPESTO_REGRESSION_SANITIZERS=OFF` | compile baseline and generated C without ASan/UBSan |
 | `-DPESTO_ENABLE_BENCH_REGRESSIONS=OFF` | drop the benchmark regressions and the probe |
 | `-DPESTO_BENCH_POLYCC=<polycc command>` | add the `pluto` reference pipeline |
+| `-DPESTO_BENCH_DATASET=small\|medium\|large` | problem sizes of the benchmark regressions and the probe (default `large`; the CI probe uses `medium`) |
 | `-DPESTO_REGRESSION_ARTIFACT_DIR=<dir>` | where fixture and benchmark cases keep their artifacts |
 | `-DPESTO_ENABLE_SANITIZERS=ON` | instrument pesto itself with ASan/UBSan (use with `CMAKE_BUILD_TYPE=Debug`) |
 
@@ -139,8 +140,8 @@ test/harness/          what a case does at run time (Python)
   probe_report.py      runs the probe and writes the report
 test/regression/       which cases exist (CMake)
   CMakeLists.txt       fixture x pipeline matrix, rejections
-  benchmarks.txt       the benchmark table: every kernel, its class, its tested pipelines
-  benchmarks.cmake     source fetches, class pipelines, ctest cases and probe from the table
+  benchmarks.txt       the benchmark table: every kernel and its tested pipelines
+  benchmarks.cmake     source fetches, probed pipelines, ctest cases and probe from the table
   pipelines/*.json.in  pesto configurations (@TILE@: fixed Pluto tile size)
   pipelines/handtuned/ hand-tuned per-kernel configurations, <suite>/<kernel>.json
   polycc-docker.sh     polycc from docker/pluto.dockerfile (Pluto reference)
@@ -199,7 +200,7 @@ disables it.
 
 | | PolyBench | NPDP |
 | --- | --- | --- |
-| Instances | `MEDIUM_DATASET` | `N = 500` x `NPDP_RSEED = 1, 7` |
+| Instances (`PESTO_BENCH_DATASET`) | `SMALL_DATASET`, `MEDIUM_DATASET` or `LARGE_DATASET` | `N = 200`, `500` or `1000` x `NPDP_RSEED = 1, 7` |
 | Dump | `-DPOLYBENCH_DUMP_ARRAYS` (stderr) | `-DNPDP_DUMP` (stderr) |
 | Extra sources | `utilities/polybench.c` | headers in `include/` |
 
@@ -251,7 +252,7 @@ harness:
 `maxcut.h` is regenerated for every `DIV0` (one `maxcut-<instance>-t<t>` phase
 each), since `--t` depends on it.
 
-### Pipelines and kernel classes
+### Pipelines
 
 | Pipeline | Configuration |
 | --- | --- |
@@ -263,22 +264,12 @@ each), since `--t` depends on it.
 | `handtuned` | the hand-tuned configuration `test/regression/pipelines/handtuned/<suite>/<kernel>.json` |
 | `pluto` | Pluto's `polycc --tile --parallel --nounroll` (reference, probe only) |
 
-Which pipelines the probe runs depends on the kernel's class, given for each kernel
-in `test/regression/benchmarks.txt`:
-
-| Class | Probed pipelines |
-| --- | --- |
-| `algebraic` | `default`, `pluto-like`, `algebraic`, `hybrid` |
-| `trapezoidal` (PolyBench) | `default`, `pluto-like`, `tpz`, `handtuned` (if present) |
-| `trapezoidal` (NPDP) | `default`, `pluto-like`, `handtuned` |
-| `unsupported` (not pesto-compatible) | none (only `pluto`) |
-
-`pluto` is added to every class when `PESTO_BENCH_POLYCC` is set. These lists are
-the `PESTO_BENCH_CLASS_PIPELINES_<suite>_<class>` variables of `benchmarks.cmake`.
-
-Trapezoidal kernels are never valid with algebraic tiling. NPDP kernels need the
-skew of their hand-tuned configuration before trapezoidal tiling, so the generic
-`tpz` pipeline does not apply to them. NPDP mea, sw3d, and zuker are not tested.
+The probe runs every kernel through `default`, `pluto-like`, `algebraic`, `hybrid`
+and `tpz` (`PESTO_BENCH_PIPELINES` in `benchmarks.cmake`), plus `handtuned` when the
+kernel has a hand-tuned configuration and `pluto` when `PESTO_BENCH_POLYCC` is set.
+Many of these pairs are expected to fail (trapezoidal kernels are not valid with
+algebraic tiling; NPDP kernels need the skew of their hand-tuned configuration
+before trapezoidal tiling): the probe exists to notice when one starts passing.
 
 Per-kernel `polycc` flags go in `PESTO_BENCH_POLYCC_FLAGS_<kernel>` (heat-3d uses
 `--nocloogbacktrack`).
@@ -289,15 +280,15 @@ Per-kernel `polycc` flags go in `PESTO_BENCH_POLYCC_FLAGS_<kernel>` (heat-3d use
 pipelines tested by CTest:
 
 ```text
-# suite    kernel                              class        tested pipelines
-polybench  linear-algebra/blas/gemm            algebraic    default pluto-like algebraic hybrid
-polybench  linear-algebra/kernels/bicg         algebraic    pluto-like algebraic hybrid  # default: ...
+# suite    kernel                              tested pipelines
+polybench  linear-algebra/blas/gemm            default pluto-like algebraic hybrid
+polybench  linear-algebra/kernels/bicg         pluto-like algebraic hybrid  # default: ...
 ```
 
 The first row creates `bench-polybench-gemm-default`, `bench-polybench-gemm-pluto-like`,
-and so on. A probed pipeline left out of a row has its reason in the trailing
+and so on. A likely pipeline left out of a row has its reason in the trailing
 comment; `-` means no tested pipeline. Configuring fails with a clear message on a
-malformed row, an unknown class, or a tested pipeline the probe does not run for
+malformed row, an unknown suite, or a tested pipeline the probe does not run for
 that kernel. Editing the file re-runs CMake on the next build. Replay one case with:
 
 ```bash
@@ -311,8 +302,7 @@ ctest --test-dir build --output-on-failure -R '^bench-polybench-gemm-algebraic$'
 cmake --build build --target check-bench-probe
 ```
 
-runs every kernel through every pipeline of its class (roughly 10 minutes on 12
-cores), in parallel, from `build/bench-probe/` — a separate
+runs every kernel through every pipeline, in parallel, from `build/bench-probe/` — a separate
 CTest directory, so a plain `ctest` never runs it. It writes:
 
 - `build/bench-probe/probe-report.md`: a kernel x pipeline table of statuses,

@@ -50,6 +50,7 @@ The supported CMake options are the following:
 - `PESTO_BUILD_JOBS`: define the number of threads/jobs that will be used to build subprojects (i.e. it will call `make -j ${PESTO_BUILD_JOBS})
 - `PESTO_ENABLE_BENCH_REGRESSIONS` (default `ON`): run PolyBench and NPDP kernels as regression tests (fetches their pinned sources)
 - `PESTO_BENCH_POLYCC`: `polycc` command for the benchmark probe's Pluto reference column (empty: disabled)
+- `PESTO_BENCH_DATASET` (default `large`): problem sizes of the benchmark regressions and probe (`small`, `medium`, `large`)
 - `PESTO_ENABLE_BENCHMARKS` (default `ON`): fetch the pesto-bench performance repository
 
 ```bash
@@ -214,7 +215,7 @@ tile sizes and multiple SCoP regions must also fail cleanly.
 
 ### Benchmark regressions (PolyBench and NPDP)
 
-Details, kernel classes, and the known issues are in [doc/testing.md](doc/testing.md).
+Details and the known issues are in [doc/testing.md](doc/testing.md).
 
 `check-regressions` also runs real kernels: [PolyBench/C 4.2.1](https://sourceforge.net/projects/polybench/)
 (official tarball, SHA256-pinned) and [NPDP Bench](https://github.com/Zetsyog/NPDP_Bench)
@@ -223,7 +224,7 @@ pair is a CTest case labelled `bench` (`ctest --test-dir build -L bench`). The
 original and the transformed kernel are compiled with the same flags (ASan/UBSan,
 `-ffp-contract=off`), and their result dumps must be identical:
 
-- PolyBench at `MINI` and `SMALL` datasets, NPDP at `N = 10, 23, 64` with two seeds;
+- PolyBench at the `PESTO_BENCH_DATASET` dataset (default `LARGE`), NPDP at `N = 200`, `500` or `1000` (small, medium, large) with two seeds;
 - three tile divider sets (TPZ: `DIV0 >= 2`, `DIV2 >= 4`, as in the performance runs);
 - `1, 2, 4` OpenMP threads.
 
@@ -234,19 +235,12 @@ parameters bound to the instance being run.
 
 Pipelines live in `test/regression/pipelines/`; `handtuned` is the hand-tuned
 configuration in `test/regression/pipelines/handtuned/{polybench,npdp}/<kernel>.json`.
-Which pipelines apply depends on the kernel:
+The pipelines tested for each kernel, and why others are left out, are in
+`test/regression/benchmarks.txt`.
 
-| Class | Kernels | Pipelines |
-| --- | --- | --- |
-| Algebraic | the other PolyBench kernels | `default`, `pluto-like`, `algebraic`, `hybrid` |
-| Trapezoidal | PolyBench lu, cholesky, nussinov, seidel-2d, fdtd-2d, symm, heat-3d, jacobi-1d, jacobi-2d, trisolv; NPDP counting, counting_im, mcm, knuth, triang, nussinov, mcc, nw, sw | `default`, `pluto-like`, `tpz` (PolyBench), `handtuned` |
-| Not pesto-compatible | floyd-warshall, adi, ludcmp, durbin | Pluto reference only |
-
-NPDP mea, sw3d, and zuker are not tested.
-
-The allowlist in `test/regression/benchmarks.cmake` holds the pairs that pass,
+The allowlist in `test/regression/benchmarks.txt` holds the pairs that pass,
 with the reason for every excluded pair. To review it, run the probe: every
-kernel through every pipeline that applies, in a separate CTest directory that a
+kernel through every pipeline, in a separate CTest directory that a
 plain `ctest` never runs:
 
 ```bash

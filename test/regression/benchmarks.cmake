@@ -1,10 +1,11 @@
 # PolyBench/C and NPDP kernels as differential regression tests.
 #
-# * benchmarks.txt lists every kernel, its class, and the pipelines tested by ctest (labels
+# * benchmarks.txt lists every kernel and the pipelines tested by ctest (labels
 #   "regression;bench", part of check-regressions).
-# * check-bench-probe runs every kernel through every pipeline of its class (outside the normal
-#   ctest run) and writes bench-probe/probe-report.md: use it to grow the tested pipelines and to
-#   spot tested pairs that broke.
+# * check-bench-probe runs every kernel through every pipeline (outside the normal ctest run) and
+#   writes bench-probe/probe-report.md: use it to grow the tested pipelines and to spot tested
+#   pairs that broke.
+# * PESTO_BENCH_DATASET sets the problem sizes of both.
 option(PESTO_ENABLE_BENCH_REGRESSIONS "Run PolyBench and NPDP kernels as regression tests" ON)
 if(NOT PESTO_ENABLE_BENCH_REGRESSIONS)
 	return()
@@ -48,11 +49,19 @@ file(READ "${PESTO_BENCH_TABLE_FILE}" PESTO_BENCH_TABLE)
 # Re-configure when the table changes.
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${PESTO_BENCH_TABLE_FILE}")
 
-# Pipelines probed for each <suite>_<class>, before handtuned/pluto are added.
-set(PESTO_BENCH_CLASS_PIPELINES_polybench_algebraic default pluto-like algebraic hybrid)
-set(PESTO_BENCH_CLASS_PIPELINES_polybench_trapezoidal default pluto-like tpz)
-set(PESTO_BENCH_CLASS_PIPELINES_polybench_unsupported "")
-set(PESTO_BENCH_CLASS_PIPELINES_npdp_trapezoidal default pluto-like)
+# Pipelines probed for every kernel, before handtuned/pluto are added.
+set(PESTO_BENCH_PIPELINES default pluto-like algebraic hybrid tpz)
+
+set(PESTO_BENCH_DATASETS small medium large)
+set(PESTO_BENCH_DATASET
+	large
+	CACHE STRING "Problem sizes of the benchmark regressions and probe (small, medium, large)"
+)
+set_property(CACHE PESTO_BENCH_DATASET PROPERTY STRINGS ${PESTO_BENCH_DATASETS})
+if(NOT PESTO_BENCH_DATASET IN_LIST PESTO_BENCH_DATASETS)
+	message(FATAL_ERROR "PESTO_BENCH_DATASET='${PESTO_BENCH_DATASET}' is not one of: "
+						"${PESTO_BENCH_DATASETS}")
+endif()
 
 set(PESTO_BENCH_POLYCC
 	""
@@ -88,6 +97,8 @@ function(_pesto_bench_command suite kernel pipeline work_dir var)
 		"${root}"
 		--pipeline
 		"${pipeline}"
+		--dataset
+		"${PESTO_BENCH_DATASET}"
 		--handtuned-config
 		"${PESTO_BENCH_HANDTUNED_DIR}/${suite}/${name}.json"
 		--source-dir
@@ -126,7 +137,7 @@ function(pesto_bench suite kernel)
 endfunction()
 
 # _pesto_bench_rows(<out-var>): the rows of PESTO_BENCH_TABLE, as
-# "suite|kernel|class|probed,pipelines|tested,pipelines" strings.
+# "suite|kernel|probed,pipelines|tested,pipelines" strings.
 function(_pesto_bench_rows var)
 	set(rows)
 	# Drop comments before splitting into lines: they may hold ';' or '[', which
@@ -140,19 +151,18 @@ function(_pesto_bench_rows var)
 		endif()
 		string(REGEX REPLACE "[ \t]+" ";" fields "${line}")
 		list(LENGTH fields nfields)
-		if(nfields LESS 4)
+		if(nfields LESS 3)
 			message(FATAL_ERROR "benchmarks.txt: malformed row '${line}' "
-								"(expected: <suite> <kernel> <class> <tested pipelines...> or -)")
+								"(expected: <suite> <kernel> <tested pipelines...> or -)")
 		endif()
-		list(POP_FRONT fields suite kernel class)
-		if(NOT DEFINED PESTO_BENCH_CLASS_PIPELINES_${suite}_${class})
-			message(FATAL_ERROR "benchmarks.txt: unknown class '${class}' for suite '${suite}' "
-								"in row '${line}'")
+		list(POP_FRONT fields suite kernel)
+		if(NOT suite MATCHES "^(polybench|npdp)$")
+			message(FATAL_ERROR "benchmarks.txt: unknown suite '${suite}' in row '${line}'")
 		endif()
 		get_filename_component(name "${kernel}" NAME)
 
-		set(probed ${PESTO_BENCH_CLASS_PIPELINES_${suite}_${class}})
-		if(class STREQUAL "trapezoidal" AND EXISTS "${PESTO_BENCH_HANDTUNED_DIR}/${suite}/${name}.json")
+		set(probed ${PESTO_BENCH_PIPELINES})
+		if(EXISTS "${PESTO_BENCH_HANDTUNED_DIR}/${suite}/${name}.json")
 			list(APPEND probed handtuned)
 		endif()
 		list(APPEND probed pluto) # filtered below when PESTO_BENCH_POLYCC is unset
@@ -174,7 +184,7 @@ function(_pesto_bench_rows var)
 		endif()
 		list(JOIN probed "," probed)
 		list(JOIN tested "," tested)
-		list(APPEND rows "${suite}|${kernel}|${class}|${probed}|${tested}")
+		list(APPEND rows "${suite}|${kernel}|${probed}|${tested}")
 	endforeach()
 	set(${var} "${rows}" PARENT_SCOPE)
 endfunction()
@@ -186,7 +196,7 @@ function(_pesto_bench_probe rows)
 		string(REPLACE "|" ";" row "${row}")
 		list(GET row 0 suite)
 		list(GET row 1 kernel)
-		list(GET row 3 pipelines)
+		list(GET row 2 pipelines)
 		string(REPLACE "," ";" pipelines "${pipelines}")
 		get_filename_component(name "${kernel}" NAME)
 		foreach(pipeline IN LISTS pipelines)
@@ -226,7 +236,7 @@ add_custom_target(
 		${CMAKE_CTEST_COMMAND} --probe-dir ${PESTO_BENCH_PROBE_DIR} --jobs ${PESTO_BENCH_PROBE_JOBS}
 	DEPENDS pesto-cli
 	USES_TERMINAL
-	COMMENT "Probing every PolyBench/NPDP kernel through every pipeline"
+	COMMENT "Probing every PolyBench/NPDP kernel through every pipeline (${PESTO_BENCH_DATASET} dataset)"
 )
 
 # Register the tested pipelines of every row.
@@ -234,7 +244,7 @@ foreach(row IN LISTS PESTO_BENCH_ROWS)
 	string(REPLACE "|" ";" row "${row}")
 	list(GET row 0 suite)
 	list(GET row 1 kernel)
-	list(GET row 4 tested)
+	list(GET row 3 tested)
 	string(REPLACE "," ";" tested "${tested}")
 	if(tested)
 		pesto_bench(${suite} ${kernel} PIPELINES ${tested})
