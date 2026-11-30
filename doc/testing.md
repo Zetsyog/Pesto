@@ -353,45 +353,65 @@ rootless Docker (files written by the container then belong to the caller).
 - **A tested pair**: run the probe, then add the pipeline to the kernel's row in
   `benchmarks.txt` and drop it from the row's comment.
 
-## Known issues (probe of 2026-11-27)
+## Known issues (probe of 2026-11-30)
 
-161 of 177 probe cases pass. Each remaining failure is left out of the tested
-pipelines, with its reason in `benchmarks.txt`.
+142 of 225 probe cases pass (large dataset, Debug build, 300 s limit per phase, no
+`pluto` column), and every allowlisted pair passes. The case count grew because
+`tpz` now runs on every kernel.
 
 Pesto:
 
 - PolyBench durbin: `pluto-like`, `algebraic`, and `hybrid` give wrong results
-  with 2 or 4 threads. `default` (no Pluto) and Pluto's own `polycc` output are
-  correct, so the parallelization through pesto is wrong.
-- TpzTiling aborts with "Trapezoidal tiling cannot be performed on this scop" on
-  PolyBench nussinov and trisolv (`tpz`) and NPDP triang (`handtuned`).
-- PolyBench ludcmp: `algebraic` and `hybrid` end `pass-untiled` (parameter tiling
-  finds nothing to tile).
+  with 2 threads. `default` (no Pluto) is correct, so the parallelization
+  through pesto is wrong.
+- TpzTiling on non-stencil kernels: most of them abort with "Trapezoidal tiling
+  cannot be performed on this scop" (expected). gemm, 2mm, mvt, syrk, and syr2k
+  do not abort, but give wrong results with one thread: TpzTiling should reject
+  them.
+- TpzTiling also aborts on PolyBench nussinov and trisolv (`tpz`) and NPDP
+  triang (`handtuned`).
+- Algebraic and hybrid tiling on PolyBench:
+  - lu and cholesky give wrong results with uneven tiles and one thread.
+  - trisolv does not compile: `SCHEDULE_ALLOC` is undefined.
+  - The transform takes more than 300 s on fdtd-2d and heat-3d.
+  - floyd-warshall is correct up to the 2-thread oversized run, then hits ctest's
+    900 s case limit: too slow, not wrong.
+  - symm and ludcmp end `pass-untiled`: parameter tiling finds nothing to tile.
+- Algebraic and hybrid tiling on NPDP:
+  - mcm, nw, sw, and triang do not compile: the generated schedule header calls
+    `_g0_id0_init_tiles`, which is never defined.
+  - mcc crashes (SIGSEGV) after a parser error, "syntax error (1, 416):
+    unexpected EOF", during parameter tiling.
+  - counting_im and zuker give wrong results with uneven tiles and one thread.
 
 Configurations and sources:
 
 - PolyBench trisolv (`handtuned`): the hand-tuned skew names `j`, which is not an
   iterator of every statement of the upstream source.
-- PolyBench adi: clan cannot parse `(DATA_TYPE)_PB_N`, so every pipeline fails,
-  Pluto's own included.
+- PolyBench cholesky: `tpz` and `handtuned` give wrong results with one thread,
+  and trisolv `tpz` aborts. `benchmarks.txt` notes that both need a source patch.
+- PolyBench adi: clan cannot parse `(DATA_TYPE)_PB_N` (line 81), so every
+  pipeline fails.
+- NPDP mea and sw3d: the sequential baseline takes more than 300 s at size 1000,
+  so every pipeline times out.
 
 Toolchain:
 
-- nussinov, both PolyBench and NPDP: Pluto's own output gives wrong results with
-  2 threads. Pesto's pipelines pass on both.
+- nussinov, both PolyBench and NPDP: Pluto's own output gave wrong results with
+  2 threads in the 2026-11-27 probe. This probe has no `pluto` column, so it does
+  not recheck this.
 
-Solved since the 2026-11-26 probe:
+Passing but not tested yet (candidates for `benchmarks.txt`):
 
-- Algebraic tiling on 2mm, 3mm, and gramschmidt: tiling data shared between
-  statement groups, empty slices, and the volume check on empty slices.
-- The 3mm transform timeout: CLooG now uses isl's Fourier-Motzkin convex hull.
-- Scattering dimensions shadowing program variables (deriche `b1`, `b2`).
-- Wrong results with trapezoidal tiling on lu (`tpz`, `handtuned`) and NPDP
-  counting_im, mcm, nw, and sw (`handtuned`). NPDP mcc (`handtuned`) passes too
-  (not re-checked whether its output is tiled now).
-- The 4-thread races of the old Pluto-based `default` pipeline on bicg and NPDP mcm,
-  nw, sw, and triang no longer reproduce. They were intermittent, so a few passing
-  probe runs do not prove them gone.
-- The `max_cut_volume()` signature mismatch: the harness instantiates the domain
-  before calling `gen_maxcut.py`, which then emits the function the generated code
-  calls.
+- NPDP counting, knuth, and nussinov: `algebraic`, `hybrid`.
+- NPDP zuker: `default`, `pluto-like`.
+- PolyBench jacobi-1d, jacobi-2d, seidel-2d, and nussinov: `algebraic`, `hybrid`.
+- PolyBench floyd-warshall and ludcmp: `default`, `pluto-like`.
+- PolyBench durbin: `default`.
+
+Solved since the 2026-11-27 probe:
+
+- The lu and cholesky timeouts: the sequential baseline needs about a minute
+  with ASan/UBSan on the large dataset; the 300 s phase limit covers it.
+- Wrong results on jacobi-2d (`tpz`) with oversized tiles and 2 threads: fixed
+  by centering the TpzTiling cut on its real height in the slice.
