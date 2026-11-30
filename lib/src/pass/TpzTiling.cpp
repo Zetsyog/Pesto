@@ -147,8 +147,8 @@ Bundle TpzTilingPass::apply(Bundle &&bundle) {
 	auto stmts = clast_get_user_stmt_list(&(root->stmt), &this->insertedStmts);
 	free(stmts);
 
-	std::function<struct clast_for *(struct clast_stmt *)> findFirstFor = [&](struct clast_stmt *
-																			  s) -> struct clast_for * {
+	std::function<struct clast_for *(struct clast_stmt *)> findFirstFor =
+		[&](struct clast_stmt *s) -> struct clast_for * {
 		for (; s != NULL; s = s->next) {
 			if (CLAST_STMT_IS_A(s, stmt_for))
 				return (struct clast_for *)s;
@@ -373,7 +373,7 @@ void TpzTilingPass::tileClastFor(Bundle &bundle, struct clast_for *clastFor, pes
 		} else if (!redIdx.empty() && (hasPre || hasPost || hasBetween)) {
 			// garde les éléments d'indice dans [lo, hi] ; les autres sont détachés
 			// et laissés en place (pas d'API de libération de clast).
-			auto keepRange = [](struct clast_stmt * head, int lo, int hi) -> struct clast_stmt * {
+			auto keepRange = [](struct clast_stmt *head, int lo, int hi) -> struct clast_stmt * {
 				struct clast_stmt *newHead = NULL, *tail = NULL, *s = head;
 				int i = 0;
 				while (s != NULL) {
