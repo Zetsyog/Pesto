@@ -70,6 +70,19 @@ def body(args: Args) -> None:
     (work / "pluto.json").write_text(json.dumps(pluto_config), encoding="utf-8")
     reject("stride", "Pluto does not support local dimensions", "--config", "pluto.json", "stride.c")
 
+    # TpzTiling tiles one top-level loop; CLooG splits this nest in two at a
+    # condition on the outer iterator. It used to emit wrong code for it.
+    shutil.copyfile(fixtures / "tpz_split.c", work / "tpz_split.c")
+    tpz_config = {"passes": [
+        {"uuid": "pluto", "options": {"identity": True, "tile": False, "parallel": False,
+                                      "intratileopt": False}},
+        {"uuid": "skew", "transform": ["x = gap", "y = j", "z = k"]},
+        {"uuid": "isl-tpz-tiling"},
+        {"uuid": "codegen-cloog"}]}
+    (work / "tpz-split.json").write_text(json.dumps(tpz_config), encoding="utf-8")
+    reject("tpz-split", "several top-level loops|top-level loops, only one can be tiled",
+           "--config", "tpz-split.json", "tpz_split.c")
+
     source = (work / "input.c").read_text(encoding="utf-8").replace(
         "#pragma endscop",
         "#pragma endscop\n#pragma scop\nfor(i=0;i<n;i++) output[i][0] += 1;\n#pragma endscop")
