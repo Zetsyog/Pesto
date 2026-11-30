@@ -16,7 +16,7 @@
                     1,
                     1
                 ],
-                "find-tile-sizes": false,
+                "find_tile_sizes": false,
                 "identity": false
             }
         },

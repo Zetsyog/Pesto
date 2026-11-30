@@ -112,6 +112,36 @@ class Workflow:
             self.write_json("bad.json", config)
             self.reject("--config", "bad.json", "input.c", "-o", generated)
 
+        # Configurations are validated strictly: the error must name the culprit.
+        named_errors: list[tuple[dict[str, object], str]] = [
+            ({"options": {}, "passes": []}, "'options'"),
+            ({"passes": [{"uuid": "pluto", "tile": True}]}, "'tile'"),
+            ({"passes": [{"uuid": "pluto", "options": {"tiles": True}}]}, "'tiles'"),
+            ({"passes": [{"uuid": "pluto", "options": {"tile": 1}}]}, "'tile'"),
+            ({"passes": [{"uuid": "pluto", "options": {"fuse": "most"}}]}, "'fuse'"),
+            ({"passes": [{"uuid": "param-tiling", "types": ["diagonal"]}]}, "'types'"),
+            ({"passes": [{"uuid": "param-tiling", "gen-trahrhe": "yes"}]}, "'gen-trahrhe'"),
+            ({"passes": [{"uuid": "param-tiling", "volumeCheck": {"level": "1"}}]}, "'volumeCheck.level'"),
+            ({"passes": [{"uuid": "isl-tpz-tiling", "slope": 1}]}, "'slope'"),
+            ({"passes": [{"uuid": "codegen-cloog", "optFirstLvl": 1}]}, "'optFirstLvl'"),
+            ({"passes": [{"uuid": "skew"}]}, "'transform'"),
+            ({"passes": [{"uuid": "clast-custom-vec-pragma", "pragma": 1}]}, "'pragma'"),
+            ({"passes": [{"uuid": "plutto"}]}, "'plutto'"),
+        ]
+        for config, culprit in named_errors:
+            self.write_json("bad.json", config)
+            code, out, err = self._exec([self.args.pesto, "--config", "bad.json", "input.c", "-o", generated])
+            if code != 1 or culprit not in err:
+                raise CaseFailed(f"Expected exit 1 naming {culprit}, got "
+                                 f"'{harness.describe_status(code)}' for {config}:\n{out}\n{err}")
+
+        # --quiet keeps warnings and errors only; it cannot be combined with --debug.
+        self.reject("--quiet", "--debug", "input.c", "-o", generated)
+        code, out, err = self._exec([self.args.pesto, "-q", "input.c", "-o", generated])
+        if code != 0 or "[info]" in err:
+            raise CaseFailed(f"--quiet run failed or printed info messages "
+                             f"('{harness.describe_status(code)}'):\n{out}\n{err}")
+
         (work / "sentinel").write_text("keep this output", encoding="utf-8")
         self.write_json("bad.json", bad_configs[0])
         self.reject("--config", "bad.json", "input.c", "-o", "sentinel")
