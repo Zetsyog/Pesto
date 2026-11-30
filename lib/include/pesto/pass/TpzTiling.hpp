@@ -113,6 +113,11 @@ class TpzTilingPass : public IPass {
 
 	std::pair<std::string, std::string> computeInnerMinMaxStr(isl_set *innerDomain, unsigned dimIdx);
 
+	// The point coordinate (second scattering dimension) of the statements in
+	// a gap-body tail, as a C expression of the gap iterator. Empty when the
+	// statements do not all sit at one affine, single-valued coordinate.
+	std::string tailPointExpr(pesto::ir::ClastIR &clastIR, struct clast_stmt *tail, const char *gapIt);
+
 	void insertOmpPragmas(pesto::ir::ClastIR &clastIR, std::vector<ptile::ClastTilingPair> &clastTilingPairs);
 
 	std::optional<pesto::maths::Vec2i> computeDepDistanceVector(osl_scop_p scop);

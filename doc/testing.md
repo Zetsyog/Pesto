@@ -405,8 +405,8 @@ Configurations and sources:
 
 - PolyBench trisolv (`handtuned`): the hand-tuned skew names `j`, which is not an
   iterator of every statement of the upstream source.
-- PolyBench cholesky: `tpz` and `handtuned` give wrong results with one thread,
-  and trisolv `tpz` aborts. `benchmarks.txt` notes that both need a source patch.
+- PolyBench trisolv: `tpz` aborts. `benchmarks.txt` notes that it needs a
+  source patch.
 - PolyBench adi: clan cannot parse `(DATA_TYPE)_PB_N` (line 81), so every
   pipeline fails.
 - NPDP mea and sw3d: the sequential baseline takes more than 300 s at size 1000,
@@ -432,6 +432,14 @@ Solved since the 2026-11-27 probe:
   with ASan/UBSan on the large dataset; the 300 s phase limit covers it.
 - Wrong results on jacobi-2d (`tpz`) with oversized tiles and 2 threads: fixed
   by centering the TpzTiling cut on its real height in the slice.
+- PolyBench cholesky (`tpz`, `handtuned`), after this probe: wrong results
+  with one thread, from three TpzTiling bugs. The inner domain dropped the
+  `t2 = 0` column and the first and last gap values: the reduction extent
+  `0 <= t3 < t2` was intersected into the outer dims, and the diagonal sqrt was
+  left out. The z tile went above the gap although the point body had
+  statements beside the reduction, which then ran once per z tile. And the
+  sqrt ran after both fronts of a slice, after reads of it in the same slice.
+  It now runs inside the front, guarded on its scattered point coordinate.
 - NPDP triang (`handtuned`), after this probe: the scop had two top-level
   loops, and TpzTiling tiles only one. The kernel (NPDP_Bench `f9c9f60`) now
   keeps every scop statement on the same `gap` range. TpzTiling now rejects

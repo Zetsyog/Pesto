@@ -647,7 +647,11 @@ std::vector<pesto::pass::ptile::ClastTilingPair> TpzTilingPass::computeTilingPai
 					logger->warn("reductionTileAboveGap=false forces the reduction tile under "
 								 "the gap although the legality test says otherwise");
 			}
-		} else if (!this->zTileable_) {
+		} else if (!this->zTileable_ || bodyNeedsSplit) {
+			// Above the gap, the z tile loop wraps the whole front: statements
+			// beside the reduction nest (cholesky's divide and diagonal update)
+			// would run once per z tile. Only the under-gap placement splits them
+			// out of it.
 			if (this->underGapLegal_)
 				clastTilingPairs[2].underGap = true;
 			else
@@ -702,27 +706,76 @@ void TpzTilingPass::insertOuterForLoop(Bundle &bundle, std::vector<ptile::ClastT
 			cloog_domain_universe(cloogOptions->state, cloog_domain_dimension(clastTilingPairs[1].innerFor->domain));
 
 	// Statements in the gap body that carry no point-loop iterator (cholesky's
-	// diagonal sqrt) belong to no zt2 slice: each slice would re-execute them.
-	// Detach them here; they are re-emitted after both fronts.
+	// diagonal sqrt) belong to no zt2 slice as written: each slice would
+	// re-execute them. Their scattering still fixes their point coordinate
+	// (t2 = t1 / 2 for the sqrt), so keep them in place, guarded to run only in
+	// the tile and front whose [_tpzlb, _tpzub] holds that coordinate. They then
+	// run once, in schedule order. Emitting them after both fronts instead is
+	// wrong as soon as a slice holds several gap values: S2 at t1 = 2i + 1 reads
+	// the sqrt of t1 = 2i in the same slice. That remains the fallback when the
+	// coordinate is not a single affine function of the gap iterator.
 	{
 		struct clast_for *gap = clastTilingPairs[0].innerFor;
 		struct clast_for *point = clastTilingPairs[1].innerFor;
 		const char *pit = point->iterator;
 		struct clast_stmt *prev = nullptr;
+		struct clast_stmt *tail = nullptr;
 		for (struct clast_stmt *s = gap->body; s != NULL; prev = s, s = s->next) {
 			// A guard wrapping the point loop still carries the front: fdtd-2d
 			// emits one per statement domain. Only a sibling that carries the
 			// point iterator nowhere is a diagonal tail.
 			if (!containsReductionLoop(s, pit)) {
-				this->diagTail_ = s;
-				if (prev)
-					prev->next = nullptr;
-				else
-					gap->body = nullptr;
+				tail = s;
 				break;
 			}
 		}
-		logger->debug("diagonal tail: {}", this->diagTail_ ? "detached" : "none found");
+
+		std::vector<std::string> pointExprs;
+		bool guardable = tail != nullptr && gap->iterator != nullptr;
+		for (struct clast_stmt *s = tail; guardable && s != NULL; s = s->next) {
+			if (containsReductionLoop(s, pit)) {
+				guardable = false;
+				break;
+			}
+			std::string e = this->tailPointExpr(*clastIR, s, gap->iterator);
+			if (e.empty())
+				guardable = false;
+			else
+				pointExprs.push_back(e);
+		}
+
+		if (guardable) {
+			size_t k = 0;
+			struct clast_stmt **link = prev ? &prev->next : &gap->body;
+			for (struct clast_stmt *s = tail; s != NULL; ++k) {
+				struct clast_stmt *next = s->next;
+				this->stringKeepAlive.push_back(std::make_unique<std::string>(pointExprs[k]));
+				const char *e = this->stringKeepAlive.back()->c_str();
+				struct clast_guard *g = new_clast_guard(2);
+				g->eq[0].LHS = &(new_clast_name(e)->expr);
+				g->eq[0].RHS = &(new_clast_name("_tpzlb")->expr);
+				g->eq[0].sign = 1;
+				g->eq[1].LHS = &(new_clast_name(e)->expr);
+				g->eq[1].RHS = &(new_clast_name("_tpzub")->expr);
+				g->eq[1].sign = -1;
+				s->next = nullptr;
+				g->then = s;
+				*link = &g->stmt;
+				link = &g->stmt.next;
+				s = next;
+			}
+			*link = nullptr;
+			logger->debug("diagonal tail: {} statement(s) guarded on their point coordinate", k);
+		} else if (tail) {
+			this->diagTail_ = tail;
+			if (prev)
+				prev->next = nullptr;
+			else
+				gap->body = nullptr;
+			logger->debug("diagonal tail: detached");
+		} else {
+			logger->debug("diagonal tail: none found");
+		}
 	}
 
 	// do tiling by inserting outer for loops
@@ -1303,6 +1356,16 @@ __isl_give isl_set *TpzTilingPass::computeInnerDomain(pesto::ir::ClastIR &clastI
 	logger->debug("Found {} user statements in the inner for loop: {}", nstmts, clastTilingPairs[0].innerFor->iterator);
 
 	isl_union_set *domain = nullptr;
+	// Each statement's own scattered domain (every scattering dimension). A
+	// statement emitted above the point loop (cholesky's diagonal sqrt) has a
+	// parent loop domain that only bounds the gap, but its scattering still
+	// places it in the front: t2 = t1 / 2. That is where the nest must cover it.
+	isl_union_set *scattered = nullptr;
+	for (int i = 0; i < nstmts; ++i) {
+		isl_set *sd = isl_set_copy(isl_set_from_cloog_domain(userStmts[i]->domain));
+		sd = isl_set_set_tuple_name(sd, nullptr);
+		scattered = scattered ? isl_union_set_add_set(scattered, sd) : isl_union_set_from_set(sd);
+	}
 	for (int i = 0; i < nstmts; ++i) {
 		clast_user_stmt *userStmt = userStmts[i];
 		struct clast_for *parentFor = clast_get_parent_clast_for(&(rootFor->stmt), &(userStmt->stmt));
@@ -1386,6 +1449,36 @@ __isl_give isl_set *TpzTilingPass::computeInnerDomain(pesto::ir::ClastIR &clastI
 				return isl_stat_ok;
 			},
 			&a);
+		// Statements shallower than the outer dims (cholesky's sqrt at t1 = 2t2)
+		// were skipped above. Their parent loop does not say where they sit in
+		// the front, but their scattering does: take that, projected onto the
+		// outer dims. Without them the gap misses t1 = 0 and t1 = 2N - 2.
+		{
+			struct Shallow {
+				Acc *a;
+				int nOuter;
+			} sh{&a, nOuter};
+			isl_union_set_foreach_set(
+				scattered,
+				+[](__isl_take isl_set *s, void *user) -> isl_stat {
+					auto *sh = static_cast<Shallow *>(user);
+					int nd = isl_set_dim(s, isl_dim_set);
+					if (nd < sh->nOuter) {
+						isl_set_free(s);
+						return isl_stat_ok;
+					}
+					s = isl_set_project_out(s, isl_dim_set, sh->nOuter, nd - sh->nOuter);
+					// Only add what the loop domains miss: the others are already in.
+					if (sh->a->acc && isl_set_is_subset(s, sh->a->acc) == isl_bool_true) {
+						isl_set_free(s);
+						return isl_stat_ok;
+					}
+					sh->a->acc = sh->a->acc ? isl_set_union(sh->a->acc, s) : s;
+					return isl_stat_ok;
+				},
+				&sh);
+		}
+		isl_union_set_free(scattered);
 		// Etendue reelle de la reduction, prise sur les instructions de profondeur
 		// maximale. La borne inventee 0 <= t_red <= t_{nOuter-1} fait croitre le
 		// comptage lineairement avec l'indice de front, donc son cumul
@@ -1420,6 +1513,29 @@ __isl_give isl_set *TpzTilingPass::computeInnerDomain(pesto::ir::ClastIR &clastI
 			outer = isl_set_from_basic_set(isl_set_convex_hull(outer));
 		}
 
+		// The intersection below also constrains the outer dims: cholesky's
+		// finalisations sit at t2 = 0, where its reduction 0 <= t3 < t2 is
+		// empty, so intersecting drops t2 = 0 and the gap starts at t1 = 3.
+		// Keep the real extent only where the reduction covers the whole
+		// outer domain (nw); otherwise fall back to the interval below.
+		if (nRed > 0 && dp.acc) {
+			isl_set *deepOuter = isl_set_project_out(isl_set_copy(dp.acc), isl_dim_set, nOuter, maxDim - nOuter);
+			isl_set *outerNoName = isl_set_set_tuple_name(isl_set_copy(outer), nullptr);
+			for (int k = 0; k < nOuter; k++) {
+				std::string nm = "d" + std::to_string(k);
+				deepOuter = isl_set_set_dim_name(deepOuter, isl_dim_set, k, nm.c_str());
+				outerNoName = isl_set_set_dim_name(outerNoName, isl_dim_set, k, nm.c_str());
+			}
+			isl_bool covers = isl_set_is_subset(outerNoName, deepOuter);
+			isl_set_free(deepOuter);
+			isl_set_free(outerNoName);
+			if (covers != isl_bool_true) {
+				logger->debug("inner domain: the reduction is empty on part of the outer domain, "
+							  "using 0 <= t_red <= t_outer");
+				isl_set_free(dp.acc);
+				dp.acc = nullptr;
+			}
+		}
 		// Re-add the reduction dim with its own bounds: 0 <= t_red <= t_{nOuter-1}.
 		set = outer;
 		if (nRed > 0) {
@@ -2162,6 +2278,64 @@ std::pair<std::string, std::string> TpzTilingPass::computeInnerMinMaxStr(__isl_k
 	free(max_str);
 
 	return minMaxPair;
+}
+
+std::string TpzTilingPass::tailPointExpr(pesto::ir::ClastIR &clastIR, struct clast_stmt *tail, const char *gapIt) {
+	CloogProgram *cloogProgram = clastIR.getCloogProgram();
+
+	// Only this statement, not its following siblings.
+	struct clast_stmt *next = tail->next;
+	tail->next = nullptr;
+	int n = 0;
+	clast_user_stmt **users = clast_get_user_stmt_list(tail, &n);
+	tail->next = next;
+
+	std::string result;
+	bool ok = n > 0;
+	for (int i = 0; ok && i < n; ++i) {
+		isl_set *set = isl_set_copy(isl_set_from_cloog_domain(users[i]->domain));
+		int nd = isl_set_dim(set, isl_dim_set);
+		if (nd < 2) {
+			isl_set_free(set);
+			ok = false;
+			break;
+		}
+		int npar = isl_set_dim(set, isl_dim_param);
+		for (int p = 0; p < npar && cloogProgram->names && p < cloogProgram->names->nb_parameters; ++p)
+			set = isl_set_set_dim_name(set, isl_dim_param, p, cloogProgram->names->parameters[p]);
+		set = isl_set_project_out(set, isl_dim_set, 2, nd - 2);
+		set = isl_set_set_dim_name(set, isl_dim_set, 0, gapIt);
+		// The gap iterator becomes a parameter: t2 as a function of it.
+		set = isl_set_move_dims(set, isl_dim_param, npar, isl_dim_set, 0, 1);
+
+		isl_pw_aff *mn = isl_pw_aff_coalesce(isl_set_dim_min(isl_set_copy(set), 0));
+		isl_pw_aff *mx = isl_pw_aff_coalesce(isl_set_dim_max(set, 0));
+		// Within the statement's domain the coordinate must be one value, given
+		// by one affine piece; anything else is left to the fallback.
+		if (!mn || !mx || isl_pw_aff_is_equal(mn, mx) != isl_bool_true || isl_pw_aff_n_piece(mn) != 1) {
+			ok = false;
+		} else {
+			isl_printer *p = isl_printer_to_str(this->ctx);
+			p = isl_printer_set_output_format(p, ISL_FORMAT_C);
+			p = isl_printer_print_pw_aff(p, mn);
+			char *str = isl_printer_get_str(p);
+			std::string e = str ? "(" + std::string(str) + ")" : "";
+			free(str);
+			isl_printer_free(p);
+			if (e.empty() || (!result.empty() && e != result))
+				ok = false;
+			else
+				result = e;
+		}
+		isl_pw_aff_free(mn);
+		isl_pw_aff_free(mx);
+	}
+	free(users);
+
+	if (!ok)
+		return "";
+	logger->debug("tail point coordinate: {}", result);
+	return result;
 }
 
 // Scalars written in the region are not indexed by the point: without this,

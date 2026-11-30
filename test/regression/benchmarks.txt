@@ -46,7 +46,7 @@ polybench  stencils/jacobi-2d                  default pluto-like tpz           
 polybench  stencils/seidel-2d                  default pluto-like tpz  handtuned   pluto
 polybench  linear-algebra/blas/symm            default pluto-like tpz  handtuned   pluto
 polybench  linear-algebra/solvers/lu           default pluto-like tpz  handtuned   pluto
-polybench  linear-algebra/solvers/cholesky     default pluto-like                  pluto  # handtuned and tpz need patch to work
+polybench  linear-algebra/solvers/cholesky     default pluto-like tpz  handtuned   pluto
 polybench  medley/nussinov                     default pluto-like      handtuned   # tpz not supported, pluto is incorrect
 polybench  linear-algebra/solvers/trisolv      default pluto-like                  pluto # tpz and handtuned needs patch to work
 
