@@ -44,6 +44,18 @@ std::unique_ptr<pesto::pass::IPass> TpzTilingPB::build(PassManagerBuilder &build
 				continue;
 			}
 			pass->setTileReduction(val.get<bool>());
+		} else if (key == "reductionExtent") {
+			const std::string v = val.is_string() ? val.get<std::string>() : std::string();
+			if (v == "tight") {
+				pass->setReductionExtent(TpzTilingPass::ReductionExtent::Tight);
+			} else if (v == "auto") {
+				pass->setReductionExtent(TpzTilingPass::ReductionExtent::Auto);
+			} else if (v == "wide") {
+				pass->setReductionExtent(TpzTilingPass::ReductionExtent::Wide);
+			} else {
+				logger->error("Option {} must be \"tight\", \"auto\" or \"wide\".", key.c_str());
+				throw std::invalid_argument("'reductionExtent' must be \"tight\", \"auto\" or \"wide\"");
+			}
 		} else if (key == "clast") {
 			if (!val.is_object()) {
 				logger->error("'clast' attribute must be an object.");
