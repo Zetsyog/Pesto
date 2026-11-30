@@ -347,6 +347,11 @@ pesto::Bundle PlutoPass::apply(pesto::Bundle &&bundle) {
 		deps = this->computeDeps(ctx, c_scop);
 	}
 
+	// --quiet (info logging off) wins over the pipeline's "silent": false.
+	if (!logger->should_log(spdlog::level::info)) {
+		this->pluto.getOptions().silent = 1;
+		this->pluto.getOptions().quiet = 1;
+	}
 	this->pluto.run(c_scop);
 
 	osl_loop_p ll = (osl_loop_p)osl_generic_lookup(c_scop->extension, OSL_URI_LOOP);

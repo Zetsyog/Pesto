@@ -14,7 +14,7 @@
 
 using namespace pesto;
 
-Options::Options() : configPath_(std::nullopt), readScop_(0), debug_(0), printUsage_(0), printVersion_(0), indent_(0) {}
+Options::Options() : configPath_(std::nullopt), readScop_(0), debug_(0), quiet_(0), printUsage_(0), printVersion_(0), indent_(0) {}
 
 bool Options::readScop() {
 	return this->readScop_ != 0;
@@ -40,6 +40,9 @@ std::optional<std::string> Options::configPath() {
 }
 bool Options::debug() {
 	return this->debug_ != 0;
+}
+bool Options::quiet() {
+	return this->quiet_ != 0;
 }
 bool Options::printUsage() {
 	return this->printUsage_ != 0;
@@ -78,11 +81,12 @@ std::unique_ptr<Options> Options::build(int argc, char **argv) {
 										{"help", no_argument, 0, 'h'},
 										{"version", no_argument, 0, 'v'},
 										{"debug", no_argument, &opt->debug_, 1},
+										{"quiet", no_argument, 0, 'q'},
 										{0, 0, 0, 0}};
 
 		int option_index = 0;
 
-		c = getopt_long(argc, argv, "hivc:o:", long_options, &option_index);
+		c = getopt_long(argc, argv, "hiqvc:o:", long_options, &option_index);
 
 		// detect end of options
 		if (c == -1)
@@ -100,6 +104,9 @@ std::unique_ptr<Options> Options::build(int argc, char **argv) {
 		case 'i':
 			opt->indent_ = 1;
 			break;
+		case 'q':
+			opt->quiet_ = 1;
+			break;
 		case 'h':
 			opt->printUsage_ = 1;
 			break;
@@ -111,6 +118,9 @@ std::unique_ptr<Options> Options::build(int argc, char **argv) {
 		default:
 			throw std::logic_error("Unexpected option");
 		}
+	}
+	if (opt->debug_ && opt->quiet_) {
+		throw std::invalid_argument("--debug and --quiet cannot be used together");
 	}
 	if (argc - optind > 1) {
 		throw std::invalid_argument("Expected exactly one input file");
