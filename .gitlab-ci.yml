@@ -69,10 +69,24 @@ test:compiler-regressions:
   script:
     - |
       mkdir -p compiler-regressions
+      # --parallel matches the runner's 4 CPUs: bench cases run their kernels on
+      # up to 4 OpenMP threads, and oversubscribing the runner made the ASan
+      # builds of the large dataset time out.
+      # Only failed cases are kept: every case directory holds binaries and
+      # multi-megabyte result dumps, and all of them together exceed the
+      # artifact size limit (413). Big dumps of the failed ones are compressed.
       docker run --rm \
         -v "$CI_PROJECT_DIR/compiler-regressions:/regression-artifacts" \
         "$DOCKER_IMAGE" \
-        ctest --test-dir build --output-on-failure --parallel 8 -L "workflow|regression"
+        sh -c '
+          ctest --test-dir build --output-on-failure --parallel 4 -L "workflow|regression";
+          status=$?;
+          for result in /regression-artifacts/*/result.txt; do
+            [ -f "$result" ] || continue;
+            case "$(head -n 1 "$result")" in pass*) rm -rf "$(dirname "$result")";; esac;
+          done;
+          find /regression-artifacts -type f -name "*.err" -size +1M -exec gzip -f {} +;
+          exit $status'
   artifacts:
     when: on_failure
     paths:
