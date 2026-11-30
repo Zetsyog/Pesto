@@ -48,6 +48,11 @@ DATASETS = ("small", "medium", "large")
 POLYBENCH_VARIANTS: dict[str, list[Variant]] = {
     name: [(name, [f"-D{name.upper()}_DATASET"])] for name in DATASETS
 }
+# Per-phase time limit of a bench case. The harness default (60 s) suits pesto
+# and the compilers, not the kernels: on the large dataset with ASan/UBSan the
+# sequential PolyBench lu baseline alone runs for about a minute on an idle
+# machine, more on a loaded CI runner. ctest's TIMEOUT still caps the whole case.
+PHASE_TIMEOUT = 300
 NPDP_SIZES = {"small": 200, "medium": 500, "large": 1000}
 NPDP_VARIANTS: dict[str, list[Variant]] = {
     name: [
@@ -227,6 +232,7 @@ class Bench:
 
     def __init__(self, args: Args, case: Case) -> None:
         self.args, self.case = args, case
+        case.phase_timeout = PHASE_TIMEOUT
         self.name = Path(args.kernel).name
         self.cflags = harness.cflags(args.sanitizers, args.cc)
         root, work = args.bench_root, case.dir
