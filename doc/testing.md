@@ -377,29 +377,39 @@ rootless Docker (files written by the container then belong to the caller).
 `pluto` column), and every allowlisted pair passes. The case count grew because
 `tpz` now runs on every kernel.
 
-Pesto:
+Pesto (rechecked later the same day on the small dataset, after the pre-1.0
+fixes; no case crashes any more, every failure is a clean error with exit 1):
 
-- PolyBench durbin: `pluto-like`, `algebraic`, and `hybrid` give wrong results
-  with 2 threads. `default` (no Pluto) is correct, so the parallelization
-  through pesto is wrong.
-- TpzTiling on non-stencil kernels: most of them abort with "Trapezoidal tiling
-  cannot be performed on this scop" (expected). gemm, 2mm, mvt, syrk, and syr2k
-  do not abort, but give wrong results with one thread: TpzTiling should reject
-  them.
-- TpzTiling also aborts on PolyBench nussinov and trisolv (`tpz`).
-- Algebraic and hybrid tiling on PolyBench:
-  - lu and cholesky give wrong results with uneven tiles and one thread.
-  - trisolv does not compile: `SCHEDULE_ALLOC` is undefined.
-  - The transform takes more than 300 s on fdtd-2d and heat-3d.
-  - floyd-warshall is correct up to the 2-thread oversized run, then hits ctest's
-    900 s case limit: too slow, not wrong.
-  - symm and ludcmp end `pass-untiled`: parameter tiling finds nothing to tile.
-- Algebraic and hybrid tiling on NPDP:
-  - mcm, nw, sw, and triang do not compile: the generated schedule header calls
-    `_g0_id0_init_tiles`, which is never defined.
-  - mcc crashes (SIGSEGV) after a parser error, "syntax error (1, 416):
-    unexpected EOF", during parameter tiling.
-  - counting_im and zuker give wrong results with uneven tiles and one thread.
+- Algebraic and hybrid tiling give **wrong results** on PolyBench lu and
+  cholesky and NPDP counting_im and zuker, with one thread and every tile size,
+  unit tiles included (the harness reported "uneven" only because it is the
+  first run). The tile bounds do not cover the triangular domains exactly; the
+  cause is in the algebraic tile bound computation and is not fixed for 1.0.
+- TpzTiling rejects most non-stencil kernels ("Trapezoidal tiling cannot be
+  performed on this scop"), as expected: several top-level loops (2mm, gemm,
+  syrk, syr2k, ...), or dependences outside the `(1,0)`-`(1,1)` cone (mvt,
+  nussinov, trisolv). mvt used to be accepted, with wrong results: the delta
+  projection took its raw Pluto schedule for the skew pass's 2d+1 layout.
+  nussinov and trisolv used to abort on an isl leak in the rejection path.
+- Parameter tiling rejects skewed tiles over a single tiled loop: PolyBench
+  trisolv and NPDP mcm, nw, sw, triang (they produced code calling the
+  undefined `SCHEDULE_ALLOC` or `_g0_id0_init_tiles`).
+- Algebraic and hybrid tiling take more than 300 s to transform PolyBench
+  fdtd-2d and heat-3d, and NPDP sw3d. floyd-warshall is correct but, on the
+  large dataset, hits ctest's 900 s case limit.
+- NPDP mcc (algebraic, hybrid): trahrhe crashes (SIGSEGV, after "syntax error
+  (1, 416): unexpected EOF"). `add_union` in trahrhe's `legacy/math.c` splits a
+  set string at every `:`, which truncates `exists (e0 : ...)` constraints. With
+  that fixed in trahrhe (pending a pin bump in `cmake/deps.cmake`), the transform
+  runs but exceeds 300 s.
+- symm, ludcmp, and durbin end `pass-untiled` with algebraic and hybrid tiling:
+  parameter tiling finds nothing to tile.
+
+Fixed: PolyBench durbin (`pluto-like`, `algebraic`, `hybrid`) gave wrong results
+with 2 threads. When Pluto found no parallel loop, pesto's fallback analysis took
+the statement-ordering scattering dimension for a dependence-free loop and ran
+the whole scop in parallel. A dimension now counts as a loop only if some
+statement iterates over it.
 
 Configurations and sources:
 
