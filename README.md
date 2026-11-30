@@ -54,11 +54,14 @@ cmake --install build --prefix <prefix>
 
 ### Build using Docker
 
-To build the container run the following command:
+To build the container run the following command from the repository root:
 
 ```bash
-docker build . -t pesto:latest -f docker/Dockerfile --build-arg "repository_dir=./"
+docker build . -t pesto:latest -f docker/debian.dockerfile
 ```
+
+Extra CMake options go through `--build-arg PESTO_CMAKE_ARGS="..."` (for example
+`-DCMAKE_BUILD_TYPE=Release -DPESTO_ENABLE_BENCHMARKS=OFF`, as the release image does).
 
 Then you can start a shell session in this container with the current host dir mounted as `/mnt` like this:
 
@@ -72,11 +75,8 @@ Then inside the container you can call pesto with
 $PESTO --config <path to json config> <input.c> -o <output.c>
 ```
 
-Build the ci container
-
-```bash
-docker build . -t pesto-ci:latest -f docker/ci.dockerfile 
-```
+CI builds the same image with its test configuration (Debug + sanitizers), see
+[docker/README.md](docker/README.md).
 
 ### Build using nix
 
@@ -152,7 +152,7 @@ More examples (algebraic, hybrid and trapezoidal tiling, skewing) are in
 [utilities/configuration_examples/](utilities/configuration_examples/), and the
 options of each pass in [doc/passes/](doc/passes/).
 
-## Test (wip)
+## Test
 
 How to run each test suite (unit, workflow, fixtures, benchmarks, probe) is in
 [doc/testing.md](doc/testing.md#running-the-tests).
@@ -202,7 +202,7 @@ safety and undefined behavior, rather than leaks in the dependency stack.
 Restore the ordinary build with
 `-DPESTO_ENABLE_SANITIZERS=OFF`.
 
-The synthetic suite has 47 CTest entries including the workflow tests and usually
+The synthetic suite has about 50 CTest entries including the workflow tests and usually
 takes tens of seconds after building. The target uses a CTest processor budget of 8;
 individual matrix tests reserve 4 for their OpenMP runs. To replay a failure:
 
