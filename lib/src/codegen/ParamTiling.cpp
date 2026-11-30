@@ -21,6 +21,8 @@
 #include <pesto/config.h>
 #include <pesto/pass/clast/ParamTiling.hpp>
 
+#include "schedule_template.inc"
+
 #define INDENT_TABS(os, n)                                                                                             \
 	for (int i = 0; i < n; ++i)                                                                                        \
 		os << "\t";
@@ -449,13 +451,7 @@ void ParamTilingCodegen::genScheduleHeaderFile(std::ostream &os) {
 	os << "#define " << headerMacro << std::endl;
 
 	// copy template schedule.h
-	std::ifstream scheduleTemplate(_PESTO_TEMPLATE_SCHEDULE_PATH, std::ios::in);
-	if (!scheduleTemplate.is_open()) {
-		this->logger->error("Cannot open schedule template file");
-		return;
-	}
-	os << scheduleTemplate.rdbuf() << std::endl;
-	scheduleTemplate.close();
+	os << PESTO_SCHEDULE_TEMPLATE << std::endl;
 
 	// init tiles function
 	os << "PESTO_RUNTIME_INIT_TILE_PROTO(" << this->trahrheNameHelper.getPrefix();

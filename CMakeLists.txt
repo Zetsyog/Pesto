@@ -26,7 +26,7 @@ set(PESTO_VERSION_MINOR 1)
 set(PESTO_VERSION_PATCH 0-dev)
 set(PESTO_VERSION ${PESTO_VERSION_MAJOR}.${PESTO_VERSION_MINOR}.${PESTO_VERSION_PATCH})
 
-set(PESTO_SOURCE_HEADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set(PESTO_SOURCE_HEADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/lib/include)
 set(PESTO_BINARY_HEADER_DIR ${CMAKE_CURRENT_BINARY_DIR}/include)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake")
@@ -87,7 +87,6 @@ add_subdirectory(lib)
 # pesto-cli
 # ##################################################################################################
 add_subdirectory(cli)
-set(PESTO_CLI_BIN "${CMAKE_BINARY_DIR}/cli/pesto")
 
 
 # ##################################################################################################
@@ -106,49 +105,10 @@ include(cmake/compiler_checks.cmake)
 
 
 # ##################################################################################################
-# Installation
+# Installation: the pesto command only (libpesto and its dependencies are build-internal)
 # ##################################################################################################
-
-# Install libpesto
-install(
-    TARGETS pesto
-    EXPORT pestoTargets
-    LIBRARY DESTINATION lib
-    PUBLIC_HEADER DESTINATION include/
-)
-
-# Install pesto-cli
-install(
-    TARGETS pesto-cli
-    RUNTIME DESTINATION bin
-    LIBRARY DESTINATION lib
-    ARCHIVE DESTINATION lib
-)
-# Install headers
-install(
-    DIRECTORY ${PESTO_SOURCE_HEADER_DIR}/
-    DESTINATION include
-    FILES_MATCHING
-    PATTERN "*.h"
-    PATTERN "*.hpp"
-)
-install(
-    DIRECTORY ${PESTO_BINARY_HEADER_DIR}/
-    DESTINATION include
-    FILES_MATCHING
-    PATTERN "*.h"
-    PATTERN "*.hpp"
-)
-
-# install scripts
-install(
-    PROGRAMS #
-    ${PESTO_CLI_BIN} #
-    ${CMAKE_BINARY_DIR}/trahrhe_wrapper.sh #
-    ${EXTRACT_SCOP_BIN} #
-    ${REPLACE_SCOP_BIN}
-    TYPE BIN
-)
+include(GNUInstallDirs)
+install(TARGETS pesto-cli RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
 # Print configuration summary
 message(STATUS "Build type: ${CMAKE_BUILD_TYPE}")

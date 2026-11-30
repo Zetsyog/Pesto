@@ -48,6 +48,8 @@ cmake -B build
 cmake --build build -j
 # now you can call the cli with
 ./build/cli/pesto [args]
+# optional: install the pesto command (bin/pesto) under <prefix>
+cmake --install build --prefix <prefix>
 ```
 
 ### Build using Docker
