@@ -44,7 +44,8 @@ ENV CXX=g++
 # Build the project. CI passes its test configuration (Debug + sanitizers) here,
 # so the test jobs run on this build instead of rebuilding pesto.
 ARG PESTO_CMAKE_ARGS=""
-RUN cmake -B build ${PESTO_CMAKE_ARGS} && cmake --build ./build -j
+ARG PESTO_BUILD_TARGETS="all"
+RUN cmake -B build ${PESTO_CMAKE_ARGS} && cmake --build ./build -j --target ${PESTO_BUILD_TARGETS}
 
 # Set the environment variable
 ENV PESTO=/pesto/build/cli/pesto

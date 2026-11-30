@@ -66,7 +66,8 @@ log "Building and pushing image: ${PRIMARY_TAG}"
 # 2. Build the Image
 # Assuming you have a Dockerfile in the root.
 # If you use Nix to build the image first, adjust this command.
-docker build -f "${DOCKERFILE}" --build-arg PESTO_CMAKE_ARGS="${PESTO_CMAKE_ARGS:-}" -t "${PRIMARY_TAG}" .
+docker build -f "${DOCKERFILE}" --build-arg PESTO_CMAKE_ARGS="${PESTO_CMAKE_ARGS:-}" \
+    --build-arg PESTO_BUILD_TARGETS="${PESTO_BUILD_TARGETS:-all}" -t "${PRIMARY_TAG}" .
 
 # 3. Push the Primary Tag
 docker push "${PRIMARY_TAG}"

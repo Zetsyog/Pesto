@@ -69,7 +69,7 @@ def body(args: Args, case: harness.Case) -> None:
     shutil.copyfile(fixtures / "fixture.h", case.path("fixture.h"))
     config_args = case.pipeline_args(args.source_dir / "pipelines", args.pipeline, args.tile)
     param_tiled = args.pipeline in PARAM_TILED
-    cflags = harness.cflags(args.sanitizers)
+    cflags = harness.cflags(args.sanitizers, args.cc)
 
     case.path("generated.c").unlink(missing_ok=True)
     # A previous successful run must not supply a header that this run forgot to emit.
