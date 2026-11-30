@@ -12,7 +12,7 @@ trap 'rm -rf "$work"' EXIT
 
 log() { echo "[vendor] $*" >&2; }
 
-cmake -DPESTO_DEPS_LIST=ON -P "$root/cmake/deps.cmake" | while IFS='|' read -r name url rev submodules; do
+cmake -DPESTO_DEPS_LIST=ON -P "$root/cmake/deps.cmake" | while IFS='|' read -r name url rev; do
     dest="$outdir/$name.tar.gz"
     if [ -z "$rev" ]; then
         log "$name: downloading $url"
@@ -26,7 +26,7 @@ cmake -DPESTO_DEPS_LIST=ON -P "$root/cmake/deps.cmake" | while IFS='|' read -r n
         continue
     fi
 
-    log "$name: $url @ $rev (submodules: $submodules)"
+    log "$name: $url @ $rev"
     src="$work/$name/$name"
     mkdir -p "$src"
     git -C "$src" init -q
@@ -40,11 +40,8 @@ cmake -DPESTO_DEPS_LIST=ON -P "$root/cmake/deps.cmake" | while IFS='|' read -r n
         git clone -q "$url" "$src"
         git -C "$src" -c advice.detachedHead=false checkout -q "$rev"
     fi
-    if [ "$submodules" = yes ] && [ -f "$src/.gitmodules" ]; then
-        git -C "$src" submodule -q update --init --recursive
-    fi
-    # Keep the working tree as ExternalProject would see it (including empty submodule dirs),
-    # minus VCS metadata.
+    # Submodules are never fetched (see cmake/deps.cmake): keep the working tree as the build
+    # sees it (including empty submodule dirs), minus VCS metadata.
     tar -C "$work/$name" --exclude-vcs -czf "$dest" "$name"
     rm -rf "${work:?}/$name"
 done

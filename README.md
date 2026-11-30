@@ -16,51 +16,38 @@ It is divided in two parts : the command-line interface, and the library.
 
 ### Dependencies
 
-This need to build [pluto](https://github.com/bondhugula/pluto) and [trahrhe](https://webpages.gitlabpages.inria.fr/trahrhe/about) software.
-CMake is also required.
+CMake downloads the pinned sources of every polyhedral library pesto uses (isl, PolyLib, PipLib,
+OpenScop, candl, clan, CLooG, Pluto, barvinok, trahrhe) and builds them as part of the pesto
+build. The pins are in [cmake/deps.cmake](cmake/deps.cmake). The system needs:
 
-Here is a list of the required packages:
-
-- A working c/c++ compiler
-- CMake
-- Pluto dependencies
-  - Autotools software collections
-  - GMP lib
-  - llvm/clang (max version is llvm14)
-  - Bison/Flex library
-- Trahrhe dependencies:
-  - A working [Barvinok](https://barvinok.sourceforge.io/) installation (for trahrhe software)
-  - Maxima
+- a C/C++ compiler with C23 support (GCC 14 or a recent Clang)
+- CMake (3.30 or newer), git, pkg-config, make or ninja
+- GMP, NTL, bison and flex
+- Maxima (trahrhe runs it)
+- optionally cddlib (barvinok uses it when found)
+- Python 3 for the tests (plus `sympy` for TPZ tiling)
+- at run time, `gcc` (preprocessing) and `clang-format` (formatting) by default
 
 The same list as Debian-like package list:
 
 ```bash
-sudo apt install bash cmake gcc g++ git make pkgconf libtool autoconf automake libyaml-dev libgmp3-dev llvm-14 llvm-14-dev libclang-14-dev bison libbison-dev libfl-dev libntl-dev maxima
+sudo apt install cmake gcc g++ git make pkgconf libgmp-dev libntl-dev bison flex maxima python3 python3-sympy clang-format
 ```
-
-Then you will need to install barvinok by source.
 
 ### Build on your own machine
 
-Run the following commands to create a pesto executable.
-Note: the `install` command is untested and can be unpredictable.
-
 The supported CMake options are the following:
 
-- `PESTO_BUILD_JOBS`: define the number of threads/jobs that will be used to build subprojects (i.e. it will call `make -j ${PESTO_BUILD_JOBS})
 - `PESTO_ENABLE_BENCH_REGRESSIONS` (default `ON`): run PolyBench and NPDP kernels as regression tests (fetches their pinned sources)
 - `PESTO_BENCH_POLYCC`: `polycc` command for the benchmark probe's Pluto reference column (empty: disabled)
 - `PESTO_BENCH_DATASET` (default `medium`): problem sizes of the benchmark regressions and probe (`small`, `medium`, `large`)
 - `PESTO_ENABLE_BENCHMARKS` (default `ON`): fetch the pesto-bench performance repository
 
 ```bash
-mkdir build
-cd build
-cmake .. -DPESTO_BUILD_JOBS=16
-cmake --build . -j
-# make install # not implemented
-# now you can call cli with
-./cli/pesto [args]
+cmake -B build
+cmake --build build -j
+# now you can call the cli with
+./build/cli/pesto [args]
 ```
 
 ### Build using Docker
@@ -95,7 +82,7 @@ docker build . -t pesto-ci:latest -f docker/ci.dockerfile
 # Enter dev shell
 nix develop
 # Build pesto
-cmake -B build -DPESTO_BUILD_JOBS=%njobs%
+cmake -B build
 cmake --build build -j
 ```
 
@@ -230,7 +217,7 @@ original and the transformed kernel are compiled with the same flags (ASan/UBSan
 
 For trapezoidal tiling the harness generates `maxcut.h` with
 `utilities/gen_maxcut.py` (needs Python 3, `sympy`, and barvinok's `iscc`, which
-the build provides), from the command emitted in the generated source, with the
+the build provides as `build/bin/iscc`), from the command emitted in the generated source, with the
 parameters bound to the instance being run.
 
 Pipelines live in `test/regression/pipelines/`; `handtuned` is the hand-tuned
@@ -260,7 +247,7 @@ cmake -B build -DPESTO_BENCH_POLYCC=$PWD/test/regression/polycc-docker.sh
 ## Build for development
 
 ```bash
-cmake -B build -DPESTO_BUILD_JOBS=16 -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+cmake -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 cmake --build build -j
 ```
 

@@ -1,0 +1,36 @@
+#
+# Pesto - A polyhedral loop nest optimizer
+#
+# SPDX-License-Identifier: MIT
+#
+# Copyright (c) 2024 Clément Rossetti
+#
+# CLooG, isl backend, GMP integers, with OpenScop support (target: cloog, libcloog-isl).
+
+set(src ${PESTO_DEP_SOURCE_DIR})
+set(bin ${CMAKE_CURRENT_BINARY_DIR})
+
+set(VERSION_MAJOR 0)
+set(VERSION_MINOR 21)
+set(VERSION_REVISION 1)
+set(BITS gmp)
+set(CLOOG_INT_CONFIGURE CLOOG_INT_GMP)
+configure_file(${src}/include/cloog/version.h.in ${bin}/include/cloog/version.h @ONLY)
+configure_file(${src}/include/cloog/int.h.in ${bin}/include/cloog/int.h @ONLY)
+configure_file(${src}/source/version.c.in ${bin}/source/version.c @ONLY)
+string(SUBSTRING "${PESTO_DEP_cloog_TAG}" 0 7 CLOOG_GIT_HEAD)
+file(CONFIGURE OUTPUT ${bin}/version.h
+     CONTENT "#define CLOOG_HEAD \"${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_REVISION}-${CLOOG_GIT_HEAD}\"\n"
+)
+
+# cmake-format: off
+pesto_dep_sources(sources ${src}/source
+    block.c clast.c matrix.c state.c input.c int.c loop.c names.c options.c pprint.c program.c
+    statement.c stride.c union_domain.c util.c
+    isl/domain.c isl/constraints.c isl/backend.c
+)
+# cmake-format: on
+pesto_dep_library(cloog ${sources} ${bin}/source/version.c)
+target_compile_definitions(cloog PRIVATE OSL_SUPPORT ISL_USING_GMP_VAL=1)
+target_include_directories(cloog PUBLIC ${bin}/include ${src}/include PRIVATE ${bin})
+target_link_libraries(cloog PUBLIC isl osl PkgConfig::GMP)

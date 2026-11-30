@@ -45,7 +45,7 @@ ENV CXX=g++
 # so the test jobs run on this build instead of rebuilding pesto.
 ARG PESTO_CMAKE_ARGS=""
 ARG PESTO_BUILD_TARGETS="all"
-RUN cmake -B build ${PESTO_CMAKE_ARGS} && cmake --build ./build -j --target ${PESTO_BUILD_TARGETS}
+RUN cmake -B build ${PESTO_CMAKE_ARGS} && cmake --build ./build -j"$(nproc)" --target ${PESTO_BUILD_TARGETS}
 
 # Set the environment variable
 ENV PESTO=/pesto/build/cli/pesto

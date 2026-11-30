@@ -54,7 +54,7 @@ docker run --rm -it registry.gitlab.inria.fr/crossett/pesto:v0.2.0 bash
 ## The full source tarball
 
 Pesto's polyhedral dependencies (isl, polylib, piplib, OpenScop, candl, clan, CLooG, Pluto,
-barvinok, trahrhe) and its C++ libraries are normally cloned at configure/build time. The pinned
+barvinok, trahrhe) and its C++ libraries are normally cloned at configure time. The pinned
 sources live in [cmake/deps.cmake](../cmake/deps.cmake). The full tarball ships them under
 `vendor/<name>.tar.gz`, and the build uses them automatically instead of the network.
 
@@ -64,7 +64,7 @@ cmake -B build -DPESTO_ENABLE_BENCHMARKS=OFF -DPESTO_ENABLE_BENCH_REGRESSIONS=OF
 cmake --build build -j
 ```
 
-The system packages listed in the README (GMP, NTL, autotools, flex/bison, maxima, ...) are
+The system packages listed in the README (GMP, NTL, flex/bison, maxima, ...) are
 still required. The PolyBench/NPDP benchmark sources are test-only and are not vendored, so
 offline builds need `-DPESTO_ENABLE_BENCH_REGRESSIONS=OFF`. `-DPESTO_VENDOR_DIR=<dir>` points the
 build at archives stored elsewhere.
@@ -78,9 +78,11 @@ utilities/release/make_source_tarball.sh v0.2.0 vendor dist
 
 ## Updating a dependency
 
-Change its pin in [cmake/deps.cmake](../cmake/deps.cmake), and nowhere else. If the dependency
-must be cloned without its git submodules, mark it `NO_SUBMODULES` *and* keep the
-`GIT_SUBMODULES ""` line in its `cmake/<dep>.cmake`.
+Change its pin in [cmake/deps.cmake](../cmake/deps.cmake). The polyhedral libraries are built by
+pesto's own CMake files, `cmake/deps/<name>/CMakeLists.txt`, written from the upstream
+`Makefile.am` / `configure.ac`. Check them against the new version: the source list, the
+generated headers (version numbers, `config.h` values) and the compile definitions. Git
+submodules of the dependencies are never fetched.
 
 ## Release notes preview
 

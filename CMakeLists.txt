@@ -7,8 +7,8 @@
 #
 
 
-cmake_minimum_required(VERSION 3.22)
-project(pestoProject)
+cmake_minimum_required(VERSION 3.30)
+project(pestoProject LANGUAGES C CXX)
 
 function(dump_cmake_variables)
     get_cmake_property(_variableNames VARIABLES)
@@ -31,14 +31,6 @@ set(PESTO_BINARY_HEADER_DIR ${CMAKE_CURRENT_BINARY_DIR}/include)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake")
 
-# Number of parallel builds to run (default: 1)
-set(PESTO_BUILD_JOBS
-    1
-    CACHE STRING "the number of parallel jobs used to build Pesto"
-)
-
-message(STATUS "Pesto will be compiled using up to ${PESTO_BUILD_JOBS} job(s)")
-
 # Default to Release build type
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
@@ -54,23 +46,16 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra")
 
-include(FetchContent)
-
 # Pinned dependency sources (and vendored-archive switch)
 include(cmake/deps.cmake)
 
 # ##################################################################################################
 # Dependencies
 # ##################################################################################################
-find_package(PkgConfig REQUIRED)
 find_package(Git REQUIRED)
 find_package(Doxygen)
 find_package(FLEX REQUIRED)
 find_package(BISON REQUIRED)
-
-# pkg-config packages
-pkg_check_modules(GMP REQUIRED gmp)
-
 
 # Miscellaneous dependencies
 
@@ -86,37 +71,11 @@ include(cmake/gtest.cmake)
 # spdlog
 include(cmake/spdlog.cmake)
 
-# Polyhedral libraries
-
-# piplib
-include(cmake/piplib.cmake)
-
-# osl
-include(cmake/osl.cmake)
-
-# candl
-include(cmake/candl.cmake)
-
-# polylib
-include(cmake/polylib.cmake)
-
-# isl
-include(cmake/isl.cmake)
-
-# libpluto
-include(cmake/libpluto.cmake)
-
-# cloog
-include(cmake/cloog.cmake)
-
-# clan
-include(cmake/clan.cmake)
-
-# barvinok
-include(cmake/barvinok.cmake)
-
-# trahrhe
-include(cmake/trahrhe.cmake)
+# Polyhedral libraries, built from their pinned sources by cmake/deps/<name>/ (in dependency
+# order)
+foreach(dep IN ITEMS piplib osl isl polylib candl clan cloog pluto barvinok trahrhe)
+    pesto_add_dep(${dep})
+endforeach()
 
 
 # ##################################################################################################

@@ -14,12 +14,4 @@ fetchcontent_declare(
     ${_googletest_src}
     EXCLUDE_FROM_ALL
 )
-if(CMAKE_VERSION VERSION_LESS "3.28")
-    fetchcontent_getproperties(googletest)
-    if(NOT googletest_POPULATED)
-        fetchcontent_populate(googletest)
-        add_subdirectory(${googletest_SOURCE_DIR} ${googletest_BINARY_DIR} EXCLUDE_FROM_ALL)
-    endif()
-else()
-    fetchcontent_makeavailable(googletest)
-endif()
+fetchcontent_makeavailable(googletest)
