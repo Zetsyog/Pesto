@@ -26,6 +26,14 @@ build:pesto:
   tags:
     - ci.inria.fr
     - large
+  # pesto is built once, inside the image, with the test configuration (Debug +
+  # ASan/UBSan): this image is for testing, not a release build. The test jobs
+  # run ctest on /pesto/build without rebuilding.
+  variables:
+    PESTO_CMAKE_ARGS: >-
+      -DCMAKE_BUILD_TYPE=Debug -DPESTO_ENABLE_SANITIZERS=ON
+      -DPESTO_ENABLE_BENCHMARKS=OFF -DPESTO_BENCH_DATASET=large
+      -DPESTO_REGRESSION_ARTIFACT_DIR=/regression-artifacts
   before_script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login $CI_REGISTRY -u $CI_REGISTRY_USER --password-stdin
   script:
@@ -57,19 +65,15 @@ test:compiler-regressions:
       mkdir -p compiler-regressions
       docker run --rm \
         -v "$CI_PROJECT_DIR/compiler-regressions:/regression-artifacts" \
-        "$DOCKER_IMAGE" sh -c '
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug \
-            -DPESTO_ENABLE_SANITIZERS=ON -DPESTO_ENABLE_BENCHMARKS=OFF \
-            -DPESTO_BENCH_DATASET=large \
-            -DPESTO_REGRESSION_ARTIFACT_DIR=/regression-artifacts &&
-          cmake --build build/ --target check-regressions -j4'
+        "$DOCKER_IMAGE" \
+        ctest --test-dir build --output-on-failure --parallel 8 -L "workflow|regression"
   artifacts:
     when: on_failure
     paths:
       - compiler-regressions/
     expire_in: 1 week
 # Every PolyBench/NPDP kernel through every pipeline, on the medium dataset to
-# keep it fast; report only, never a
+# keep it fast (only the dataset is reconfigured: pesto is not rebuilt); report only, never a
 # merge gate (allowlisted pairs already run in test:compiler-regressions).
 test:bench-probe:
   extends: .test
@@ -82,8 +86,7 @@ test:bench-probe:
     - |
       mkdir -p bench-probe
       docker run --rm -v "$CI_PROJECT_DIR/bench-probe:/bench-probe-report" "$DOCKER_IMAGE" sh -c '
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DPESTO_ENABLE_BENCHMARKS=OFF \
-            -DPESTO_BENCH_DATASET=medium &&
+          cmake -S . -B build -DPESTO_BENCH_DATASET=medium &&
           cmake --build build/ --target check-bench-probe -j4;
           status=$?;
           cp build/bench-probe/probe-report.md build/bench-probe/probe-report.csv /bench-probe-report/;

@@ -15,7 +15,9 @@ standard library only; `gen_maxcut.py` additionally needs `sympy`).
 | [Benchmark probe](#benchmark-probe) | (own directory) | every PolyBench/NPDP kernel through every pipeline | longer than the regressions; scales with the dataset |
 
 `check-regressions` runs the unit, workflow, fixture, and benchmark suites; it is
-the CI merge gate. The probe is a report, not a gate: it runs on scheduled pipelines.
+the CI merge gate. CI builds pesto once, inside the Docker image (Debug + sanitizers),
+and the test jobs run ctest on that build. The probe is a report, not a gate: it runs on
+scheduled pipelines.
 
 ## Running the tests
 
@@ -119,7 +121,7 @@ See [The probe](#the-probe) for the report it writes and how to rerun a subset.
 | `-DPESTO_BENCH_POLYCC=<polycc command>` | add the `pluto` reference pipeline |
 | `-DPESTO_BENCH_DATASET=small\|medium\|large` | problem sizes of the benchmark regressions and the probe (default `large`; the CI probe uses `medium`) |
 | `-DPESTO_REGRESSION_ARTIFACT_DIR=<dir>` | where fixture and benchmark cases keep their artifacts |
-| `-DPESTO_ENABLE_SANITIZERS=ON` | instrument pesto itself with ASan/UBSan (use with `CMAKE_BUILD_TYPE=Debug`) |
+| `-DPESTO_ENABLE_SANITIZERS=ON` | instrument pesto itself with ASan/UBSan (use with `CMAKE_BUILD_TYPE=Debug`; the sanitizer runtimes are linked statically) |
 
 ### Replaying a failure by hand
 
