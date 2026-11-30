@@ -101,11 +101,12 @@ changing a revision there.
 
 ## CLI interface
 
-After building, the executable is `build/cli/pesto`. With no configuration file,
-PESTO applies Pluto transformations and generates C through CLooG:
+After building, the executable is `build/cli/pesto`. Transformations are selected
+with a JSON pipeline. `test/workflow/default.json` runs Pluto, then generates C
+through CLooG:
 
 ```bash
-./build/cli/pesto test/workflow/kernel.c -o /tmp/kernel.pesto.c
+./build/cli/pesto --config test/workflow/default.json test/workflow/kernel.c -o /tmp/kernel.pesto.c
 gcc -O2 -fopenmp test/workflow/kernel.c -o /tmp/kernel.baseline -lm
 gcc -O2 -fopenmp /tmp/kernel.pesto.c -o /tmp/kernel.transformed -lm
 /tmp/kernel.baseline > /tmp/kernel.expected
@@ -113,10 +114,11 @@ OMP_NUM_THREADS=2 /tmp/kernel.transformed > /tmp/kernel.actual
 cmp /tmp/kernel.expected /tmp/kernel.actual
 ```
 
-The equivalent JSON pipeline is in `test/workflow/default.json`:
+With no configuration file, pesto applies no transformation: it only regenerates
+the SCoP through CLooG, which is useful to check code generation alone:
 
 ```bash
-./build/cli/pesto --config test/workflow/default.json test/workflow/kernel.c -o /tmp/kernel.pesto.c
+./build/cli/pesto test/workflow/kernel.c -o /tmp/kernel.pesto.c
 ```
 
 This source-to-source workflow accepts one `#pragma scop` / `#pragma endscop`
@@ -145,6 +147,10 @@ pesto --config opt.json 2mm.c -o 2mm.pesto.c
     ]
 }
 ```
+
+More examples (algebraic, hybrid and trapezoidal tiling, skewing) are in
+[utilities/configuration_examples/](utilities/configuration_examples/), and the
+options of each pass in [doc/passes/](doc/passes/).
 
 ## Test (wip)
 
