@@ -1,7 +1,7 @@
 spec:
   inputs:
     docker_image:
-      options: ["debian.dockerfile", "alpine.dockerfile"]
+      options: ["debian.dockerfile"]
       description: "Docker image to use for building and testing"
       default: "debian.dockerfile"
 ---
