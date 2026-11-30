@@ -228,7 +228,7 @@ class Bench:
     def __init__(self, args: Args, case: Case) -> None:
         self.args, self.case = args, case
         self.name = Path(args.kernel).name
-        self.cflags = harness.cflags(args.sanitizers)
+        self.cflags = harness.cflags(args.sanitizers, args.cc)
         root, work = args.bench_root, case.dir
         self.variants: list[Variant]
         self.suite_flags: list[CmdArg]

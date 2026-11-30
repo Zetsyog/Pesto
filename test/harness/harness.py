@@ -51,12 +51,26 @@ def cmake_bool(value: str) -> bool:
     return value.strip().upper() not in falsy
 
 
-def cflags(sanitizers: bool) -> list[str]:
+def cflags(sanitizers: bool, cc: str) -> list[str]:
     """C compiler flags shared by the baseline and the transformed program."""
     flags = ["-O2", "-g", "-fopenmp", "-fno-omit-frame-pointer", "-ffp-contract=off", "-w"]
     if sanitizers:
         flags += ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
+        flags += static_sanitizer_flags(cc)
     return flags
+
+
+def static_sanitizer_flags(cc: str) -> list[str]:
+    """Link the sanitizer runtimes statically. A dynamic libasan must be the
+    first library loaded, which some container runtimes (the GitLab CI runners)
+    break: every program then dies with "ASan runtime does not come first".
+    Clang links them statically by default and rejects GCC's flags."""
+    try:
+        version = subprocess.run([cc, "--version"], capture_output=True, text=True,
+                                 check=False).stdout
+    except OSError:
+        return []
+    return [] if "clang" in version.lower() else ["-static-libasan", "-static-libubsan"]
 
 
 def spawn(  # pylint: disable=too-many-arguments

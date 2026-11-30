@@ -38,6 +38,8 @@ build:pesto:
       -DCMAKE_BUILD_TYPE=Debug -DPESTO_ENABLE_SANITIZERS=ON
       -DPESTO_ENABLE_BENCHMARKS=OFF -DPESTO_BENCH_DATASET=large
       -DPESTO_REGRESSION_ARTIFACT_DIR=/regression-artifacts
+    # The test directory is EXCLUDE_FROM_ALL: name the unit-test binary explicitly.
+    PESTO_BUILD_TARGETS: "pesto-cli pesto_gtest"
   before_script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login $CI_REGISTRY -u $CI_REGISTRY_USER --password-stdin
   script:
