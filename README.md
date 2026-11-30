@@ -263,3 +263,9 @@ cmake -B build -DPESTO_BENCH_POLYCC=$PWD/test/regression/polycc-docker.sh
 cmake -B build -DPESTO_BUILD_JOBS=16 -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 cmake --build build -j
 ```
+
+## Contributing and releases
+
+- Commit message conventions, template and hook: [doc/contributing.md](doc/contributing.md).
+- Cutting a release, the release artifacts, and building the offline source tarball:
+  [doc/releasing.md](doc/releasing.md).
