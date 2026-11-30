@@ -20,10 +20,10 @@ file(MAKE_DIRECTORY ${POLYLIB_PREFIX}/install/include)
 # Dependencies
 pkg_check_modules(GMP REQUIRED gmp)
 
+pesto_dep_source_args(polylib _polylib_src)
 externalproject_add(
     polylib-src
-    GIT_REPOSITORY https://github.com/vincentloechner/polylib.git
-    GIT_TAG 9822337ad3f75477a4c8d860e361d92e47bffe0c # 
+    ${_polylib_src}
     PREFIX ${POLYLIB_PREFIX}
     SOURCE_DIR ${POLYLIB_PREFIX}/src
     INSTALL_DIR ${POLYLIB_PREFIX}/install

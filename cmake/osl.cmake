@@ -20,10 +20,10 @@ file(MAKE_DIRECTORY ${OSL_PREFIX}/install/include)
 # Dependencies
 pkg_check_modules(GMP REQUIRED gmp)
 
+pesto_dep_source_args(osl _osl_src)
 externalproject_add(
     osl-src
-    GIT_REPOSITORY https://github.com/periscop/openscop.git
-    GIT_TAG c60c47a5867f2a6973ef43348c2c08666244a797 # 
+    ${_osl_src}
     PREFIX ${OSL_PREFIX}
     SOURCE_DIR ${OSL_PREFIX}/src
     INSTALL_DIR ${OSL_PREFIX}/install

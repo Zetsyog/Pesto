@@ -78,3 +78,6 @@ vgcore.*
 
 # python
 __pycache__/
+
+# release: vendored dependency archives (utilities/release/vendor_deps.sh)
+vendor/

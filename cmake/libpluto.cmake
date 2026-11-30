@@ -26,10 +26,10 @@ set(PLUTO_STATIC_LIB ${PLUTO_PREFIX}/install/lib/libpluto.a)
 
 file(MAKE_DIRECTORY ${PLUTO_PREFIX}/install/include)
 
+pesto_dep_source_args(pluto _pluto_src)
 externalproject_add(
     pluto-src
-    GIT_REPOSITORY https://gitlab.inria.fr/crossett/pluto-openscop.git
-    GIT_TAG dacbfd98ee9b71de6c7ed52c1c68495a972937b4 #
+    ${_pluto_src}
     GIT_SUBMODULES ""
     GIT_SUBMODULES_RECURSE false
     PREFIX ${PLUTO_PREFIX}

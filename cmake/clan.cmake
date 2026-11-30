@@ -16,10 +16,10 @@ set(CLAN_STATIC_LIB ${CLAN_PREFIX}/install/lib/libclan.a)
 
 file(MAKE_DIRECTORY ${CLAN_PREFIX}/install/include)
 
+pesto_dep_source_args(clan _clan_src)
 externalproject_add(
     clan-src
-    GIT_REPOSITORY https://github.com/Fley14/clan.git
-    GIT_TAG cc911383c37624af7cf874d36b99ad3c092daafc #
+    ${_clan_src}
     GIT_SUBMODULES_RECURSE false
     GIT_SUBMODULES ""
     PREFIX ${CLAN_PREFIX}

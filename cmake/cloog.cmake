@@ -25,10 +25,10 @@ set(CLOOG_STATIC_LIB ${CLOOG_PREFIX}/install/lib/libcloog-isl.a)
 
 file(MAKE_DIRECTORY ${CLOOG_PREFIX}/install/include)
 
+pesto_dep_source_args(cloog _cloog_src)
 externalproject_add(
     cloog-src
-    GIT_REPOSITORY https://github.com/periscop/cloog.git
-    GIT_TAG 059654afb0a7b2716073167423afd06002886cad #
+    ${_cloog_src}
     GIT_SUBMODULES "" #
     PREFIX ${CLOOG_PREFIX}
     SOURCE_DIR ${CLOOG_PREFIX}/src
