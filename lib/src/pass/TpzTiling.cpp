@@ -1108,10 +1108,17 @@ void TpzTilingPass::codegen(Bundle &bundle, std::vector<pesto::pass::ptile::Clas
 			// negligeable du travail, et l'arret bloquait toute la campagne.
 			stmtStr += "}" + std::string("");
 
-			// inner tile offset
+			// inner tile offset: centers the cut in the slice. The cut moves by
+			// floord(slope.y * (t - lb), slope.x) over the band, so at its top it
+			// has moved by cutHeight. That is DIV0 - 1 only for a unit-stride gap
+			// loop with slope 1: with stride 2 (diamond tiling) it is 2 * DIV0 - 2,
+			// and centering on DIV0 pushed the cut past the slice end. The second
+			// front then covered whole slices and adjacent slices raced.
+			std::string cutHeight = "floord(" + std::to_string(slope.y) + " * (" + rootHelper.innerForUBName() +
+									" - " + rootHelper.innerForLBName() + "), " + std::to_string(slope.x) + ")";
 			stmtStr += offsetName + " = max(";
 			stmtStr += "floord((" + nameHelper.innerForUBName() + " - " + nameHelper.innerForLBName() + ") - " +
-					   "DIV0" + ", 2)";
+					   cutHeight + ", 2)";
 			stmtStr += ", 0);";
 
 			macroData.defineFunc(std::string("S") + std::to_string(pair.outerBodyStmt->statement->number), "", stmtStr);
