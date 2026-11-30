@@ -42,15 +42,19 @@ TPZ_DIVIDERS: list[Variant] = [
     ("oversized", ["-DDIV0=64", "-DDIV2=67"]),
 ]
 
-POLYBENCH_VARIANTS: list[Variant] = [
-    ("medium", ["-DMEDIUM_DATASET"]),
-]
-
-NPDP_VARIANTS = [
-    (f"n{n}-s{seed}", [f"-DN={n}", f"-DNPDP_RSEED={seed}"])
-    for n in (500,)
-    for seed in (1, 7)
-]
+# Problem sizes per --dataset. No PolyBench MINI: some of its sizes are below
+# pesto's default parameter context (>= 10).
+DATASETS = ("small", "medium", "large")
+POLYBENCH_VARIANTS: dict[str, list[Variant]] = {
+    name: [(name, [f"-D{name.upper()}_DATASET"])] for name in DATASETS
+}
+NPDP_SIZES = {"small": 200, "medium": 500, "large": 1000}
+NPDP_VARIANTS: dict[str, list[Variant]] = {
+    name: [
+        (f"n{n}-s{seed}", [f"-DN={n}", f"-DNPDP_RSEED={seed}"]) for seed in (1, 7)
+    ]
+    for name, n in NPDP_SIZES.items()
+}
 
 
 class Args(harness.CommonArgs):  # pylint: disable=too-few-public-methods
@@ -60,6 +64,7 @@ class Args(harness.CommonArgs):  # pylint: disable=too-few-public-methods
     kernel: str
     bench_root: Path
     pipeline: str
+    dataset: str
     handtuned_config: Path | None
     polycc: str
     polycc_flags: str
@@ -75,6 +80,7 @@ def parse_args() -> Args:
     parser.add_argument("--kernel", required=True, help="path inside --bench-root")
     parser.add_argument("--bench-root", required=True, type=Path)
     parser.add_argument("--pipeline", required=True)
+    parser.add_argument("--dataset", choices=DATASETS, default="large")
     parser.add_argument("--handtuned-config", type=Path)
     parser.add_argument("--polycc", default="")
     parser.add_argument("--polycc-flags", default="")
@@ -228,7 +234,7 @@ class Bench:
         self.suite_flags: list[CmdArg]
         self.suite_sources: list[Path]
         if args.suite == "polybench":
-            self.variants = POLYBENCH_VARIANTS
+            self.variants = POLYBENCH_VARIANTS[args.dataset]
             self.suite_flags = [
                 "-I",
                 root / "utilities",
@@ -240,7 +246,7 @@ class Bench:
         else:
             # The transformed code assumes the parameters are at least 10
             # (pesto's default context), so smaller sizes are out of contract.
-            self.variants = NPDP_VARIANTS
+            self.variants = NPDP_VARIANTS[args.dataset]
             self.suite_flags = ["-I", root / "include", "-I", work, "-DNPDP_DUMP"]
             self.suite_sources = []
 
