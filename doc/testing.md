@@ -17,7 +17,25 @@ standard library only; `gen_maxcut.py` additionally needs `sympy`).
 `check-regressions` runs the unit, workflow, fixture, and benchmark suites; it is
 the CI merge gate. CI builds pesto once, inside the Docker image (Debug + sanitizers),
 and the test jobs run ctest on that build. The probe is a report, not a gate: it runs on
-scheduled pipelines.
+scheduled pipelines, and on demand in manual ones.
+
+## Datasets in CI
+
+| Pipeline | Regressions | Probe |
+| --- | --- | --- |
+| Merge request to `main` | `medium` | not run |
+| Manual (`web`) | `medium`, selectable | `medium`, started by hand |
+| Scheduled | `large` | `medium` |
+| Release tag | `large` | not run |
+
+The `PESTO_BENCH_DATASET` CI variable selects the dataset of the regressions; set it in
+the "Run pipeline" form or on a schedule to override the default.
+
+The weekly large run is a pipeline schedule, which GitLab does not read from
+`.gitlab-ci.yml`: create it under **Build > Pipeline schedules** (for example cron
+`0 2 * * 6`, Saturday 02:00), on a branch whose `.gitlab-ci.yml` has these rules.
+The regression job has a 3 h timeout, which the runner's maximum job timeout must
+allow.
 
 ## Running the tests
 
@@ -119,7 +137,7 @@ See [The probe](#the-probe) for the report it writes and how to rerun a subset.
 | `-DPESTO_REGRESSION_SANITIZERS=OFF` | compile baseline and generated C without ASan/UBSan |
 | `-DPESTO_ENABLE_BENCH_REGRESSIONS=OFF` | drop the benchmark regressions and the probe |
 | `-DPESTO_BENCH_POLYCC=<polycc command>` | add the `pluto` reference pipeline |
-| `-DPESTO_BENCH_DATASET=small\|medium\|large` | problem sizes of the benchmark regressions and the probe (default `large`; the CI probe uses `medium`) |
+| `-DPESTO_BENCH_DATASET=small\|medium\|large` | problem sizes of the benchmark regressions and the probe (default `medium`; see [Datasets in CI](#datasets-in-ci)) |
 | `-DPESTO_REGRESSION_ARTIFACT_DIR=<dir>` | where fixture and benchmark cases keep their artifacts |
 | `-DPESTO_ENABLE_SANITIZERS=ON` | instrument pesto itself with ASan/UBSan (use with `CMAKE_BUILD_TYPE=Debug`; the sanitizer runtimes are linked statically) |
 

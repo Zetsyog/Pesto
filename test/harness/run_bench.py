@@ -85,7 +85,7 @@ def parse_args() -> Args:
     parser.add_argument("--kernel", required=True, help="path inside --bench-root")
     parser.add_argument("--bench-root", required=True, type=Path)
     parser.add_argument("--pipeline", required=True)
-    parser.add_argument("--dataset", choices=DATASETS, default="large")
+    parser.add_argument("--dataset", choices=DATASETS, default="medium")
     parser.add_argument("--handtuned-config", type=Path)
     parser.add_argument("--polycc", default="")
     parser.add_argument("--polycc-flags", default="")

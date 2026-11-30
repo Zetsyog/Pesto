@@ -50,7 +50,7 @@ The supported CMake options are the following:
 - `PESTO_BUILD_JOBS`: define the number of threads/jobs that will be used to build subprojects (i.e. it will call `make -j ${PESTO_BUILD_JOBS})
 - `PESTO_ENABLE_BENCH_REGRESSIONS` (default `ON`): run PolyBench and NPDP kernels as regression tests (fetches their pinned sources)
 - `PESTO_BENCH_POLYCC`: `polycc` command for the benchmark probe's Pluto reference column (empty: disabled)
-- `PESTO_BENCH_DATASET` (default `large`): problem sizes of the benchmark regressions and probe (`small`, `medium`, `large`)
+- `PESTO_BENCH_DATASET` (default `medium`): problem sizes of the benchmark regressions and probe (`small`, `medium`, `large`)
 - `PESTO_ENABLE_BENCHMARKS` (default `ON`): fetch the pesto-bench performance repository
 
 ```bash
@@ -224,7 +224,7 @@ pair is a CTest case labelled `bench` (`ctest --test-dir build -L bench`). The
 original and the transformed kernel are compiled with the same flags (ASan/UBSan,
 `-ffp-contract=off`), and their result dumps must be identical:
 
-- PolyBench at the `PESTO_BENCH_DATASET` dataset (default `LARGE`), NPDP at `N = 200`, `500` or `1000` (small, medium, large) with two seeds;
+- PolyBench at the `PESTO_BENCH_DATASET` dataset (default `MEDIUM`), NPDP at `N = 200`, `500` or `1000` (small, medium, large) with two seeds;
 - three tile divider sets (TPZ: `DIV0 >= 2`, `DIV2 >= 4`, as in the performance runs);
 - `1, 2, 4` OpenMP threads.
 
