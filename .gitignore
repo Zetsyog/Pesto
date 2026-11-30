@@ -81,3 +81,7 @@ __pycache__/
 
 # release: vendored dependency archives (utilities/release/vendor_deps.sh)
 vendor/
+
+# nix build output
+/result
+/result-*

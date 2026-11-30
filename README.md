@@ -88,6 +88,17 @@ cmake -B build
 cmake --build build -j
 ```
 
+Or build and install the `pesto` command as a Nix package (no tests):
+
+```bash
+nix build              # ./result/bin/pesto
+nix run . -- --help
+nix profile install .  # or add the flake's packages.<system>.default to your configuration
+```
+
+The flake pins every dependency source of `cmake/deps.cmake`: update its `depSources` when
+changing a revision there.
+
 ## CLI interface
 
 After building, the executable is `build/cli/pesto`. With no configuration file,
