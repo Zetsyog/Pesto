@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include <fstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -233,7 +234,7 @@ void ParamTilingCodegen::genHeaderStmtAlgebraic(std::ostream &os) {
 	}
 	if (this->volumeCheckStrategy != VolumeCheckStrategy::NO_CHECK) {
 		os << ";" << this->endline;
-		// TODO: volume treshold should be a parameter
+		// The threshold comes from volumeCheck.threshold (default: one tile volume of the next level).
 		// Skip on an empty enclosing slice: pcmax is 0 there, so the check would
 		// fire, and the dynamic strategies would reset ub to >= 0 and re-enable a
 		// loop the guard above disabled (Trahrhe then gets lb > ub).
@@ -426,17 +427,21 @@ void ParamTilingCodegen::genBodyStmtScheduled(std::ostream &os) {
 
 void ParamTilingCodegen::genScheduleHeaderFile(std::ostream &os) {
 	// sanity check
+	// The statements already call SCHEDULE_ALLOC/SCHEDULE_COMPUTE: returning
+	// without a header would emit code that does not compile, so fail instead.
+	auto unsupported = [&](const std::string &why) {
+		std::string msg = "Parameter tiling: scheduled tiling (used for skewed tiles) is not supported here: " + why;
+		this->logger->error(msg);
+		throw std::runtime_error(msg);
+	};
 	if (this->tilingDepth != 0) {
-		this->logger->error("Schedule header file can only be generated for tiling depth 0");
-		return;
+		unsupported("the scheduled levels must be the two outermost tiled loops");
 	}
 	if (this->group.tilingData.size() < 2) {
-		this->logger->error("Schedule header file can only be generated for tiling depth 0 and 1");
-		return;
+		unsupported("a statement group has a single tiled loop, two are needed");
 	}
 	if (this->tilingType != ParamTilingType::SCHEDULED) {
-		this->logger->error("Schedule header file can only be generated for scheduled tiling");
-		return;
+		unsupported("the tiling type of the outermost level is not 'scheduled'");
 	}
 	// done sanity check
 	// generate the header file

@@ -128,7 +128,9 @@ Bundle pesto::pass::ClastParamTilingPass::apply(Bundle &&bundle) {
 	}
 
 	if (this->areTileSkewed(scop)) {
-		// TODO: add a flag to preven pesto to do this
+		// Not optional: with skewed tile loops the tiles of a level depend on each
+		// other, and only run-time scheduling of the two outer levels keeps the
+		// parallel tile loop legal.
 		logger->info("Detected skewing over tiling loops. Switching to dynamic scheduling. ");
 
 		this->clearTilingTypes();
@@ -162,6 +164,7 @@ Bundle pesto::pass::ClastParamTilingPass::apply(Bundle &&bundle) {
 	this->names.clear();
 	this->statements.clear();
 	this->varList.clear();
+	this->scheduleHeader.clear();
 	this->insertedStmts = 0;
 	this->trahrheDomainList_.clear();
 
@@ -193,6 +196,25 @@ Bundle pesto::pass::ClastParamTilingPass::apply(Bundle &&bundle) {
 		// compute tiling data bound expressions
 		for (auto &data : group->tilingData) {
 			this->computeTilingDataBoundExpr(cloogProgram, *group, *data);
+		}
+	}
+
+	// Scheduled tiling (chosen above for skewed tiles) schedules the two outermost
+	// tiled loops of a group at run time: a group with fewer tiled levels cannot
+	// get its schedule header. Fail now, before any code is generated, instead
+	// of emitting calls to schedule functions that are never defined.
+	if (this->getTilingType(0) == ParamTilingType::SCHEDULED && this->getTilingType(1) == ParamTilingType::SCHEDULED) {
+		for (auto &group : stmtGroups) {
+			bool hasDepth0 = std::any_of(group->tilingData.begin(), group->tilingData.end(),
+										 [](const std::unique_ptr<TilingData> &d) { return d->tiling_depth == 0; });
+			if (hasDepth0 && group->tilingData.size() < 2) {
+				std::string msg = "Parameter tiling: the tiles are skewed, which needs scheduled tiling over two tiled "
+								  "loops, but statement group " +
+								  std::to_string(group->id) +
+								  " has a single tiled loop: parameter tiling does not support this scop.";
+				this->logger->error(msg);
+				throw std::runtime_error(msg);
+			}
 		}
 	}
 
@@ -309,9 +331,6 @@ Bundle pesto::pass::ClastParamTilingPass::apply(Bundle &&bundle) {
 	}
 	// Tile scheduling
 	if (this->getTilingType(0) == ParamTilingType::SCHEDULED && this->getTilingType(1) == ParamTilingType::SCHEDULED) {
-		// TODO: this should not be hardcoded
-		auto scheduleHeaderFile = "schedule.h";
-
 		std::filesystem::path outputDir = ".";
 		std::string filename = "anonymous";
 		if (!outputFile.stem().string().empty()) {
@@ -323,8 +342,12 @@ Bundle pesto::pass::ClastParamTilingPass::apply(Bundle &&bundle) {
 		std::string scheduleFilename = filename + ".trahrhe.schedule.n" + std::to_string(0) + ".h";
 		std::filesystem::path scheduleFile = outputDir / scheduleFilename;
 
-		std::filesystem::copy(scheduleHeaderFile, scheduleFile, std::filesystem::copy_options::overwrite_existing);
-		std::filesystem::remove(scheduleHeaderFile);
+		std::ofstream ofs(scheduleFile);
+		ofs << this->scheduleHeader;
+		ofs.close();
+		if (!ofs) {
+			throw std::runtime_error("Cannot write schedule header " + scheduleFile.string());
+		}
 
 		bundle.add_byproduct(std::make_unique<bundle::byproduct::HeaderFile>(scheduleFile.string()));
 
@@ -890,11 +913,12 @@ void ClastParamTilingPass::generateStatements(StmtGroup &group) {
 
 		if (this->getTilingType(data->tiling_depth) == ParamTilingType::SCHEDULED &&
 			this->getTilingType(data->tiling_depth + 1) == ParamTilingType::SCHEDULED) {
+			// Every scheduled group adds its own init function; the template part is
+			// include-guarded, so concatenating the groups is fine.
 			codegen.setEndline("\n");
-			std::ofstream ofs;
-			ofs.open("schedule.h", std::ios::out);
-			codegen.genScheduleHeaderFile(ofs);
-			ofs.close();
+			std::ostringstream oss;
+			codegen.genScheduleHeaderFile(oss);
+			this->scheduleHeader += oss.str();
 		}
 	}
 }
