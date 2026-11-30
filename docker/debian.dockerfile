@@ -41,8 +41,10 @@ RUN rm -rf build && mkdir -p build
 ENV CC=gcc
 ENV CXX=g++
 
-# Build the project
-RUN cmake -B build && cmake --build ./build -j
+# Build the project. CI passes its test configuration (Debug + sanitizers) here,
+# so the test jobs run on this build instead of rebuilding pesto.
+ARG PESTO_CMAKE_ARGS=""
+RUN cmake -B build ${PESTO_CMAKE_ARGS} && cmake --build ./build -j
 
 # Set the environment variable
 ENV PESTO=/pesto/build/cli/pesto
