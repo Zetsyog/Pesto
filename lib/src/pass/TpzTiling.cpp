@@ -184,10 +184,12 @@ Bundle TpzTilingPass::apply(Bundle &&bundle) {
 		throw std::runtime_error("Trapezoidal tiling cannot be performed on this scop: several top-level loops");
 	}
 
-	if (struct clast_for *clastFor = findFirstFor(&(root->stmt)))
-		tileClastFor(bundle, clastFor, slope.value());
-	else
-		logger->error("No for loop found to tile");
+	struct clast_for *clastFor = findFirstFor(&(root->stmt));
+	if (clastFor == nullptr) {
+		logger->error("Trapezoidal tiling cannot be performed on this scop: no loop to tile");
+		throw std::runtime_error("Trapezoidal tiling cannot be performed on this scop: no loop to tile");
+	}
+	tileClastFor(bundle, clastFor, slope.value());
 
 	return std::move(bundle);
 }
@@ -965,9 +967,6 @@ void TpzTilingPass::codegen(Bundle &bundle, std::vector<pesto::pass::ptile::Clas
 								" */";
 		macroData.nonProcessedList.push_back(maxcutCmd);
 	}
-
-	// TODO: remove (debug)
-	// isl_set_dump(innerDomain);
 
 	// add var for front iterator
 	std::string nthreadsName = std::string("NTHREADS");
@@ -1985,8 +1984,6 @@ void TpzTilingPass::insertOmpPragmas(pesto::ir::ClastIR &clastIR,
 std::optional<pesto::maths::Vec2i> TpzTilingPass::computeDepDistanceVector(osl_scop_p scop) {
 	using pesto::ir::converter::Scop2Isl;
 
-	// osl_scop_print(stdout, scop);
-
 	Scop2Isl irHelper(this->ctx);
 	irHelper.convert(scop);
 
@@ -2064,14 +2061,37 @@ std::optional<pesto::maths::Vec2i> TpzTilingPass::computeDepDistanceVector(osl_s
 
 	isl_union_set *deltas = isl_union_map_deltas(isl_union_map_copy(sanitized_dep_flow));
 
-	bool canonical = isCanonicalLayout(deltas); // ← ajouté
+	// Frees the isl objects above; every return path must call it, or isl_ctx_free
+	// aborts with "isl_ctx not freed as some objects still reference it".
+	auto freeIsl = [&]() {
+		isl_union_map_free(sanitized_dep_flow);
+		isl_union_map_free(dep_flow);
+		isl_union_set_free(deltas);
+		isl_union_map_free(schedules);
+		isl_union_map_free(named_schedules);
+		isl_union_map_free(writes);
+		isl_union_map_free(mayWrites);
+		isl_union_map_free(reads);
+		isl_union_map_free(empty);
+		isl_union_set_free(domains);
+	};
+
+	bool canonical = isCanonicalLayout(deltas, schedules);
 	logger->debug("delta layout: {}", canonical ? "canonical" : "raw pluto");
+	if (logger->should_log(spdlog::level::debug)) {
+		char *str = isl_union_set_to_str(deltas);
+		logger->debug("dependence deltas: {}", str);
+		free(str);
+		str = isl_union_map_to_str(named_schedules);
+		logger->debug("schedules: {}", str);
+		free(str);
+	}
 
 	struct DeltaProj {
 		isl_ctx *ctx;
 		isl_set *acc;
-		bool canonical;					 // ← ajouté
-	} dp{this->ctx, nullptr, canonical}; // ← 3e champ
+		bool canonical;
+	} dp{this->ctx, nullptr, canonical};
 
 	isl_union_set_foreach_set(
 		deltas,
@@ -2079,7 +2099,7 @@ std::optional<pesto::maths::Vec2i> TpzTilingPass::computeDepDistanceVector(osl_s
 			auto *dp = static_cast<DeltaProj *>(user);
 			int nd = isl_set_dim(d, isl_dim_set);
 			if (dp->canonical) {
-				// [0,x,0,y,0,z,0] : axes de boucle en 1 et 3
+				// [0,x,0,y,0,z,0]: loop axes at 1 and 3
 				if (nd < 4) {
 					isl_set_free(d);
 					return isl_stat_ok;
@@ -2088,7 +2108,7 @@ std::optional<pesto::maths::Vec2i> TpzTilingPass::computeDepDistanceVector(osl_s
 				d = isl_set_project_out(d, isl_dim_set, 2, 1);
 				d = isl_set_project_out(d, isl_dim_set, 0, 1);
 			} else {
-				// schedule brut de Pluto : gap en 0, première dim d'espace en 1
+				// raw Pluto schedule: gap at 0, first space dim at 1
 				if (nd < 2) {
 					isl_set_free(d);
 					return isl_stat_ok;
@@ -2121,13 +2141,6 @@ std::optional<pesto::maths::Vec2i> TpzTilingPass::computeDepDistanceVector(osl_s
 	// isl_set_dump(set);
 
 	std::vector<pesto::maths::Vec2i> depDistanceVector;
-
-	// Project the parameters out instead of dropping the constraints that
-	// mention them: dropping is an over-approximation that loses the sign
-	// constraints when a dependence distance is bounded by a parameter
-	// (d > l here), which made the diagonal family symmetric and produced a
-	// spurious negative vector.
-	set = isl_set_project_out(set, isl_dim_param, 0, isl_set_dim(set, isl_dim_param));
 
 	// Each ray (m,m), (m,0)... is represented by a basic set; sampling it can
 	// return the origin (0,0), losing the direction. Remove the origin so the
@@ -2168,7 +2181,7 @@ std::optional<pesto::maths::Vec2i> TpzTilingPass::computeDepDistanceVector(osl_s
 		if (!empty) {
 			logger->debug("dependence vectors outside the (1,0)-(1,1) cone");
 			isl_set_free(set);
-			/* … libérations habituelles … */
+			freeIsl();
 			return std::nullopt;
 		}
 	}
@@ -2229,18 +2242,7 @@ std::optional<pesto::maths::Vec2i> TpzTilingPass::computeDepDistanceVector(osl_s
 	}
 
 	isl_set_free(set);
-
-	isl_union_map_free(sanitized_dep_flow);
-	isl_union_map_free(dep_flow);
-	isl_union_set_free(deltas);
-
-	isl_union_map_free(schedules);
-	isl_union_map_free(named_schedules);
-	isl_union_map_free(writes);
-	isl_union_map_free(mayWrites);
-	isl_union_map_free(reads);
-	isl_union_map_free(empty);
-	isl_union_set_free(domains);
+	freeIsl();
 	// end of isl computations
 
 	if (depDistanceVector.empty()) {
@@ -2381,7 +2383,38 @@ static void collectScalarWrites(osl_scop_p scop, std::vector<std::string> &names
 // The skew pass emits a canonical [0,x,0,y,0,z,0] scattering whose even dims are
 // constant scalars, so delta dim 0 is identically zero. A raw Pluto schedule
 // carries the gap there. Tells the delta projection which layout it faces.
-bool TpzTilingPass::isCanonicalLayout(__isl_keep isl_union_set *deltas) {
+//
+// A zero delta in dim 0 alone is not enough: a raw schedule whose outer loop
+// carries no dependence (mvt: [fk0, fk1, i, j] with the single delta
+// [0, 1, 0, 1]) looks canonical, and reading dims 1 and 3 then turns the
+// (0, 1) reduction into (1, 1), so an illegal tiling was accepted. The
+// schedule itself must also have the 2d+1 shape: an odd number of output dims,
+// every even one fixed to a constant.
+static bool scheduleHasCanonicalShape(__isl_keep isl_union_map *schedules) {
+	bool canonical = true;
+	isl_union_map_foreach_map(
+		schedules,
+		+[](__isl_take isl_map *m, void *user) -> isl_stat {
+			bool *canonical = static_cast<bool *>(user);
+			isl_size n = isl_map_dim(m, isl_dim_out);
+			if (n < 3 || n % 2 == 0)
+				*canonical = false;
+			for (isl_size k = 0; *canonical && k < n; k += 2) {
+				isl_val *v = isl_map_plain_get_val_if_fixed(m, isl_dim_out, k);
+				if (!v || isl_val_is_nan(v))
+					*canonical = false;
+				isl_val_free(v);
+			}
+			isl_map_free(m);
+			return *canonical ? isl_stat_ok : isl_stat_error; // stop at the first raw map
+		},
+		&canonical);
+	return canonical;
+}
+
+bool TpzTilingPass::isCanonicalLayout(__isl_keep isl_union_set *deltas, __isl_keep isl_union_map *schedules) {
+	if (!scheduleHasCanonicalShape(schedules))
+		return false;
 	struct Probe {
 		bool sawNonZero;
 		bool sawAny;
@@ -2499,12 +2532,12 @@ bool TpzTilingPass::isReductionTileable(osl_scop_p scop) {
 
 	isl_union_set *deltas = isl_union_map_deltas(sanitized);
 
-	bool canonical = isCanonicalLayout(deltas);
+	bool canonical = isCanonicalLayout(deltas, schedules);
 	struct P {
 		isl_ctx *ctx;
 		isl_set *acc;
 		bool canonical;
-	} p{this->ctx, nullptr, canonical}; // ← 3e champ
+	} p{this->ctx, nullptr, canonical};
 	isl_union_set_foreach_set(
 		deltas,
 		+[](__isl_take isl_set *d, void *user) -> isl_stat {
