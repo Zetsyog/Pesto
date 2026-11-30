@@ -16,7 +16,7 @@ using pesto::Bundle;
 using pesto::ir::ClastIR;
 using pesto::pass::CustomVecPragma;
 
-CustomVecPragma::CustomVecPragma() : pesto::pass::IPass("clast-vec-pragma"), pragma("#pragma ivdep") {}
+CustomVecPragma::CustomVecPragma() : pesto::pass::IPass("clast-vec-pragma"), pragma("GCC ivdep") {}
 
 CustomVecPragma::~CustomVecPragma() {}
 
