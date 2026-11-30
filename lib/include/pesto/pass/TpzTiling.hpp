@@ -147,7 +147,7 @@ class TpzTilingPass : public IPass {
 
 	ReductionExtent reductionExtent_ = ReductionExtent::Auto;
 
-	bool isCanonicalLayout(__isl_keep isl_union_set *deltas);
+	bool isCanonicalLayout(__isl_keep isl_union_set *deltas, __isl_keep isl_union_map *schedules);
 
 	struct clast_stmt *diagTail_ = nullptr;
 
