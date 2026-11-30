@@ -213,6 +213,9 @@ class ClastParamTilingPass : public IPass {
 	int id;
 	std::vector<std::pair<int, std::string>> statements; /* list of statements id and their content */
 	std::vector<std::string> varList;
+	/* Runtime schedule header (scheduled tiling): the init functions of every group, written once next to
+	 * the output file. */
+	std::string scheduleHeader;
 
 	pesto::ptile::codegen::BoundComputeMethod boundComputeMethod;
 	pesto::ptile::codegen::BoundCorrectionStrategy boundCorrectionStrategy;
