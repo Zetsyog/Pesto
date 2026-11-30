@@ -3,6 +3,9 @@
 option(PESTO_ENABLE_SANITIZERS "Instrument PESTO with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 
 foreach(pesto_checked_target IN ITEMS pesto pesto-cli pesto_gtest)
+    if(NOT TARGET ${pesto_checked_target})
+        continue() # pesto_gtest without PESTO_BUILD_TESTS
+    endif()
     target_compile_definitions(${pesto_checked_target} PRIVATE $<$<CONFIG:Debug>:_GLIBCXX_ASSERTIONS>)
     if(PESTO_ENABLE_SANITIZERS)
         if(NOT CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" OR NOT CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")

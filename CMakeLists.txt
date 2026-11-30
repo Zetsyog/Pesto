@@ -46,6 +46,8 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra")
 
+option(PESTO_BUILD_TESTS "Configure the test suite (fetches googletest and the benchmark sources)" ON)
+
 # Pinned dependency sources (and vendored-archive switch)
 include(cmake/deps.cmake)
 
@@ -66,7 +68,9 @@ include(cmake/json.cmake)
 include(cmake/muparser.cmake)
 
 # gtest
-include(cmake/gtest.cmake)
+if(PESTO_BUILD_TESTS)
+    include(cmake/gtest.cmake)
+endif()
 
 # spdlog
 include(cmake/spdlog.cmake)
@@ -92,8 +96,10 @@ add_subdirectory(cli)
 # ##################################################################################################
 # Tests
 # ##################################################################################################
-enable_testing()
-add_subdirectory(test EXCLUDE_FROM_ALL)
+if(PESTO_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(test EXCLUDE_FROM_ALL)
+endif()
 include(cmake/compiler_checks.cmake)
 
 # TODO: Documentation if(DOXYGEN_FOUND) configure_file(${CMAKE_CURRENT_SOURCE_DIR}/doc/Doxyfile.in
