@@ -5,8 +5,8 @@
  * Copyright (c) 2024 Clément Rossetti
  */
 #pragma once
-#include <pesto/PassBuilder.hpp>
 #include <memory>
+#include <pesto/PassBuilder.hpp>
 #include <string>
 
 namespace pesto {
@@ -29,4 +29,3 @@ class SkewPB : public IPassBuilder {
 } // namespace builder
 
 } // namespace pesto
-

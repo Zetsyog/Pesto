@@ -18,8 +18,8 @@
 #include <pesto/passbuilder/MatchCriteriaPB.hpp>
 #include <pesto/passbuilder/ParamContextPB.hpp>
 #include <pesto/passbuilder/PlutoPB.hpp>
-#include <pesto/passbuilder/TpzTilingPB.hpp>
 #include <pesto/passbuilder/SkewPB.hpp>
+#include <pesto/passbuilder/TpzTilingPB.hpp>
 
 using namespace pesto::builder;
 
