@@ -46,3 +46,17 @@ to change need to be given.
 `codegenContext` used to be hardcoded to "every parameter `>= 10`". It now
 defaults to `>= 0`. For the old behaviour, set
 `"clast": {"codegenContext": 10}`.
+
+### Rejected scops
+
+The pass fails with "Trapezoidal tiling cannot be performed on this scop" when:
+
+- the scop has several top-level loops (several nests, or one nest that CLooG
+  splits at a condition on the outer iterator): only one would be tiled;
+- the dependence distances, projected on the two tiled dimensions, leave the
+  `(1,0)`-`(1,1)` cone (for example a reduction along the inner dimension, as in
+  PolyBench mvt or gemm after Pluto);
+- there is no loop to tile.
+
+Any other key, a value of the wrong type, or an unknown `reductionExtent` value
+is rejected with an error that names it.

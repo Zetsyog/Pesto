@@ -9,7 +9,7 @@ Full and detailed json configuration optionss for this pass with default values.
     "passes": [
         ...
         {
-            "uuid": "gen-clast",
+            "uuid": "codegen-clast",
             "optLastLevel": -1,
             "optFirstLevel": 0,
             "stopLevel": -1,
