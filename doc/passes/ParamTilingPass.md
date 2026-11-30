@@ -143,3 +143,19 @@ to change need to be given, e.g. `"clast": {"codegenContext": {"N": 16}}`.
 
 - `trahrhe-mask`: legacy trahrhe option
 - `pluto`: legacy pluto pass options. The pluto pass is no longer integrated in the ParamTilingPass. It must now be called by the user before the ParamTilingPass.
+These two keys are still accepted and only print a warning.
+
+### Validation
+
+Any other key, a value of the wrong type, or an unknown enum value (in `types`,
+`bound-compute-method`, `boundCorrectionStrategy` or `volumeCheck`) is rejected
+with an error that names it.
+
+### Skewed tiles
+
+When Pluto skews the tile loops, the pass switches to `scheduled` tiling for the
+two outermost tiled levels, whatever `types` says: their tiles depend on each
+other and are ordered at run time. This needs a statement group with at least two
+tiled loops. A scop where such a group has a single tiled loop (PolyBench trisolv,
+NPDP mcm, nw, sw, triang) is rejected with an error instead of producing code
+that calls undefined schedule functions.
