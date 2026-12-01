@@ -36,6 +36,9 @@ First stable release.
 - CMake builds every polyhedral dependency (isl, PolyLib, PipLib, OpenScop,
   candl, clan, CLooG, Pluto, barvinok, trahrhe) from pinned sources;
   `cmake --install` installs a working `pesto` command.
+- Requires CMake 3.28 or newer. With CMake 3.28 and 3.29, the first configure
+  is slower and also clones the dependencies' git submodules, which pesto does
+  not use; vendored builds are not affected.
 - Offline builds from the `-full` source tarball, which vendors every dependency.
 - Nix flake (`nix build`, `nix run`), and Docker images for CI and releases.
 - Tag-triggered GitLab release pipeline (see [doc/releasing.md](doc/releasing.md)).
