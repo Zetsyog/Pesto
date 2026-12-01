@@ -14,7 +14,7 @@ license files are in their sources: `build/_deps/<name>-src/` after a build,
 | Pluto (`pluto-openscop`)        | `dacbfd9`              | MIT                             | static                    |
 | isl (`isl-for-pluto`)           | `0114734`              | MIT                             | static                    |
 | PolyLib                         | `9822337`              | MIT                             | static                    |
-| OpenScop                        | `c60c47a`              | BSD 3-Clause                    | static                    |
+| OpenScop                        | `2f86173` (0.9.8)      | BSD 3-Clause                    | static                    |
 | CLooG                           | `059654a`              | LGPL v2.1                       | static                    |
 | PipLib                          | `89090bf`              | LGPL v2.1                       | static                    |
 | candl                           | `6820f76`              | LGPL v3                         | static                    |

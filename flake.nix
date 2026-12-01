@@ -63,8 +63,8 @@
             github "periscop" "piplib" "89090bfd8497c5a196ec1b1e3f314d9f8e20dacb"
               "sha256-+mSG0KyWPP8V2YxdLoxUn/MdHcdFzcOnaHip/Wvd9Mg=";
           osl =
-            github "periscop" "openscop" "c60c47a5867f2a6973ef43348c2c08666244a797"
-              "sha256-GUbbxnspwKzejcgESS1ma7PIVFZcWeKcD74is5G4yGU=";
+            github "periscop" "openscop" "2f8617355f095c05ef78cd3762c2fd1cdb9a629f"
+              "sha256-LdKTvA3RR98JQcZdIZ4/Vu2q7OoUQOjm2brb7D2AW0Q=";
           candl =
             github "periscop" "candl" "6820f76b7b6b29222ba9cd1e6c0cc4e08b561dc8"
               "sha256-zFGD8Bag9KrrfQYooiVuv6h6XlusYaCVzGWdu2zL628=";

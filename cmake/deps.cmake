@@ -39,7 +39,7 @@ pesto_dep(googletest GIT https://github.com/google/googletest.git               
 pesto_dep(json       URL https://github.com/nlohmann/json/releases/download/v3.11.3/json.tar.xz)
 pesto_dep(muparser   URL https://github.com/beltoforion/muparser/archive/refs/tags/v2.3.5.zip)
 pesto_dep(piplib     GIT https://github.com/periscop/piplib.git                  TAG 89090bfd8497c5a196ec1b1e3f314d9f8e20dacb)
-pesto_dep(osl        GIT https://github.com/periscop/openscop.git                TAG c60c47a5867f2a6973ef43348c2c08666244a797)
+pesto_dep(osl        GIT https://github.com/periscop/openscop.git                TAG 2f8617355f095c05ef78cd3762c2fd1cdb9a629f) # 0.9.8
 pesto_dep(candl      GIT https://github.com/periscop/candl.git                   TAG 6820f76b7b6b29222ba9cd1e6c0cc4e08b561dc8)
 pesto_dep(polylib    GIT https://github.com/vincentloechner/polylib.git          TAG 9822337ad3f75477a4c8d860e361d92e47bffe0c)
 pesto_dep(isl        GIT https://github.com/bondhugula/isl-for-pluto.git         TAG 0114734350a32cbc6811cfc12693f3f40d14621b)

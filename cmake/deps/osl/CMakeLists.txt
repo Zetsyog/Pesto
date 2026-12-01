@@ -10,7 +10,7 @@
 set(src ${PESTO_DEP_SOURCE_DIR})
 set(bin ${CMAKE_CURRENT_BINARY_DIR})
 
-set(PACKAGE_VERSION 0.9.7)
+set(PACKAGE_VERSION 0.9.8)
 configure_file(${src}/include/osl/scop.h.in ${bin}/include/osl/scop.h @ONLY)
 
 # cmake-format: off
@@ -19,8 +19,9 @@ pesto_dep_sources(sources ${src}/source
     strings.c util.c vector.c
     extensions/annotation.c extensions/arrays.c extensions/clay.c extensions/comment.c
     extensions/coordinates.c extensions/dependence.c extensions/extbody.c extensions/irregular.c
-    extensions/loop.c extensions/null.c extensions/pluto_unroll.c extensions/region.c
-    extensions/scatinfos.c extensions/scatnames.c extensions/symbols.c extensions/textual.c
+    extensions/loop.c extensions/null.c extensions/pluto_unroll.c extensions/private.c
+    extensions/region.c extensions/scatinfos.c extensions/scatnames.c extensions/symbols.c
+    extensions/textual.c
 )
 # cmake-format: on
 pesto_dep_library(osl ${sources})
