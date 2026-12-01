@@ -10,7 +10,8 @@
 # The sources are downloaded unchanged with FetchContent. The C++ libraries (json, muparser,
 # spdlog, googletest) are built by their own CMake projects (cmake/<dep>.cmake). The polyhedral
 # libraries are built by pesto's own CMake definitions in cmake/deps/<name>/, added by
-# pesto_add_dep(). When a vendored archive ${PESTO_VENDOR_DIR}/<name>.tar.gz exists (release
+# pesto_add_dep(), except trahrhe, a CMake project added as a subproject by
+# pesto_add_cmake_dep(). When a vendored archive ${PESTO_VENDOR_DIR}/<name>.tar.gz exists (release
 # source tarballs ship them, see utilities/release/vendor_deps.sh) it is used instead of the
 # network. Git submodules of the dependencies are never fetched.
 #
@@ -46,7 +47,7 @@ pesto_dep(pluto      GIT https://gitlab.inria.fr/crossett/pluto-openscop.git    
 pesto_dep(cloog      GIT https://github.com/periscop/cloog.git                   TAG 059654afb0a7b2716073167423afd06002886cad)
 pesto_dep(clan       GIT https://github.com/Fley14/clan.git                      TAG cc911383c37624af7cf874d36b99ad3c092daafc)
 pesto_dep(barvinok   GIT https://repo.or.cz/barvinok.git                         TAG barvinok-0.41.8)
-pesto_dep(trahrhe    GIT https://gitlab.inria.fr/crossett/trahrhe-blitzcrank.git TAG 02a81b5c00dd04f8ffb492a17b44438f6f07428e)
+pesto_dep(trahrhe    GIT https://github.com/Zetsyog/trahrhe-blitzcrank.git       TAG 57793fa8169adb0588367e70c68b519b65991a26)
 # cmake-format: on
 
 if(CMAKE_SCRIPT_MODE_FILE)
@@ -103,6 +104,16 @@ function(pesto_add_dep name)
         ${PROJECT_SOURCE_DIR}/cmake/deps/${name} ${CMAKE_BINARY_DIR}/_deps/${name}-pesto
         EXCLUDE_FROM_ALL
     )
+endfunction()
+
+# pesto_add_cmake_dep(<name>): downloads the pinned sources of <name> and builds them with their
+# own CMake project, as a subproject excluded from the default target. Set the project's options
+# as normal variables before calling it.
+function(pesto_add_cmake_dep name)
+    message(STATUS "Fetching ${name}")
+    pesto_dep_source_args(${name} _src)
+    fetchcontent_declare(${name} ${_src} GIT_SUBMODULES "" EXCLUDE_FROM_ALL)
+    fetchcontent_makeavailable(${name})
 endfunction()
 
 include(${CMAKE_CURRENT_LIST_DIR}/deps/common.cmake)

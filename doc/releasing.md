@@ -87,6 +87,10 @@ pesto's own CMake files, `cmake/deps/<name>/CMakeLists.txt`, written from the up
 generated headers (version numbers, `config.h` values) and the compile definitions. Git
 submodules of the dependencies are never fetched.
 
+trahrhe is the exception: it is a CMake project, added as a subproject with its own build
+(library only, no install rules, linked to pesto's `barvinok::barvinok`), so a new trahrhe
+version needs no change to pesto's CMake files. Update its pin in `flake.nix` too.
+
 ## Release notes preview
 
 ```bash

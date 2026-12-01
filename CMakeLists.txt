@@ -77,9 +77,17 @@ include(cmake/spdlog.cmake)
 
 # Polyhedral libraries, built from their pinned sources by cmake/deps/<name>/ (in dependency
 # order)
-foreach(dep IN ITEMS piplib osl isl polylib candl clan cloog pluto barvinok trahrhe)
+foreach(dep IN ITEMS piplib osl isl polylib candl clan cloog pluto barvinok)
     pesto_add_dep(${dep})
 endforeach()
+
+# trahrhe is built by its own CMake project: the library only, against the barvinok above
+# (barvinok::barvinok), and without its install rules. It runs maxima when generating code.
+find_program(MAXIMA maxima REQUIRED)
+set(BUILD_CLI OFF)
+set(TRAHRHE_BUILD_TESTS OFF)
+set(TRAHRHE_INSTALL OFF)
+pesto_add_cmake_dep(trahrhe)
 
 
 # ##################################################################################################
