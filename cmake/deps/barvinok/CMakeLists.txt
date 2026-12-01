@@ -102,6 +102,8 @@ if(BARVINOK_HAVE_CDDLIB)
     list(APPEND sources ${cdd_sources})
 endif()
 pesto_dep_library(barvinok ${sources})
+# the name trahrhe's own CMake project links to
+add_library(barvinok::barvinok ALIAS barvinok)
 target_include_directories(barvinok PUBLIC ${bin}/include ${NTL_INCLUDE_DIRS} PRIVATE ${bin} ${src})
 target_link_libraries(
     barvinok PUBLIC isl polylib-gmp ${NTL_LIBRARIES} PkgConfig::GMP PRIVATE barvinok-zsolve
