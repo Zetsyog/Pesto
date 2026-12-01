@@ -66,7 +66,15 @@ log "Building and pushing image: ${PRIMARY_TAG}"
 # 2. Build the Image
 # Assuming you have a Dockerfile in the root.
 # If you use Nix to build the image first, adjust this command.
-docker build -f "${DOCKERFILE}" --build-arg PESTO_CMAKE_ARGS="${PESTO_CMAKE_ARGS:-}" \
+# CI test images stop at the `build` stage (tests need the build tree); the release image
+# is the slim `release` stage. Dockerfiles without stages (pluto) build as before.
+# (Runs under `sh` in CI: no bash arrays.)
+TARGET_ARGS=""
+if grep -qE '^FROM .* AS build$' "${DOCKERFILE}"; then
+    if [ "$KIND" = "release" ]; then TARGET_ARGS="--target release"; else TARGET_ARGS="--target build"; fi
+fi
+# shellcheck disable=SC2086 # TARGET_ARGS is intentionally split
+docker build -f "${DOCKERFILE}" ${TARGET_ARGS} --build-arg PESTO_CMAKE_ARGS="${PESTO_CMAKE_ARGS:-}" \
     --build-arg PESTO_BUILD_TARGETS="${PESTO_BUILD_TARGETS:-all}" -t "${PRIMARY_TAG}" .
 
 # 3. Push the Primary Tag
