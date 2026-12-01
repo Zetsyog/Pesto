@@ -8,9 +8,25 @@
 
 ## Build the image locally
 
+`debian.dockerfile` has two stages:
+
+- `build`: the toolchain, the sources and the build tree. The CI test image is this stage,
+  because the test jobs reconfigure and run ctest in `/pesto/build`.
+- `release` (the default, last stage): only the installed `pesto`, its shared libraries,
+  maxima/SBCL (run by trahrhe) and gcc (pesto runs `gcc -E` on its input). It runs as the
+  non-root user `pesto`.
+
+`build_and_push.sh` picks the stage from `PESTO_IMAGE_KIND` (`release` or the CI default).
+
 ```bash
+# release image
 docker build -t pesto:latest -f docker/debian.dockerfile .
-docker run -it --rm pesto:latest bash
+docker run -it --rm -v "$PWD:/home/pesto/work" pesto:latest bash
+# pesto is on PATH ($PESTO=/usr/local/bin/pesto)
+
+# build/test image
+docker build --target build -t pesto:build -f docker/debian.dockerfile .
+docker run -it --rm pesto:build bash
 # pesto is at $PESTO (/pesto/build/cli/pesto)
 ```
 

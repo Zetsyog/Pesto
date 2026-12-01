@@ -50,8 +50,8 @@ takes the version tag.
 Using the release image:
 
 ```bash
-docker run --rm -it registry.gitlab.inria.fr/crossett/pesto:v0.2.0 bash
-# pesto is at $PESTO (/pesto/build/cli/pesto)
+docker run --rm -it -v "$PWD:/home/pesto/work" registry.gitlab.inria.fr/crossett/pesto:v0.2.0 bash
+# pesto is on PATH ($PESTO=/usr/local/bin/pesto); the image holds no sources or build tree
 ```
 
 ## The full source tarball
