@@ -94,8 +94,8 @@
             };
           };
           trahrhe =
-            inria "trahrhe-blitzcrank" "02a81b5c00dd04f8ffb492a17b44438f6f07428e"
-              "sha256-M83kC0ILn0n7XU7s3IRFzcrxhMLkULZdO0viGzfo9Fw=";
+            github "Zetsyog" "trahrhe-blitzcrank" "57793fa8169adb0588367e70c68b519b65991a26"
+              "sha256-8E6ZpniYNFIA9/ycUMy7HTuDA+L6U1cWoCwZGDIiU9c=";
         };
 
         # The version comes from CMakeLists.txt (PESTO_VERSION_*), the single source of truth.

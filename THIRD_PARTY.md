@@ -10,7 +10,7 @@ license files are in their sources: `build/_deps/<name>-src/` after a build,
 | Library                         | Pin                    | License                         | How                       |
 | ------------------------------- | ---------------------- | ------------------------------- | ------------------------- |
 | barvinok                        | `barvinok-0.41.8`      | **GPL v2 or later**             | static, through trahrhe   |
-| trahrhe (`trahrhe-blitzcrank`)  | `02a81b5`              | MIT                             | static                    |
+| trahrhe (`trahrhe-blitzcrank`)  | `57793fa`              | MIT                             | static                    |
 | Pluto (`pluto-openscop`)        | `dacbfd9`              | MIT                             | static                    |
 | isl (`isl-for-pluto`)           | `0114734`              | MIT                             | static                    |
 | PolyLib                         | `9822337`              | MIT                             | static                    |
