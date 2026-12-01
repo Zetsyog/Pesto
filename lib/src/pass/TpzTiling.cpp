@@ -1722,9 +1722,9 @@ void TpzTilingPass::generateTrahrheHeaders(pesto::Bundle &bundle, isl_set *inner
 	trahrhe_context_set_input_domain(trahrhe_ctx, isl_set_copy(innerDomain));
 	trahrhe_context_set_tile_level(trahrhe_ctx, 2);
 
-	size_t trahrhe_len = 0;
-	char **trahrhe_expr = trahrhe_get_inverted_polynomials_expr(trahrhe_ctx, &trahrhe_len);
-	if (trahrhe_len == 0 || trahrhe_expr == NULL) {
+	trahrhe_expr_list_t *trahrhe_expr_list = trahrhe_get_inverted_polynomials_expr(trahrhe_ctx);
+
+	if (trahrhe_expr_list == NULL) {
 		logger->error("Error: Could not compute trahrhe expr");
 		trahrhe_context_free(trahrhe_ctx);
 		return;
@@ -1734,28 +1734,27 @@ void TpzTilingPass::generateTrahrheHeaders(pesto::Bundle &bundle, isl_set *inner
 	FILE *fp = fopen(header_path.c_str(), "w");
 	if (fp == NULL) {
 		logger->error("Error: Could not open file {}", header_filename.c_str());
+		trahrhe_expr_list_free(trahrhe_expr_list);
 		trahrhe_context_free(trahrhe_ctx);
-		goto error;
+		return;
 	}
 
 	logger->info("Generating trahrhe header: {}", header_filename.c_str());
 
-	trahrhe_generate_header(trahrhe_ctx, fp, trahrhe_len, trahrhe_expr);
+	if (trahrhe_generate_header(trahrhe_ctx, fp, trahrhe_expr_list) != 0) {
+		logger->error("Error: Could not generate trahrhe header");
+		trahrhe_expr_list_free(trahrhe_expr_list);
+		trahrhe_context_free(trahrhe_ctx);
+		fclose(fp);
+		return;
+	}
 
 	fclose(fp);
 
 	macroData.nonProcessedList.push_back("#include \"" + header_filename + "\"");
 
+	trahrhe_expr_list_free(trahrhe_expr_list);
 	trahrhe_context_free(trahrhe_ctx);
-error:
-	if (trahrhe_expr != NULL) {
-		for (size_t i = 0; i < trahrhe_len; i++) {
-			if (trahrhe_expr[i] != NULL) {
-				free(trahrhe_expr[i]);
-			}
-		}
-	}
-	free(trahrhe_expr);
 }
 
 void TpzTilingPass::insertInnerLoopBounds(pesto::ir::ClastIR &clastIR,

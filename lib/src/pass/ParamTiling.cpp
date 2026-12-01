@@ -276,12 +276,14 @@ Bundle pesto::pass::ClastParamTilingPass::apply(Bundle &&bundle) {
 			trahrhe_context_parse_input_domain(trahrhe_ctx, (char *)pair.second.c_str());
 			trahrhe_context_set_tile_level(trahrhe_ctx, pair.first);
 			trahrhe_context_set_gen_header_level(trahrhe_ctx, -1);
-			size_t trahrhe_len = 0;
-			char **trahrhe_expr = trahrhe_get_inverted_polynomials_expr(trahrhe_ctx, &trahrhe_len);
-			if (trahrhe_len == 0) {
+
+			trahrhe_expr_list_t *trahrhe_expr_list = trahrhe_get_inverted_polynomials_expr(trahrhe_ctx);
+			if (trahrhe_expr_list == NULL) {
 				logger->error("Could not compute trahrhe expr");
+				trahrhe_context_free(trahrhe_ctx);
 				continue;
 			}
+
 			std::string header_path = (outputDir / header_filename).string();
 			logger->debug("trahrhe header = {}", header_path.c_str());
 			logger->debug("trahrhe level  = {}", pair.first);
@@ -290,20 +292,23 @@ Bundle pesto::pass::ClastParamTilingPass::apply(Bundle &&bundle) {
 			/* capture trahrhe's output in memory so we can guard it before writing */
 			char *trahrhe_buf = nullptr;
 			size_t trahrhe_buflen = 0;
+
+			/* open a memory stream to capture trahrhe's output */
 			FILE *fp = open_memstream(&trahrhe_buf, &trahrhe_buflen);
 			if (fp == NULL) {
+				/* on error just free the memory and continue */
 				logger->error("Error: Could not open memory stream for {}", header_filename.c_str());
-				if (trahrhe_expr != NULL) {
-					for (size_t i = 0; i < trahrhe_len; i++) {
-						if (trahrhe_expr[i] != NULL) {
-							free(trahrhe_expr[i]);
-						}
-					}
-					free(trahrhe_expr);
-				}
+				trahrhe_expr_list_free(trahrhe_expr_list);
 				continue;
 			}
-			trahrhe_generate_header(trahrhe_ctx, fp, trahrhe_len, trahrhe_expr);
+
+			if (trahrhe_generate_header(trahrhe_ctx, fp, trahrhe_expr_list) != 0) {
+				logger->error("Error: Could not generate trahrhe header for {}", header_filename.c_str());
+				fclose(fp);
+				trahrhe_expr_list_free(trahrhe_expr_list);
+				continue;
+			}
+
 			fclose(fp); /* flushes into trahrhe_buf */
 
 			std::ofstream ofs(header_path);
@@ -318,14 +323,7 @@ Bundle pesto::pass::ClastParamTilingPass::apply(Bundle &&bundle) {
 			// TODO: function to generate the header file name
 			domainCount++;
 
-			if (trahrhe_expr != NULL) {
-				for (size_t i = 0; i < trahrhe_len; i++) {
-					if (trahrhe_expr[i] != NULL) {
-						free(trahrhe_expr[i]);
-					}
-				}
-				free(trahrhe_expr);
-			}
+			trahrhe_expr_list_free(trahrhe_expr_list);
 			trahrhe_context_free(trahrhe_ctx);
 		}
 	}
