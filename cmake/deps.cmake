@@ -94,7 +94,8 @@ function(pesto_add_dep name)
     pesto_dep_source_args(${name} _src)
     # SOURCE_SUBDIR points nowhere: the upstream build files are never used. GIT_SUBMODULES ""
     # (inline: an empty element would not survive a list variable) skips the submodules, which
-    # only bundle other dependencies pesto builds itself.
+    # only bundle other dependencies pesto builds itself. CMake < 3.30 drops that empty argument in
+    # its ExternalProject sub-build (no CMP0168), so the submodules are cloned anyway, but not used.
     fetchcontent_declare(${name} ${_src} GIT_SUBMODULES "" SOURCE_SUBDIR pesto-do-not-build)
     fetchcontent_makeavailable(${name})
     fetchcontent_getproperties(${name} SOURCE_DIR PESTO_DEP_SOURCE_DIR)
