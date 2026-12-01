@@ -25,7 +25,7 @@ OpenScop, candl, clan, CLooG, Pluto, barvinok, trahrhe) and builds them as part 
 build. The pins are in [cmake/deps.cmake](cmake/deps.cmake). The system needs:
 
 - a C/C++ compiler with C23 support (GCC 14 or a recent Clang)
-- CMake (3.30 or newer), git, pkg-config, make or ninja
+- CMake (3.28 or newer; 3.30+ configures faster and skips dependency submodules), git, pkg-config, make or ninja
 - GMP, NTL, bison and flex
 - Maxima (trahrhe runs it)
 - optionally cddlib (barvinok uses it when found)
