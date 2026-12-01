@@ -1,0 +1,13 @@
+# Keep the build context to the sources: host build trees and VCS data would
+# otherwise be copied into the image layers by `COPY . .`.
+.git
+build/
+dist/
+local/
+compiler-regressions/
+bench-probe/
+*.log
+.vscode/
+.idea/
+.direnv/
+result
