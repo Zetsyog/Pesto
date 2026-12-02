@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Enforce the commit subject format described in .gitmessage.
+# Enable with: git config core.hooksPath utilities/git-hooks
+set -euo pipefail
+
+msg_file="$1"
+subject=$(grep -v '^#' "$msg_file" | sed '/^[[:space:]]*$/d' | head -n1)
+
+# Let git-generated and autosquash messages through.
+case "$subject" in
+Merge\ * | Revert\ * | fixup!\ * | squash!\ * | amend!\ *) exit 0 ;;
+esac
+
+types='feat|fix|perf|refactor|test|docs|build|ci|style|chore'
+if ! printf '%s\n' "$subject" | grep -Eq "^($types)(\([a-z0-9-]+\))?!?: [^ ].*[^.]$"; then
+    cat >&2 <<MSG
+commit-msg: invalid subject:
+    $subject
+expected: <type>(<scope>): <summary>   (scope optional, kebab-case; no trailing period)
+types: ${types//|/ }
+See .gitmessage (git config commit.template .gitmessage).
+MSG
+    exit 1
+fi
+
+if [ "${#subject}" -gt 72 ]; then
+    echo "commit-msg: subject is ${#subject} chars (max 72)" >&2
+    exit 1
+fi

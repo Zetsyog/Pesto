@@ -109,40 +109,6 @@ static __isl_give isl_mat *extract_equalities_osl_access(isl_ctx *ctx, osl_relat
 	return eq;
 }
 
-/*
- * Like osl_access_list_to_isl_union_map, but just for a single osl access
- * (read or write)
- */
-static __isl_give isl_map *osl_basic_access_to_isl_map(osl_relation_p access, __isl_take isl_set *dom, char **arrays) {
-	int len, n_col;
-	isl_ctx *ctx;
-	isl_space *dim;
-	isl_mat *eq, *ineq;
-
-	ctx = isl_set_get_ctx(dom);
-
-	n_col = access->nb_columns - (access->nb_rows == 1 ? 1 : 2);
-	len = access->nb_rows == 1 ? 1 : access->nb_rows - 1;
-
-	isl_basic_map *bmap;
-	isl_map *map;
-	int arr = osl_relation_get_array_id(access) - 1;
-
-	dim = isl_set_get_space(dom);
-	dim = isl_space_from_domain(dim);
-	dim = isl_space_add_dims(dim, isl_dim_out, len);
-	dim = isl_space_set_tuple_name(dim, isl_dim_out, arrays[arr]);
-
-	ineq = isl_mat_alloc(ctx, 0, n_col);
-	eq = extract_equalities_osl_access(ctx, access);
-
-	bmap = isl_basic_map_from_constraint_matrices(dim, eq, ineq, isl_dim_out, isl_dim_in, isl_dim_div, isl_dim_param,
-												  isl_dim_cst);
-	map = isl_map_from_basic_map(bmap);
-	map = isl_map_intersect_domain(map, dom);
-
-	return map;
-}
 /* Convert a osl_relation_p containing the constraints of a domain
  * to an isl_set.
  * One shot only; does not take into account the next ptr.
@@ -187,23 +153,6 @@ static __isl_give isl_set *osl_relation_to_isl_set(osl_relation_p relation, __is
 	bset = isl_basic_set_from_constraint_matrices(dim, eq, ineq, isl_dim_set, isl_dim_div, isl_dim_param, isl_dim_cst);
 	return isl_set_from_basic_set(bset);
 }
-/* Convert a osl_relation_p describing a union of domains
- * to an isl_set.
- */
-static __isl_give isl_set *osl_relation_list_to_isl_set(osl_relation_p list, __isl_take isl_space *space) {
-	isl_set *set;
-
-	set = isl_set_empty(isl_space_copy(space));
-	for (; list; list = list->next) {
-		isl_set *set_i;
-		set_i = osl_relation_to_isl_set(list, isl_space_copy(space));
-		set = isl_set_union(set, set_i);
-	}
-
-	isl_space_free(space);
-	return set;
-}
-
 /* Convert an m x (1 + m + n + 1) osl_relation_p [d -I A c]
  * to an m x (m + n + 1) isl_mat [-I A c].
  */
@@ -302,19 +251,6 @@ static __isl_give isl_union_map *osl_access_list_to_isl_union_map(osl_relation_l
 	isl_set_free(dom);
 
 	return res;
-}
-
-/*
- * Checks if a row in an OSL relation has local dimensions
- */
-static int osl_relation_row_has_local_dim(osl_relation_p relation, int row) {
-	for (size_t j = 0; j < relation->nb_local_dims; j++) {
-		if (!osl_int_zero(relation->precision,
-						  relation->m[row][relation->nb_output_dims + relation->nb_input_dims + j])) {
-			return 1;
-		}
-	}
-	return 0;
 }
 
 /*
@@ -424,19 +360,19 @@ void Scop2Isl::convert(osl_scop_p scop) {
 		this->schedule = isl_union_map_union(this->schedule, isl_union_map_from_map(isl_map_copy(schedule_i)));
 
 		// parse access
-		osl_relation_list_p readList = osl_relation_list_filter(stmt->access, OSL_TYPE_READ);
-		osl_relation_list_p mayWriteList = osl_relation_list_filter(stmt->access, OSL_TYPE_MAY_WRITE);
-		osl_relation_list_p writeList = osl_relation_list_filter(stmt->access, OSL_TYPE_WRITE);
+		osl_relation_list_p sanitizedReadList = osl_relation_list_filter(stmt->access, OSL_TYPE_READ);
+		osl_relation_list_p sanitizedMayWriteList = osl_relation_list_filter(stmt->access, OSL_TYPE_MAY_WRITE);
+		osl_relation_list_p sanitizedWriteList = osl_relation_list_filter(stmt->access, OSL_TYPE_WRITE);
 
-		osl_relation_list_p sanitizedReadList = osl_relation_list_clone(readList);
-		osl_relation_list_p sanitizedMayWriteList = osl_relation_list_clone(mayWriteList);
-		osl_relation_list_p sanitizedWriteList = osl_relation_list_clone(writeList);
 		sanitize_stmt_access_relation(sanitizedReadList);
 		sanitize_stmt_access_relation(sanitizedMayWriteList);
 		sanitize_stmt_access_relation(sanitizedWriteList);
 
 		osl_arrays_p arrays = (osl_arrays_p)osl_generic_lookup(this->scop->extension, OSL_URI_ARRAYS);
 		if (arrays) {
+			if (names->arrays != nullptr) {
+				osl_strings_free(names->arrays);
+			}
 			names->arrays = osl_arrays_to_strings(arrays);
 		}
 
@@ -475,7 +411,8 @@ __isl_give isl_space *Scop2Isl::islDomainSpaceFromStatement(osl_statement_p stmt
 	if (niter > 0) {
 		osl_body_p stmt_body = (osl_body_p)osl_generic_lookup(stmt->extension, OSL_URI_BODY);
 		if (stmt_body != nullptr) {
-			for (int i = 0; i < niter; i++) {
+			int nb_names = stmt_body ? osl_strings_size(stmt_body->iterators) : 0;
+			for (int i = 0; i < niter && i < nb_names; i++) {
 				space = isl_space_set_dim_name(space, isl_dim_set, i, stmt_body->iterators->string[i]);
 			}
 		}

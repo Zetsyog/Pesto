@@ -23,12 +23,11 @@ std::unique_ptr<pesto::pass::IPass> ClastCustomVecPragmaPB::build(PassManagerBui
 
 	std::unique_ptr<CustomVecPragma> pass = std::make_unique<CustomVecPragma>();
 
+	checkKeys(getID(), j, {"pragma"});
 	if (!j.contains("pragma")) {
-		logger->error("Missing pragma definition in custom vec pragma pass. "
-					  "This pass requires a \"pragma\" field in the configuration.");
-		throw std::runtime_error("Missing pragma definition in custom vec pragma pass.");
+		configError(getID(), "option 'pragma' is required");
 	}
-	pass->setPragma(j["pragma"]);
+	pass->setPragma(getString(getID(), "pragma", j["pragma"]));
 
 	return pass;
 }

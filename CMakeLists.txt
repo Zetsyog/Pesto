@@ -7,8 +7,8 @@
 #
 
 
-cmake_minimum_required(VERSION 3.22)
-project(pestoProject)
+cmake_minimum_required(VERSION 3.28...3.30)
+project(pestoProject LANGUAGES C CXX)
 
 function(dump_cmake_variables)
     get_cmake_property(_variableNames VARIABLES)
@@ -26,18 +26,10 @@ set(PESTO_VERSION_MINOR 1)
 set(PESTO_VERSION_PATCH 0-dev)
 set(PESTO_VERSION ${PESTO_VERSION_MAJOR}.${PESTO_VERSION_MINOR}.${PESTO_VERSION_PATCH})
 
-set(PESTO_SOURCE_HEADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set(PESTO_SOURCE_HEADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/lib/include)
 set(PESTO_BINARY_HEADER_DIR ${CMAKE_CURRENT_BINARY_DIR}/include)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake")
-
-# Number of parallel builds to run (default: 1)
-set(PESTO_BUILD_JOBS
-    1
-    CACHE STRING "the number of parallel jobs used to build Pesto"
-)
-
-message(STATUS "Pesto will be compiled using up to ${PESTO_BUILD_JOBS} job(s)")
 
 # Default to Release build type
 if(NOT CMAKE_BUILD_TYPE)
@@ -54,20 +46,16 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra")
 
-include(FetchContent)
+option(PESTO_BUILD_TESTS "Configure the test suite (fetches googletest and the benchmark sources)" ON)
+
+# Pinned dependency sources (and vendored-archive switch)
+include(cmake/deps.cmake)
 
 # ##################################################################################################
 # Dependencies
 # ##################################################################################################
-find_package(PkgConfig REQUIRED)
 find_package(Git REQUIRED)
 find_package(Doxygen)
-find_package(FLEX REQUIRED)
-find_package(BISON REQUIRED)
-
-# pkg-config packages
-pkg_check_modules(GMP REQUIRED gmp)
-
 
 # Miscellaneous dependencies
 
@@ -78,42 +66,25 @@ include(cmake/json.cmake)
 include(cmake/muparser.cmake)
 
 # gtest
-include(cmake/gtest.cmake)
+if(PESTO_BUILD_TESTS)
+    include(cmake/gtest.cmake)
+endif()
 
 # spdlog
 include(cmake/spdlog.cmake)
 
-# Polyhedral libraries
+# Polyhedral libraries, built from their pinned sources by cmake/deps/<name>/ (in dependency
+# order)
+foreach(dep IN ITEMS piplib osl isl polylib candl clan cloog pluto barvinok)
+    pesto_add_dep(${dep})
+endforeach()
 
-# piplib
-include(cmake/piplib.cmake)
-
-# osl
-include(cmake/osl.cmake)
-
-# candl
-include(cmake/candl.cmake)
-
-# polylib
-include(cmake/polylib.cmake)
-
-# isl
-include(cmake/isl.cmake)
-
-# libpluto
-include(cmake/libpluto.cmake)
-
-# cloog
-include(cmake/cloog.cmake)
-
-# clan
-include(cmake/clan.cmake)
-
-# barvinok
-include(cmake/barvinok.cmake)
-
-# trahrhe
-include(cmake/trahrhe.cmake)
+# trahrhe is built by its own CMake project: the library only, against the barvinok above
+# (barvinok::barvinok), and without its install rules.
+set(BUILD_CLI OFF)
+set(TRAHRHE_BUILD_TESTS OFF)
+set(TRAHRHE_INSTALL OFF)
+pesto_add_cmake_dep(trahrhe)
 
 
 # ##################################################################################################
@@ -125,13 +96,16 @@ add_subdirectory(lib)
 # pesto-cli
 # ##################################################################################################
 add_subdirectory(cli)
-set(PESTO_CLI_BIN "${CMAKE_BINARY_DIR}/cli/pesto")
 
 
 # ##################################################################################################
 # Tests
 # ##################################################################################################
-add_subdirectory(test EXCLUDE_FROM_ALL)
+if(PESTO_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(test EXCLUDE_FROM_ALL)
+endif()
+include(cmake/compiler_checks.cmake)
 
 # TODO: Documentation if(DOXYGEN_FOUND) configure_file(${CMAKE_CURRENT_SOURCE_DIR}/doc/Doxyfile.in
 # ${CMAKE_CURRENT_BINARY_DIR}/Doxyfile @ONLY) add_custom_target(doc ${DOXYGEN_EXECUTABLE}
@@ -142,49 +116,10 @@ add_subdirectory(test EXCLUDE_FROM_ALL)
 
 
 # ##################################################################################################
-# Installation
+# Installation: the pesto command only (libpesto and its dependencies are build-internal)
 # ##################################################################################################
-
-# Install libpesto
-install(
-    TARGETS pesto
-    EXPORT pestoTargets
-    LIBRARY DESTINATION lib
-    PUBLIC_HEADER DESTINATION include/
-)
-
-# Install pesto-cli
-install(
-    TARGETS pesto-cli
-    RUNTIME DESTINATION bin
-    LIBRARY DESTINATION lib
-    ARCHIVE DESTINATION lib
-)
-# Install headers
-install(
-    DIRECTORY ${PESTO_SOURCE_HEADER_DIR}/
-    DESTINATION include
-    FILES_MATCHING
-    PATTERN "*.h"
-    PATTERN "*.hpp"
-)
-install(
-    DIRECTORY ${PESTO_BINARY_HEADER_DIR}/
-    DESTINATION include
-    FILES_MATCHING
-    PATTERN "*.h"
-    PATTERN "*.hpp"
-)
-
-# install scripts
-install(
-    PROGRAMS #
-    ${PESTO_CLI_BIN} #
-    ${CMAKE_BINARY_DIR}/trahrhe_wrapper.sh #
-    ${EXTRACT_SCOP_BIN} #
-    ${REPLACE_SCOP_BIN}
-    TYPE BIN
-)
+include(GNUInstallDirs)
+install(TARGETS pesto-cli RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
 # Print configuration summary
 message(STATUS "Build type: ${CMAKE_BUILD_TYPE}")

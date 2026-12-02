@@ -1,0 +1,7 @@
+{
+    "passes": [
+        {
+            "uuid": "codegen-cloog"
+        }
+    ]
+}
