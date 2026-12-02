@@ -402,11 +402,11 @@ fixes; no case crashes any more, every failure is a clean error with exit 1):
 - Algebraic and hybrid tiling take more than 300 s to transform PolyBench
   fdtd-2d and heat-3d, and NPDP sw3d. floyd-warshall is correct but, on the
   large dataset, hits ctest's 900 s case limit.
-- NPDP mcc (algebraic, hybrid): trahrhe crashes (SIGSEGV, after "syntax error
-  (1, 416): unexpected EOF"). `add_union` in trahrhe's `legacy/math.c` splits a
-  set string at every `:`, which truncates `exists (e0 : ...)` constraints. With
-  that fixed in trahrhe (pending a pin bump in `cmake/deps.json`), the transform
-  runs but exceeds 300 s.
+- NPDP mcc (algebraic, hybrid): trahrhe crashed (SIGSEGV, after "syntax error
+  (1, 416): unexpected EOF"). `add_union` in trahrhe's `legacy/math.c` split a
+  set string at every `:`, which truncated `exists (e0 : ...)` constraints.
+  Fixed in trahrhe v7.0.0 (rechecked 2026-12-02, medium dataset): the transform
+  no longer crashes, but param-tiling's "Applying tiling" step exceeds 300 s.
 - symm, ludcmp, and durbin end `pass-untiled` with algebraic and hybrid tiling:
   parameter tiling finds nothing to tile.
 
