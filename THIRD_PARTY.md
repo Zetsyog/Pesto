@@ -29,7 +29,6 @@ license files are in their sources: `build/_deps/<name>-src/` after a build,
 
 | Software                    | Use                                         | License        |
 | --------------------------- | ------------------------------------------- | -------------- |
-| Maxima                      | run by trahrhe while pesto runs             | GPL v2         |
 | GCC (`gcc -E`)              | preprocessing, run by pesto                 | GPL v3         |
 | clang-format                | formatting (`--indent`), run by pesto       | Apache 2.0 with LLVM exception |
 | GoogleTest                  | unit tests only                             | BSD 3-Clause   |
