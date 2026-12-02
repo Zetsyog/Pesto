@@ -47,7 +47,7 @@ pesto_dep(polylib    GIT https://github.com/vincentloechner/polylib.git         
 pesto_dep(isl        GIT https://github.com/bondhugula/isl-for-pluto.git         TAG 0114734350a32cbc6811cfc12693f3f40d14621b)
 pesto_dep(pluto      GIT https://gitlab.inria.fr/crossett/pluto-openscop.git     TAG dacbfd98ee9b71de6c7ed52c1c68495a972937b4)
 pesto_dep(barvinok   GIT https://repo.or.cz/barvinok.git                         TAG barvinok-0.41.8)
-pesto_dep(trahrhe    GIT https://github.com/Zetsyog/trahrhe-blitzcrank.git       TAG d1aba6310e70dee6230b7776b4e7a8c0ce65ec0b)
+pesto_dep(trahrhe    GIT https://gitlab.inria.fr/crossett/trahrhe-blitzcrank.git TAG 6026ecd69f8f2887a0d501a7c9785dabe5763688)
 # cmake-format: on
 
 if(CMAKE_SCRIPT_MODE_FILE)

@@ -56,8 +56,6 @@ include(cmake/deps.cmake)
 # ##################################################################################################
 find_package(Git REQUIRED)
 find_package(Doxygen)
-find_package(FLEX REQUIRED)
-find_package(BISON REQUIRED)
 
 # Miscellaneous dependencies
 
@@ -82,8 +80,7 @@ foreach(dep IN ITEMS piplib osl isl polylib candl clan cloog pluto barvinok)
 endforeach()
 
 # trahrhe is built by its own CMake project: the library only, against the barvinok above
-# (barvinok::barvinok), and without its install rules. It runs maxima when generating code.
-find_program(MAXIMA maxima REQUIRED)
+# (barvinok::barvinok), and without its install rules.
 set(BUILD_CLI OFF)
 set(TRAHRHE_BUILD_TESTS OFF)
 set(TRAHRHE_INSTALL OFF)
