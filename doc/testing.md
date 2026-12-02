@@ -396,7 +396,9 @@ fixes; no case crashes any more, every failure is a clean error with exit 1):
   nussinov, trisolv). mvt used to be accepted, with wrong results: the delta
   projection took its raw Pluto schedule for the skew pass's 2d+1 layout.
   nussinov and trisolv used to abort on an isl leak in the rejection path.
-- Parameter tiling rejects skewed tiles over a single tiled loop: PolyBench
+- Parameter tiling rejects skewed tiles by default (`skewed-tiles`); the
+  experimental scheduled tiling is opt-in. With it, it rejects skewed tiles
+  over a single tiled loop: PolyBench
   trisolv and NPDP mcm, nw, sw, triang (they produced code calling the
   undefined `SCHEDULE_ALLOC` or `_g0_id0_init_tiles`).
 - Algebraic and hybrid tiling take more than 300 s to transform PolyBench

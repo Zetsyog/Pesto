@@ -26,6 +26,12 @@ namespace pesto {
 
 enum class ParamTilingType { RECTANGULAR, ALGEBRAIC, SCHEDULED, LAST_DIM_RECT };
 
+/** What param-tiling does when Pluto skewed the tile loops. */
+enum class SkewedTilesPolicy {
+	ERROR,     /**< reject the scop (default) */
+	SCHEDULED, /**< experimental run-time scheduled tiling of the two outermost tiled levels */
+};
+
 enum class VolumeCheckTrigger {
 	NEVER,
 	ALWAYS,
@@ -183,6 +189,7 @@ class ClastParamTilingPass : public IPass {
 	void setVolumeCheckStrategy(pesto::ptile::codegen::VolumeCheckStrategy strategy);
 	void setVolumeCheckTrigger(pesto::VolumeCheckTrigger trigger);
 	void setVolumeCheckThreshold(std::string threshold);
+	void setSkewedTilesPolicy(pesto::SkewedTilesPolicy policy);
 
   private:
 	/* polyhedral stuff */
@@ -222,6 +229,7 @@ class ClastParamTilingPass : public IPass {
 	pesto::ptile::codegen::VolumeCheckStrategy volumeCheckStrategy;
 	VolumeCheckTrigger volumeCheckTrigger;
 	std::optional<std::string> volumeCheckThreshold;
+	SkewedTilesPolicy skewedTilesPolicy;
 
 	std::unique_ptr<GenClastPass> gen_clast_pass;
 
