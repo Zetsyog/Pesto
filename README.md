@@ -270,7 +270,7 @@ cmake -B build -DPESTO_BENCH_POLYCC=$PWD/test/regression/polycc-docker.sh
 ## Build for development
 
 ```bash
-cmake -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+cmake -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DPESTO_BENCH_POLYCC=$PWD/test/regression/polycc-docker.sh
 cmake --build build -j
 ```
 
