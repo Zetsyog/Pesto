@@ -96,11 +96,8 @@ first item.
 - Parameter tiling rejects skewed tiles over a single tiled loop (PolyBench
   trisolv, NPDP mcm, nw, sw and triang).
 - Slow transforms (more than 300 s): algebraic and hybrid tiling of PolyBench
-  fdtd-2d and heat-3d, and of NPDP sw3d. floyd-warshall is correct but slow on
-  large sizes.
+  fdtd-2d and heat-3d, and of NPDP sw3d and mcc. floyd-warshall is correct but
+  slow on large sizes.
 - PolyBench adi cannot be parsed by clan (`(DATA_TYPE)_PB_N` cast).
-- NPDP mcc: algebraic and hybrid tiling crash inside trahrhe, which splits a
-  set string at every `:` and so breaks on `exists (e0 : ...)` constraints.
-  With that fixed in trahrhe, the transform runs but takes more than 300 s.
 - PolyBench symm, ludcmp and durbin: parameter tiling finds nothing to tile
   (correct but untiled code).
