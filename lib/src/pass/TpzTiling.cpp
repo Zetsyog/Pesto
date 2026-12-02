@@ -520,7 +520,7 @@ void TpzTilingPass::tileClastFor(Bundle &bundle, struct clast_for *clastFor, pes
 		}
 	}
 
-	this->insertInnerLoopBounds(*clastIR, clastTilingPairs);
+	this->insertInnerLoopBounds(clastTilingPairs);
 	this->insertOmpPragmas(*clastIR, clastTilingPairs);
 	clast_root_develop_user_stmt_substitutions(root);
 
@@ -1757,8 +1757,7 @@ void TpzTilingPass::generateTrahrheHeaders(pesto::Bundle &bundle, isl_set *inner
 	trahrhe_context_free(trahrhe_ctx);
 }
 
-void TpzTilingPass::insertInnerLoopBounds(pesto::ir::ClastIR &clastIR,
-										  std::vector<ptile::ClastTilingPair> &clastTilingPairs) {
+void TpzTilingPass::insertInnerLoopBounds(std::vector<ptile::ClastTilingPair> &clastTilingPairs) {
 	using pesto::ptile::NameHelper;
 
 	int nclastloops, nclaststmts;
