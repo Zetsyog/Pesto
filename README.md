@@ -51,7 +51,7 @@ described in [doc/releasing.md](doc/releasing.md).
 
 CMake downloads the pinned sources of every polyhedral library pesto uses (isl, PolyLib, PipLib,
 OpenScop, candl, clan, CLooG, Pluto, barvinok, trahrhe) and builds them as part of the pesto
-build. The pins are in [cmake/deps.cmake](cmake/deps.cmake). The system needs:
+build. The pins are in [cmake/deps.json](cmake/deps.json). The system needs:
 
 - a C/C++ compiler with C23 support (GCC 14 or a recent Clang)
 - CMake (3.28 or newer; 3.30+ configures faster and skips dependency submodules), git, pkg-config, make or ninja
@@ -128,8 +128,9 @@ nix run . -- --help
 nix profile install .  # or add the flake's packages.<system>.default to your configuration
 ```
 
-The flake pins every dependency source of `cmake/deps.cmake`: update its `depSources` when
-changing a revision there.
+The flake reads the same pins as CMake, from `cmake/deps.json`, including the Nix hash of each
+source: bump a pin with `utilities/update_dep.sh <name> <rev>`, which also updates the hash
+(see [Updating a dependency](doc/releasing.md#updating-a-dependency)).
 
 ## CLI interface
 

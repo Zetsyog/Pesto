@@ -1,7 +1,7 @@
 # Third-party software
 
 Pesto's own code is under the [MIT license](LICENSE). Building it fetches and
-links the libraries below, pinned in [cmake/deps.cmake](cmake/deps.cmake). Their
+links the libraries below, pinned in [cmake/deps.json](cmake/deps.json). Their
 license files are in their sources: `build/_deps/<name>-src/` after a build,
 `vendor/<name>.tar.gz` in the full source tarball.
 
