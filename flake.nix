@@ -94,8 +94,8 @@
             };
           };
           trahrhe =
-            github "Zetsyog" "trahrhe-blitzcrank" "d1aba6310e70dee6230b7776b4e7a8c0ce65ec0b"
-              "sha256-8UYGyqC0g1cGeYWKSrZxTOh8+o2PuVcIDHaXZsmEyos=";
+            inria "trahrhe-blitzcrank" "6026ecd69f8f2887a0d501a7c9785dabe5763688"
+              "sha256-C1rMWvWfxkNoXXUMnTheuDuLweSs5D4/Q6PHu5S4BsM=";
         };
 
         # The version comes from CMakeLists.txt (PESTO_VERSION_*), the single source of truth.
@@ -127,9 +127,8 @@
             cmake
             pkg-config
             git
-            bison
-            flex
-            maxima
+            bison # clan
+            flex # clan
             makeWrapper
           ];
           buildInputs = with pkgs; [
@@ -145,11 +144,10 @@
             name: dep: lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_${lib.toUpper name}" "${dep.src}"
           ) deps;
 
-          # pesto runs maxima (trahrhe), a C preprocessor (gcc) and clang-format at runtime. The
-          # compilers are appended so that ones already on PATH take precedence.
+          # pesto runs a C preprocessor (gcc) and clang-format at runtime. They are appended so that
+          # ones already on PATH take precedence.
           postInstall = ''
             wrapProgram $out/bin/pesto \
-              --prefix PATH : ${lib.makeBinPath [ pkgs.maxima ]} \
               --suffix PATH : ${
                 lib.makeBinPath [
                   pkgs.stdenv.cc
@@ -239,7 +237,6 @@
             libyaml
             gmp
             ntl
-            maxima
             libmpc
             cddlib
             glpk

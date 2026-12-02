@@ -12,8 +12,7 @@ RUN apt-get update && apt-get install -y \
     libyaml-dev libgmp3-dev \
     bison libbison-dev libfl-dev libmpc-dev \
     libntl-dev libglpk-dev \
-    python3 python3-sympy \
-    sbcl maxima && \
+    python3 python3-sympy && \
     rm -rf /var/lib/apt/lists/*
 
 WORKDIR /pesto
@@ -37,7 +36,7 @@ RUN cmake -B build ${PESTO_CMAKE_ARGS} && cmake --build ./build -j"$(nproc)" --t
 # that provide its shared libraries, for the release stage.
 RUN cmake --install build --prefix /usr/local && \
     ldd /usr/local/bin/pesto | awk '$2 == "=>" && $3 ~ /^\// { print $3 }' | xargs -r realpath | \
-        xargs -r dpkg -S | cut -d: -f1 | sort -u > /pesto-runtime-packages && \
+    xargs -r dpkg -S | cut -d: -f1 | sort -u > /pesto-runtime-packages && \
     cat /pesto-runtime-packages
 
 ENV PESTO=/pesto/build/cli/pesto
@@ -45,12 +44,12 @@ ENV PESTO=/pesto/build/cli/pesto
 
 FROM debian:trixie-slim AS release
 
-# Runtime: pesto's shared libraries, maxima (run by trahrhe), and gcc (pesto runs
+# Runtime: pesto's shared libraries and gcc (pesto runs
 # `gcc -E` on its input; also handy to compile the generated code).
 COPY --from=build /pesto-runtime-packages /tmp/pesto-runtime-packages
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends gcc libc6-dev maxima sbcl \
-        $(cat /tmp/pesto-runtime-packages) && \
+    apt-get install -y --no-install-recommends gcc libc6-dev \
+    $(cat /tmp/pesto-runtime-packages) && \
     rm -rf /var/lib/apt/lists/* /tmp/pesto-runtime-packages
 
 COPY --from=build /usr/local/bin/pesto /usr/local/bin/pesto

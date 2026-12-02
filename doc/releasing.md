@@ -67,7 +67,7 @@ cmake -B build -DPESTO_ENABLE_BENCHMARKS=OFF -DPESTO_ENABLE_BENCH_REGRESSIONS=OF
 cmake --build build -j
 ```
 
-The system packages listed in the README (GMP, NTL, flex/bison, maxima, ...) are
+The system packages listed in the README (GMP, NTL, flex/bison, ...) are
 still required. The PolyBench/NPDP benchmark sources are test-only and are not vendored, so
 offline builds need `-DPESTO_ENABLE_BENCH_REGRESSIONS=OFF`. `-DPESTO_VENDOR_DIR=<dir>` points the
 build at archives stored elsewhere.

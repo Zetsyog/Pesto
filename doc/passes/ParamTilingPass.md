@@ -53,7 +53,7 @@ The only valid reason to set this to false, is if the header files already exist
 ### `trahrhe-use-dichotomy`
 
 If true, trahrhe functions will do a dichotomic search over the ranking polynomials to find the coordinates of a given rank.
-If false, ranking polynomials will be inverted and the header file will contains exact trahrhe expressions. Maxima calls create a slower code generation.
+If false, ranking polynomials will be inverted and the header file will contain exact trahrhe expressions (closed-form roots), falling back to the dichotomic search where no exact root is found.
 
 ### `bound-compute-method`
 

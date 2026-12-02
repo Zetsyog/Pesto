@@ -56,7 +56,6 @@ build. The pins are in [cmake/deps.cmake](cmake/deps.cmake). The system needs:
 - a C/C++ compiler with C23 support (GCC 14 or a recent Clang)
 - CMake (3.28 or newer; 3.30+ configures faster and skips dependency submodules), git, pkg-config, make or ninja
 - GMP, NTL, bison and flex
-- Maxima (trahrhe runs it)
 - optionally cddlib (barvinok uses it when found)
 - Python 3 for the tests (plus `sympy` for TPZ tiling)
 - at run time, `gcc` (preprocessing) and `clang-format` (formatting) by default
@@ -64,7 +63,7 @@ build. The pins are in [cmake/deps.cmake](cmake/deps.cmake). The system needs:
 The same list as Debian-like package list:
 
 ```bash
-sudo apt install cmake gcc g++ git make pkgconf libgmp-dev libntl-dev bison flex maxima python3 python3-sympy clang-format
+sudo apt install cmake gcc g++ git make pkgconf libgmp-dev libntl-dev bison flex python3 python3-sympy clang-format
 ```
 
 ### Build on your own machine
