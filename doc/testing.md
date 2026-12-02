@@ -400,7 +400,7 @@ fixes; no case crashes any more, every failure is a clean error with exit 1):
 - NPDP mcc (algebraic, hybrid): trahrhe crashes (SIGSEGV, after "syntax error
   (1, 416): unexpected EOF"). `add_union` in trahrhe's `legacy/math.c` splits a
   set string at every `:`, which truncates `exists (e0 : ...)` constraints. With
-  that fixed in trahrhe (pending a pin bump in `cmake/deps.cmake`), the transform
+  that fixed in trahrhe (pending a pin bump in `cmake/deps.json`), the transform
   runs but exceeds 300 s.
 - symm, ludcmp, and durbin end `pass-untiled` with algebraic and hybrid tiling:
   parameter tiling finds nothing to tile.

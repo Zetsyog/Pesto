@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Download every pinned dependency of cmake/deps.cmake into <outdir>/<name>.tar.gz, so that a
-# source tree with these archives in vendor/ builds without network access.
+# Download every pinned dependency of cmake/deps.json (listed by cmake/deps.cmake) into
+# <outdir>/<name>.tar.gz, so that a source tree with these archives in vendor/ builds without network access.
 #
 # usage: utilities/release/vendor_deps.sh [outdir]   (default: vendor)
 set -euo pipefail
