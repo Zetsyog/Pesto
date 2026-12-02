@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/pesto-logo/main/pesto-logo-dark.svg">
+  <img alt="pesto" src="assets/pesto-logo/main/pesto-logo-light.svg" width="160">
+</picture>
+
 # Releasing
 
 Releases are cut from `main` by pushing a tag `vX.Y.Z`, or `vX.Y.Z-rc.N` for a pre-release, to the
