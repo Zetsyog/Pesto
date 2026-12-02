@@ -13,7 +13,7 @@ set(bin ${CMAKE_CURRENT_BINARY_DIR})
 find_package(BISON REQUIRED)
 find_package(FLEX REQUIRED)
 
-set(PACKAGE_VERSION 0.8.1)
+set(PACKAGE_VERSION 0.9.0)
 configure_file(${src}/include/clan/macros.h.in ${bin}/include/clan/macros.h @ONLY)
 
 # The sources include the parser header as <source/parser.h>. -y: yacc mode, as AM_YFLAGS.
@@ -28,9 +28,9 @@ add_flex_bison_dependency(clan_scanner clan_parser)
 
 # cmake-format: off
 pesto_dep_sources(sources ${src}/source
-    domain.c options.c relation.c relation_list.c scop.c statement.c symbol.c vector.c
+    access.c options.c relation.c relation_list.c scop.c statement.c symbol.c vector.c
 )
 # cmake-format: on
 pesto_dep_library(clan ${sources} ${BISON_clan_parser_OUTPUTS} ${FLEX_clan_scanner_OUTPUTS})
-target_include_directories(clan PUBLIC ${bin}/include ${src}/include PRIVATE ${bin} ${src})
+target_include_directories(clan PUBLIC ${bin}/include ${src}/include PRIVATE ${bin} ${src} ${src}/source)
 target_link_libraries(clan PUBLIC osl)

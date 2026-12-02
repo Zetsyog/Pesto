@@ -34,20 +34,20 @@ function(pesto_dep name)
 endfunction()
 
 # cmake-format: off
+pesto_dep(json       URL https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz)
 pesto_dep(spdlog     GIT https://github.com/gabime/spdlog.git                    TAG v1.17.0)
-pesto_dep(googletest GIT https://github.com/google/googletest.git                TAG b514bdc898e2951020cbdca1304b75f5950d1f59) # v1.15.2
-pesto_dep(json       URL https://github.com/nlohmann/json/releases/download/v3.11.3/json.tar.xz)
-pesto_dep(muparser   URL https://github.com/beltoforion/muparser/archive/refs/tags/v2.3.5.zip)
+pesto_dep(googletest GIT https://github.com/google/googletest.git                TAG v1.18.0)
+pesto_dep(muparser   GIT https://github.com/beltoforion/muparser.git             TAG v2.3.5)
 pesto_dep(piplib     GIT https://github.com/periscop/piplib.git                  TAG 89090bfd8497c5a196ec1b1e3f314d9f8e20dacb)
 pesto_dep(osl        GIT https://github.com/periscop/openscop.git                TAG 2f8617355f095c05ef78cd3762c2fd1cdb9a629f) # 0.9.8
 pesto_dep(candl      GIT https://github.com/periscop/candl.git                   TAG 6820f76b7b6b29222ba9cd1e6c0cc4e08b561dc8)
+pesto_dep(cloog      GIT https://github.com/periscop/cloog.git                   TAG 059654afb0a7b2716073167423afd06002886cad)
+pesto_dep(clan       GIT https://github.com/periscop/clan.git                    TAG ea6246672f96212fb3ecacfd174b582d1f4617b7)
 pesto_dep(polylib    GIT https://github.com/vincentloechner/polylib.git          TAG 9822337ad3f75477a4c8d860e361d92e47bffe0c)
 pesto_dep(isl        GIT https://github.com/bondhugula/isl-for-pluto.git         TAG 0114734350a32cbc6811cfc12693f3f40d14621b)
 pesto_dep(pluto      GIT https://gitlab.inria.fr/crossett/pluto-openscop.git     TAG dacbfd98ee9b71de6c7ed52c1c68495a972937b4)
-pesto_dep(cloog      GIT https://github.com/periscop/cloog.git                   TAG 059654afb0a7b2716073167423afd06002886cad)
-pesto_dep(clan       GIT https://github.com/Fley14/clan.git                      TAG cc911383c37624af7cf874d36b99ad3c092daafc)
 pesto_dep(barvinok   GIT https://repo.or.cz/barvinok.git                         TAG barvinok-0.41.8)
-pesto_dep(trahrhe    GIT https://github.com/Zetsyog/trahrhe-blitzcrank.git       TAG 211e0737151ae6c7afa33f4d5ce333ff17426ec3)
+pesto_dep(trahrhe    GIT https://github.com/Zetsyog/trahrhe-blitzcrank.git       TAG d1aba6310e70dee6230b7776b4e7a8c0ce65ec0b)
 # cmake-format: on
 
 if(CMAKE_SCRIPT_MODE_FILE)

@@ -57,8 +57,8 @@
         };
         deps = {
           spdlog = github "gabime" "spdlog" "v1.17.0" "sha256-bL3hQmERXNwGmDoi7+wLv/TkppGhG6cO47k1iZvJGzY=";
-          json = archive "https://github.com/nlohmann/json/releases/download/v3.11.3/json.tar.xz" "sha256-cnGfiVhXzqfj5Fay823wntWcTnbh8r2SefDLslb1Dh0=";
-          muparser = archive "https://github.com/beltoforion/muparser/archive/refs/tags/v2.3.5.zip" "sha256-CE3xgJr2RNsNMrj8Cf6xd/pD9M1OlHEclTW6xZV5X30=";
+          json = archive "https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz" "sha256-tOInM4YYi/cbHCWP2R0jlFzlaTN0ZVgHFMWagz9Wnvk=";
+          muparser = github "beltoforion" "muparser" "v2.3.5" "sha256-CE3xgJr2RNsNMrj8Cf6xd/pD9M1OlHEclTW6xZV5X30=";
           piplib =
             github "periscop" "piplib" "89090bfd8497c5a196ec1b1e3f314d9f8e20dacb"
               "sha256-+mSG0KyWPP8V2YxdLoxUn/MdHcdFzcOnaHip/Wvd9Mg=";
@@ -81,8 +81,8 @@
             github "periscop" "cloog" "059654afb0a7b2716073167423afd06002886cad"
               "sha256-BIu7hD0hpZGWt1BnFfj+85PI62LekGcP21SGQtzMRCw=";
           clan =
-            github "Fley14" "clan" "cc911383c37624af7cf874d36b99ad3c092daafc"
-              "sha256-xB6610bAwFV/+0kJ5LKLGZPSrZbGgWi978ibtAVVDiI=";
+            github "periscop" "clan" "ea6246672f96212fb3ecacfd174b582d1f4617b7"
+              "sha256-7kzZoaO38nxXLaoUcgMFRbmSGEDpK0R3/qTLnXJa5h8=";
           barvinok = rec {
             git = "https://repo.or.cz/barvinok.git";
             rev = "barvinok-0.41.8";
@@ -94,8 +94,8 @@
             };
           };
           trahrhe =
-            github "Zetsyog" "trahrhe-blitzcrank" "57793fa8169adb0588367e70c68b519b65991a26"
-              "sha256-8E6ZpniYNFIA9/ycUMy7HTuDA+L6U1cWoCwZGDIiU9c=";
+            github "Zetsyog" "trahrhe-blitzcrank" "d1aba6310e70dee6230b7776b4e7a8c0ce65ec0b"
+              "sha256-8UYGyqC0g1cGeYWKSrZxTOh8+o2PuVcIDHaXZsmEyos=";
         };
 
         # The version comes from CMakeLists.txt (PESTO_VERSION_*), the single source of truth.
