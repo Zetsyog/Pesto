@@ -93,7 +93,8 @@ pesto::pass::ClastParamTilingPass::ClastParamTilingPass()
 	, boundCorrectionStrategy(ptile::codegen::BoundCorrectionStrategy::NO_CORRECTION)
 	, volumeCheckStrategy(ptile::codegen::VolumeCheckStrategy::DYNAMIC_TILE_UNTIL_THRESHOLD)
 	, volumeCheckTrigger(VolumeCheckTrigger::FIRST_OUTER_ITERATOR_DEPENDENCY)
-	, volumeCheckThreshold(std::nullopt) {
+	, volumeCheckThreshold(std::nullopt)
+	, skewedTilesPolicy(SkewedTilesPolicy::ERROR) {
 	this->gen_clast_pass = std::make_unique<GenClastPass>();
 	this->gen_clast_pass->cloogF = -1;
 	this->gen_clast_pass->cloogL = 1;
@@ -128,10 +129,19 @@ Bundle pesto::pass::ClastParamTilingPass::apply(Bundle &&bundle) {
 	}
 
 	if (this->areTileSkewed(scop)) {
-		// Not optional: with skewed tile loops the tiles of a level depend on each
-		// other, and only run-time scheduling of the two outer levels keeps the
-		// parallel tile loop legal.
-		logger->info("Detected skewing over tiling loops. Switching to dynamic scheduling. ");
+		// With skewed tile loops the tiles of a level depend on each other, and only
+		// run-time scheduling of the two outer levels keeps the parallel tile loop
+		// legal. That scheduled tiling is an abandoned experiment (barely tested, no
+		// speedup measured): it must be asked for explicitly.
+		if (this->skewedTilesPolicy == SkewedTilesPolicy::ERROR) {
+			std::string msg = "Parameter tiling: the tile loops are skewed. param-tiling only supports this with the "
+							  "experimental run-time scheduled tiling, which is disabled by default. Use isl-tpz-tiling "
+							  "for this kernel, or set \"skewed-tiles\": \"scheduled\" to force it.";
+			this->logger->error(msg);
+			throw std::runtime_error(msg);
+		}
+		logger->warn("Detected skewing over tiling loops. Switching to run-time scheduled tiling: this is "
+					 "EXPERIMENTAL, barely tested, and not expected to be faster. Prefer isl-tpz-tiling.");
 
 		this->clearTilingTypes();
 		this->pushTilingType(ParamTilingType::SCHEDULED);
@@ -370,6 +380,10 @@ void pesto::pass::ClastParamTilingPass::setVolumeCheckTrigger(VolumeCheckTrigger
 
 void pesto::pass::ClastParamTilingPass::setVolumeCheckThreshold(std::string threshold) {
 	this->volumeCheckThreshold = threshold;
+}
+
+void pesto::pass::ClastParamTilingPass::setSkewedTilesPolicy(SkewedTilesPolicy policy) {
+	this->skewedTilesPolicy = policy;
 }
 
 bool pesto::pass::ClastParamTilingPass::areTileSkewed(osl_scop_p &scop) {

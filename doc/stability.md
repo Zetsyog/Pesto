@@ -57,6 +57,10 @@ A signal (crash, abort) is always a bug: please report it.
 The only exceptions are the deprecated `param-tiling` keys `trahrhe-mask` and
 `pluto`. They are accepted with a warning and may be removed in 2.0.
 
+`param-tiling`'s run-time scheduled tiling (`"skewed-tiles": "scheduled"`, or
+`scheduled` in `types`) is experimental: the keys stay accepted, but the code it
+generates is not covered by these guarantees.
+
 ### Output files
 
 Next to the output file `<dir>/<stem>.c`, depending on the passes:
@@ -64,7 +68,7 @@ Next to the output file `<dir>/<stem>.c`, depending on the passes:
 | File                                  | Written by                       | Contents                                    |
 | ------------------------------------- | -------------------------------- | ------------------------------------------- |
 | `<stem>.trahrhe.<n>.h`                | `param-tiling` (`gen-trahrhe`)   | tile bound functions, one header per domain |
-| `<stem>.trahrhe.schedule.n0.h`        | `param-tiling`, skewed tiles     | run-time tile scheduler                     |
+| `<stem>.trahrhe.schedule.n0.h`        | `param-tiling`, scheduled tiling | run-time tile scheduler (experimental)      |
 | `<stem>.trahrhe.n0.h`                 | `isl-tpz-tiling`                 | trapezoid bound functions                   |
 
 The generated C includes these headers. With `isl-tpz-tiling` it also includes
