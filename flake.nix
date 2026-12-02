@@ -49,7 +49,10 @@
           let
             m = builtins.match ".*\nset\\(PESTO_VERSION_${name} ([^ )]+)\\).*" cmakeLists;
           in
-          if m == null then throw "flake.nix: PESTO_VERSION_${name} not found in CMakeLists.txt" else builtins.head m;
+          if m == null then
+            throw "flake.nix: PESTO_VERSION_${name} not found in CMakeLists.txt"
+          else
+            builtins.head m;
         pestoVersion = "${versionField "MAJOR"}.${versionField "MINOR"}.${versionField "PATCH"}";
 
         pesto = pkgs.stdenv.mkDerivation {
@@ -151,6 +154,7 @@
 
             pkgconf
             cmake
+            ninja
             bison
             flex
 
