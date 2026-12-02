@@ -28,7 +28,7 @@ workflow:
     # optional: manual runs
     - if: $CI_PIPELINE_SOURCE == "web"
     # release tags (see doc/releasing.md)
-    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+(-rc\.\d+)?$/
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+(-rc\.[1-9]\d*)?$/
       variables:
         PESTO_BENCH_DATASET: "large"
     # merged commits on the default branch → keeps the pipeline badge meaningful
@@ -139,12 +139,15 @@ test:bench-probe:
 # ##############################################################################
 # Release (tag pipelines only, see doc/releasing.md)
 # ##############################################################################
-# Tag vX.Y.Z (or vX.Y.Z-rc.N) -> build + test gate above, then:
-#   release:image          Release-mode image $CI_REGISTRY_IMAGE:vX.Y.Z (+ :latest)
+# Tag vX.Y.Z (or vX.Y.Z-rc.N), made by utilities/release/release.sh -> build + test
+# gate above, then:
+#   release:check-version  VERSION and CHANGELOG.md of the tag match the tag
+#   release:image          Release-mode image $CI_REGISTRY_IMAGE:X.Y.Z (+ :X.Y and :latest,
+#                          not for release candidates)
 #   release:source         pesto-X.Y.Z-full.tar.gz (sources + vendored deps) in the
 #                          generic package registry
 #   release:verify-source  the tarball builds with no network
-#   release:notes          release notes from conventional commits
+#   release:notes          the version's section of CHANGELOG.md
 #   release:publish        GitLab Release linking all of the above
 .release:
   rules:
@@ -161,8 +164,9 @@ release:check-version:
   image: alpine:latest
   needs: []
   before_script:
-    - apk add --no-cache bash
+    - apk add --no-cache bash git
   script:
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
     - bash utilities/release/check_version.sh "$CI_COMMIT_TAG"
 
 release:image:
@@ -236,14 +240,23 @@ release:notes:
   stage: package
   image: alpine:latest
   needs: []
+  variables:
+    GIT_DEPTH: 1
   before_script:
-    - apk add --no-cache bash git
+    - apk add --no-cache bash
   script:
-    - git config --global --add safe.directory "$CI_PROJECT_DIR"
-    - bash utilities/release/release_notes.sh "$CI_COMMIT_TAG" > release-notes.md
-    - cat release-notes.md
-    # vX.Y.Z -> X.Y.Z, for the asset links of release:publish
-    - echo "RELEASE_VERSION=${CI_COMMIT_TAG#v}" > release.env
+    - |
+      set -eu
+      # vX.Y.Z -> X.Y.Z, for the release name and the asset links of release:publish
+      VERSION=${CI_COMMIT_TAG#v}
+      {
+        case "$VERSION" in
+        *-rc.*) printf '**Release candidate** of %s: for testing, not a final release.\n\n' "${VERSION%%-*}" ;;
+        esac
+        bash utilities/release/release_notes.sh CHANGELOG.md
+      } > release-notes.md
+      cat release-notes.md
+      echo "RELEASE_VERSION=$VERSION" > release.env
   artifacts:
     paths:
       - release-notes.md
@@ -266,7 +279,7 @@ release:publish:
     - echo "Publishing release $CI_COMMIT_TAG"
   release:
     tag_name: $CI_COMMIT_TAG
-    name: Pesto $CI_COMMIT_TAG
+    name: Pesto ${RELEASE_VERSION}
     description: release-notes.md
     assets:
       links:
@@ -276,6 +289,6 @@ release:publish:
         - name: pesto-${RELEASE_VERSION}-full.tar.gz.sha256
           url: ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/pesto/${RELEASE_VERSION}/pesto-${RELEASE_VERSION}-full.tar.gz.sha256
           link_type: other
-        - name: Docker image ${CI_REGISTRY_IMAGE}:${CI_COMMIT_TAG}
+        - name: Docker image ${CI_REGISTRY_IMAGE}:${RELEASE_VERSION}
           url: ${CI_PROJECT_URL}/container_registry
           link_type: image
