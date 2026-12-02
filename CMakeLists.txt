@@ -20,11 +20,24 @@ function(dump_cmake_variables)
     endforeach()
 endfunction()
 
-# Pesto version
-set(PESTO_VERSION_MAJOR 0)
-set(PESTO_VERSION_MINOR 1)
-set(PESTO_VERSION_PATCH 0-dev)
-set(PESTO_VERSION ${PESTO_VERSION_MAJOR}.${PESTO_VERSION_MINOR}.${PESTO_VERSION_PATCH})
+# Pesto version. It comes from the VERSION file: X.Y.Z, plus a suffix such as -dev
+# between releases. flake.nix and utilities/release/release.sh read the same file.
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" _pesto_version_line LIMIT_COUNT 1)
+if(NOT _pesto_version_line MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)(-[0-9A-Za-z.-]+)?$")
+    message(FATAL_ERROR "VERSION: expected X.Y.Z or X.Y.Z-suffix, got '${_pesto_version_line}'")
+endif()
+set(PESTO_VERSION_MAJOR ${CMAKE_MATCH_1})
+set(PESTO_VERSION_MINOR ${CMAKE_MATCH_2})
+set(PESTO_VERSION_PATCH ${CMAKE_MATCH_3})
+# appended to the version string (empty for a release)
+set(PESTO_VERSION_SUFFIX "${CMAKE_MATCH_4}")
+set(PESTO_VERSION
+    ${PESTO_VERSION_MAJOR}.${PESTO_VERSION_MINOR}.${PESTO_VERSION_PATCH}${PESTO_VERSION_SUFFIX})
+# re-run configure when VERSION changes
+set_property(
+    DIRECTORY
+    APPEND
+    PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION")
 
 set(PESTO_SOURCE_HEADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/lib/include)
 set(PESTO_BINARY_HEADER_DIR ${CMAKE_CURRENT_BINARY_DIR}/include)

@@ -97,5 +97,5 @@ of the promise. Only its behavior and the interface above are.
 
 ## Known limitations of 1.0
 
-See [CHANGELOG.md](../CHANGELOG.md#known-limitations) for the kernels and
+See [release-notes/1.0.0.md](../release-notes/1.0.0.md#known-limitations) for the kernels and
 transformations that are rejected or not yet correct.
