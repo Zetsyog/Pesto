@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/pesto-logo/main/pesto-logo-dark.svg">
+  <img alt="pesto" src="assets/pesto-logo/main/pesto-logo-light.svg" width="160">
+</picture>
+
 # Testing
 
 Pesto's correctness tests are differential: a program and its transformed version

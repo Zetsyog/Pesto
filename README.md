@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="doc/assets/pesto-logo/main/pesto-logo-dark.svg">
+  <img alt="pesto" src="doc/assets/pesto-logo/main/pesto-logo-light.svg" width="320">
+</picture>
+
 # Pesto &#x1F90C;
 
 [![pipeline status](https://gitlab.inria.fr/crossett/pesto/badges/main/pipeline.svg?key_text=Build+and+Test+(main)&key_width=150)](https://gitlab.inria.fr/crossett/pesto/-/commits/main)
@@ -300,6 +305,11 @@ cmake -B build -DPESTO_BENCH_POLYCC=$PWD/test/regression/polycc-docker.sh
 
 ```bash
 cmake -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DPESTO_BENCH_POLYCC=$PWD/test/regression/polycc-docker.sh
+cmake --build build -j
+```
+
+```nushell
+cmake -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DPESTO_BENCH_POLYCC=($env.PWD | path join test regression polycc-docker.sh)
 cmake --build build -j
 ```
 
