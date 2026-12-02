@@ -26,77 +26,21 @@
           '';
         });
 
-        # Pinned sources of cmake/deps.cmake, handed to FetchContent through
-        # FETCHCONTENT_SOURCE_DIR_<NAME> since the Nix sandbox has no network. `git`/`rev` and `url`
-        # mirror cmake/deps.cmake: `nix flake check` (checks.deps-pinned) fails when they drift.
-        # googletest is left out: the package builds without tests.
-        github = owner: repo: rev: hash: {
-          git = "https://github.com/${owner}/${repo}.git";
-          inherit rev;
-          src = pkgs.fetchFromGitHub {
-            inherit
-              owner
-              repo
-              rev
-              hash
-              ;
-          };
-        };
-        inria = repo: rev: hash: {
-          git = "https://gitlab.inria.fr/crossett/${repo}.git";
-          inherit rev;
-          src = pkgs.fetchFromGitLab {
-            domain = "gitlab.inria.fr";
-            owner = "crossett";
-            inherit repo rev hash;
-          };
-        };
-        archive = url: hash: {
-          inherit url;
-          src = pkgs.fetchzip { inherit url hash; };
-        };
-        deps = {
-          spdlog = github "gabime" "spdlog" "v1.17.0" "sha256-bL3hQmERXNwGmDoi7+wLv/TkppGhG6cO47k1iZvJGzY=";
-          json = archive "https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz" "sha256-tOInM4YYi/cbHCWP2R0jlFzlaTN0ZVgHFMWagz9Wnvk=";
-          muparser = github "beltoforion" "muparser" "v2.3.5" "sha256-CE3xgJr2RNsNMrj8Cf6xd/pD9M1OlHEclTW6xZV5X30=";
-          piplib =
-            github "periscop" "piplib" "89090bfd8497c5a196ec1b1e3f314d9f8e20dacb"
-              "sha256-+mSG0KyWPP8V2YxdLoxUn/MdHcdFzcOnaHip/Wvd9Mg=";
-          osl =
-            github "periscop" "openscop" "2f8617355f095c05ef78cd3762c2fd1cdb9a629f"
-              "sha256-LdKTvA3RR98JQcZdIZ4/Vu2q7OoUQOjm2brb7D2AW0Q=";
-          candl =
-            github "periscop" "candl" "6820f76b7b6b29222ba9cd1e6c0cc4e08b561dc8"
-              "sha256-zFGD8Bag9KrrfQYooiVuv6h6XlusYaCVzGWdu2zL628=";
-          polylib =
-            github "vincentloechner" "polylib" "9822337ad3f75477a4c8d860e361d92e47bffe0c"
-              "sha256-84ETFvHluX58JJUau19gSDkKmq7I8au81s1McxjwrhM=";
-          isl =
-            github "bondhugula" "isl-for-pluto" "0114734350a32cbc6811cfc12693f3f40d14621b"
-              "sha256-pKdqZDe2ODOTfjRN8uidTd4IdrjtSq8vZMtotr99Lbw=";
-          pluto =
-            inria "pluto-openscop" "dacbfd98ee9b71de6c7ed52c1c68495a972937b4"
-              "sha256-PUMgvxW2SbGN3PZBgSQuoCNKVaGvmEWoH1XGpAZ1XpU=";
-          cloog =
-            github "periscop" "cloog" "059654afb0a7b2716073167423afd06002886cad"
-              "sha256-BIu7hD0hpZGWt1BnFfj+85PI62LekGcP21SGQtzMRCw=";
-          clan =
-            github "periscop" "clan" "ea6246672f96212fb3ecacfd174b582d1f4617b7"
-              "sha256-7kzZoaO38nxXLaoUcgMFRbmSGEDpK0R3/qTLnXJa5h8=";
-          barvinok = rec {
-            git = "https://repo.or.cz/barvinok.git";
-            rev = "barvinok-0.41.8";
-            src = pkgs.fetchgit {
-              url = git;
-              inherit rev;
+        # Pinned sources of cmake/deps.json (the pins cmake/deps.cmake reads), handed to
+        # FetchContent through FETCHCONTENT_SOURCE_DIR_<NAME> since the Nix sandbox has no network.
+        # Test-only sources (googletest) are left out: the package builds without tests. Bump a pin
+        # with utilities/update_dep.sh, which also recomputes its hash.
+        deps = lib.mapAttrs (
+          _: d:
+          if d ? git then
+            pkgs.fetchgit {
+              url = d.git;
+              inherit (d) rev hash;
               fetchSubmodules = false;
-              hash = "sha256-jHno6X1EOuv4aR+/+F8r5gbI7uLrMhuPvbYY9VG93fg=";
-            };
-          };
-          trahrhe =
-            inria "trahrhe-blitzcrank" "6026ecd69f8f2887a0d501a7c9785dabe5763688"
-              "sha256-C1rMWvWfxkNoXXUMnTheuDuLweSs5D4/Q6PHu5S4BsM=";
-        };
+            }
+          else
+            pkgs.fetchzip { inherit (d) url hash; }
+        ) (lib.filterAttrs (_: d: !(d.testOnly or false)) (lib.importJSON ./cmake/deps.json));
 
         # The version comes from CMakeLists.txt (PESTO_VERSION_*), the single source of truth.
         cmakeLists = builtins.readFile ./CMakeLists.txt;
@@ -141,7 +85,7 @@
             (lib.cmakeBool "PESTO_BUILD_TESTS" false)
           ]
           ++ lib.mapAttrsToList (
-            name: dep: lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_${lib.toUpper name}" "${dep.src}"
+            name: src: lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_${lib.toUpper name}" "${src}"
           ) deps;
 
           # pesto runs a C preprocessor (gcc) and clang-format at runtime. They are appended so that
@@ -163,11 +107,6 @@
             mainProgram = "pesto";
           };
         };
-
-        # cmake/deps.cmake's script-mode listing ("name|url|rev"), as the pins above describe it.
-        pinnedDeps = lib.concatMapStrings (name: ''
-          ${name}|${deps.${name}.git or deps.${name}.url}|${deps.${name}.rev or ""}
-        '') (lib.attrNames deps);
       in
       {
         packages = {
@@ -197,24 +136,6 @@
                 ./baseline > expected
                 OMP_NUM_THREADS=2 ./transformed > actual
                 cmp expected actual
-                touch $out
-              '';
-
-          # The pins above match cmake/deps.cmake.
-          deps-pinned =
-            pkgs.runCommand "pesto-deps-pinned"
-              {
-                nativeBuildInputs = [ pkgs.cmake ];
-                expected = pinnedDeps;
-                passAsFile = [ "expected" ];
-              }
-              ''
-                cmake -DPESTO_DEPS_LIST=ON -P ${./cmake/deps.cmake} | grep -v '^googletest|' | sort > actual
-                sort "$expectedPath" > expected
-                if ! diff -u expected actual; then
-                  echo "flake.nix pins (-) differ from cmake/deps.cmake (+): update flake.nix" >&2
-                  exit 1
-                fi
                 touch $out
               '';
         };
@@ -247,6 +168,7 @@
             likwid
 
             gitlab-ci-local
+            jq # utilities/update_dep.sh
 
             gtest
 

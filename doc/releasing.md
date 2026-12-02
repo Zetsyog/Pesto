@@ -58,7 +58,7 @@ docker run --rm -it -v "$PWD:/home/pesto/work" registry.gitlab.inria.fr/crossett
 
 Pesto's polyhedral dependencies (isl, polylib, piplib, OpenScop, candl, clan, CLooG, Pluto,
 barvinok, trahrhe) and its C++ libraries are normally cloned at configure time. The pinned
-sources live in [cmake/deps.cmake](../cmake/deps.cmake). The full tarball ships them under
+sources live in [cmake/deps.json](../cmake/deps.json). The full tarball ships them under
 `vendor/<name>.tar.gz`, and the build uses them automatically instead of the network.
 
 ```bash
@@ -81,15 +81,58 @@ utilities/release/make_source_tarball.sh v0.2.0 vendor dist
 
 ## Updating a dependency
 
-Change its pin in [cmake/deps.cmake](../cmake/deps.cmake). The polyhedral libraries are built by
-pesto's own CMake files, `cmake/deps/<name>/CMakeLists.txt`, written from the upstream
-`Makefile.am` / `configure.ac`. Check them against the new version: the source list, the
-generated headers (version numbers, `config.h` values) and the compile definitions. Git
-submodules of the dependencies are never fetched.
+Every third-party source is pinned once, in [cmake/deps.json](../cmake/deps.json). CMake
+([cmake/deps.cmake](../cmake/deps.cmake)) and the Nix flake both read it, so a bump is a single
+edit. Each entry is either a git source or an archive:
 
-trahrhe is the exception: it is a CMake project, added as a subproject with its own build
-(library only, no install rules, linked to pesto's `barvinok::barvinok`), so a new trahrhe
-version needs no change to pesto's CMake files. Update its pin in `flake.nix` too.
+```json
+"trahrhe": {
+  "git": "https://gitlab.inria.fr/crossett/trahrhe-blitzcrank.git",
+  "rev": "6026ecd69f8f2887a0d501a7c9785dabe5763688",
+  "hash": "sha256-..."
+},
+"json": { "url": "https://github.com/.../json.tar.xz", "hash": "sha256-..." }
+```
+
+- `rev`: a commit sha or a tag. Pin branches by commit, never by name.
+- `hash`: the Nix hash of the sources, used only by `flake.nix` (`fetchgit` for git sources,
+  `fetchzip` for archives). CMake ignores it, but a stale hash breaks `nix build`.
+- `testOnly`: needed only by the tests (googletest). The flake skips it.
+- `note`: free text, for example the upstream version a commit corresponds to.
+
+### Steps
+
+1. Update the pin and its hash with [utilities/update_dep.sh](../utilities/update_dep.sh)
+   (needs `git`, `jq` and `nix`; the dev shell provides them):
+
+   ```bash
+   utilities/update_dep.sh trahrhe dev            # a branch: pins its current commit
+   utilities/update_dep.sh spdlog v1.18.0         # a tag or a sha: pinned as given
+   utilities/update_dep.sh --all                  # recompute every hash, revs unchanged
+   ```
+
+   For an archive (`url`), edit the URL in `deps.json`, then run
+   `utilities/update_dep.sh <name>` to recompute its hash.
+2. For a polyhedral library, check pesto's own build files against the new version. They are in
+   `cmake/deps/<name>/CMakeLists.txt` and were written from the upstream `Makefile.am` /
+   `configure.ac`. Check the source list, the generated headers (version numbers, `config.h`
+   values) and the compile definitions. Git submodules of the dependencies are never fetched.
+
+   trahrhe is the exception. It is a CMake project, added as a subproject with its own build
+   (library only, no install rules, linked to pesto's `barvinok::barvinok`), so a new trahrhe
+   version needs no change to pesto's CMake files. Its new requirements can still change the
+   system packages, though: keep the README dependency list, `flake.nix` (build inputs and the
+   `pesto` wrapper) and `docker/debian.dockerfile` in line with them.
+3. Build and test. Editing `deps.json` triggers a reconfigure, so `cmake --build build` fetches
+   the new sources:
+
+   ```bash
+   cmake --build build --target check-regressions -j8   # see doc/testing.md
+   nix flake check -L                             # Nix build with the new hash + smoke test
+   ```
+
+4. Commit `cmake/deps.json` together with any build-file changes, as
+   `build(deps): bump <name> to <version>`.
 
 ## Release notes preview
 
