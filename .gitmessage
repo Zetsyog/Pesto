@@ -8,7 +8,7 @@
 # ----------------------------------------------------------------------
 # Lines starting with '#' are removed. Write the subject on the first line.
 #
-# Types (feat/fix/perf/refactor get their own release-notes section):
+# Types (each gets its own CHANGELOG.md section, see cliff.toml):
 #   feat      new user-visible feature or option
 #   fix       bug fix
 #   perf      performance improvement, same output
@@ -18,7 +18,7 @@
 #   build     CMake, dependencies, patches, toolchain
 #   ci        GitLab CI, docker images used by CI
 #   style     formatting only (clang-format, whitespace)
-#   chore     maintenance, release bumps, misc
+#   chore     maintenance, misc
 #
 # Scopes (kebab-case, optional; add new ones as needed):
 #   tpz-tiling param-tiling skew codegen clast cli cmake
