@@ -4,6 +4,7 @@ Each test owns its directory. A failure retains sources, commands, diagnostics,
 and complete dumps; rerun exactly one case with ctest -R '^regression-...$'.
 """
 
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -79,7 +80,10 @@ def body(args: Args, case: harness.Case) -> None:
              [args.pesto, *config_args, "input.c", "-o", "generated.c"])
     if not case.path("generated.c").exists():
         case.fail("transform-fail", "no generated source")
-    if param_tiled and "DIV0" not in case.path("generated.c").read_text(encoding="utf-8"):
+    generated = case.path("generated.c").read_text(encoding="utf-8")
+    if re.search(r"^\s*#\s*pragma\s+(end)?scop\b", generated, re.MULTILINE):
+        case.fail("transform-fail", "scop pragma left in generated source")
+    if param_tiled and "DIV0" not in generated:
         case.fail("transform-fail", "parameter tiling was not exercised")
 
     case.run("compile-baseline", "baseline-fail",
