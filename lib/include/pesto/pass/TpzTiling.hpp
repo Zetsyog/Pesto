@@ -121,7 +121,7 @@ class TpzTilingPass : public IPass {
 	void codegen(Bundle &bundle, std::vector<ptile::ClastTilingPair> &clastTilingPairs, isl_set *innerDomain,
 				 pesto::maths::Vec2i slope);
 
-	void insertInnerLoopBounds(pesto::ir::ClastIR &clastIR, std::vector<ptile::ClastTilingPair> &clastTilingPairs);
+	void insertInnerLoopBounds(std::vector<ptile::ClastTilingPair> &clastTilingPairs);
 
 	std::pair<std::string, std::string> computeInnerMinMaxStr(isl_set *innerDomain, unsigned dimIdx);
 

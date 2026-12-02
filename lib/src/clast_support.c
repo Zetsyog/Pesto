@@ -388,7 +388,7 @@ int clast_annotate_loops(osl_scop_p program, struct clast_stmt *root) {
 }
 
 struct clast_expr *clast_bound_from_isl_set(CloogNames *names, __isl_keep isl_set *set, int bound, int dim) {
-	isl_size ndim = isl_set_dim(set, isl_dim_set);
+	[[maybe_unused]] isl_size ndim = isl_set_dim(set, isl_dim_set);
 
 	assert(dim < ndim && "dim should be less than the number of dimensions");
 
@@ -501,7 +501,7 @@ struct clast_for *clast_insert_enclosing_for(struct clast_stmt *root, struct cla
 	assert(root != NULL);
 	assert(stmt != NULL);
 
-	struct clast_stmt *before = clast_get_stmt_before(root, stmt);
+	[[maybe_unused]] struct clast_stmt *before = clast_get_stmt_before(root, stmt);
 
 	assert(before != NULL && "The statement should be in the syntax tree");
 
@@ -558,6 +558,7 @@ static struct clast_expr *clast_expr_hard_copy(struct clast_expr *e) {
 	default:
 		assert(0);
 	}
+	return NULL;
 }
 
 static struct clast_for *clast_for_hard_copy(struct clast_for *for_stmt) {
