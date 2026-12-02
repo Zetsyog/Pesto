@@ -37,6 +37,9 @@ nix shell git+https://gitlab.inria.fr/crossett/pesto             # shell with pe
 nix profile install git+https://gitlab.inria.fr/crossett/pesto   # or install it
 ```
 
+Nix caches the branch a `git+https://...?ref=<branch>` URL points to for an hour: add `--refresh`
+to the `nix` command to pick up newer commits.
+
 The first build downloads and compiles every polyhedral dependency, so it takes a while.
 Check the install with `pesto --help`. At run time `pesto` needs `gcc` and `clang-format`
 on `PATH` (see [Dependencies](#dependencies)). The offline source tarball of a release is
