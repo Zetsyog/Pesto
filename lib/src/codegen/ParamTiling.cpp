@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include <fstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -20,6 +21,8 @@
 #include <pesto/codegen/ParamTiling.hpp>
 #include <pesto/config.h>
 #include <pesto/pass/clast/ParamTiling.hpp>
+
+#include "schedule_template.inc"
 
 #define INDENT_TABS(os, n)                                                                                             \
 	for (int i = 0; i < n; ++i)                                                                                        \
@@ -44,8 +47,44 @@ ParamTilingCodegen::ParamTilingCodegen(StmtGroup &group, TilingData &data, int n
 	(void)nestId;
 	this->innerDomain = isl_set_copy(innerDomain);
 	isl_set_free(innerDomain);
-	this->volumeCheckThreshold = this->nameHelper.divName() + " * 1000";
+	this->innerDomain = isl_set_copy(innerDomain);
+	isl_set_free(innerDomain);
+
+	// The granularity floor is one column of the level being cut: a slice thinner
+	// than a column cannot be split cleanly, the column being the granularity of
+	// the partition. That is the _Ehrhart_max of the next level, which fixes this
+	// one to width 1 and counts what lies below. When this level is the innermost
+	// of its group a column is a single point, so the floor is 1 and the check is
+	// vacuous — where DIV0 * 1000 was an arbitrary constant.
+	{
+		TilingData *next = this->findTilingDataAtDepth(this->tilingDepth + 1);
+		if (next == nullptr) {
+			this->volumeCheckThreshold = "1";
+		} else {
+			std::string paramList;
+			isl_size npar = isl_set_dim(this->innerDomain, isl_dim_param);
+			for (isl_size i = 0; i < npar; i += 1) {
+				if (i != 0)
+					paramList += ", ";
+				paramList += isl_set_get_dim_name(this->innerDomain, isl_dim_param, i);
+			}
+			this->volumeCheckThreshold = next->trahrheNameHelper->ehrhartMaxFnName() + "(" + paramList + ")";
+		}
+	}
+
 	this->logger = pesto::log::get_logger("param-tiling-codegen");
+	this->logger = pesto::log::get_logger("param-tiling-codegen");
+}
+
+pesto::TilingData *ParamTilingCodegen::findTilingDataAtDepth(std::size_t depth) const {
+	// Borrowed levels count too: a group may own only inner levels of a tile
+	// loop nest whose outer levels are shared with (and owned by) another group.
+	for (TilingData *d : this->group.allTilingData()) {
+		if (static_cast<std::size_t>(d->tiling_depth) == depth) {
+			return d;
+		}
+	}
+	return nullptr;
 }
 
 ParamTilingCodegen::~ParamTilingCodegen() {
@@ -147,35 +186,45 @@ void ParamTilingCodegen::genStmtScheduled(std::ostream &os, StmtType type) {
 }
 
 void ParamTilingCodegen::genHeaderStmtRectangular(std::ostream &os) {
-	os << this->nameHelper.outerForUBName() << " = ceild(" << this->data.innerForUBExpr;
+	os << this->nameHelper.outerForUBName() << " = ceild((" << this->data.innerForUBExpr << ")";
 	if (this->data.innerForLBExpr.length() > 0) {
 		os << " - (" << this->data.innerForLBExpr << ")";
 	}
-	os << ", " << this->nameHelper.divName() << ") - 1";
+	// CLooG bounds are inclusive: a singleton interval contains one point.
+	os << " + 1, " << this->nameHelper.divName() << ") - 1";
 }
 
 void ParamTilingCodegen::genHeaderStmtAlgebraic(std::ostream &os) {
 	isl_size npar = isl_set_dim(this->innerDomain, isl_dim_param);
-	os << this->nameHelper.outerForUBName() << " = " << this->nameHelper.divName() << " - 1;" << this->endline;
-	os << this->nameHelper.pcMaxName() << " = " << this->trahrheNameHelper.ehrhartFnName() << "(";
+	std::string paramList;
 	for (isl_size i = 0; i < npar; i += 1) {
-		if (i != 0) {
-			os << ", ";
-		}
-		os << isl_set_get_dim_name(this->innerDomain, isl_dim_param, i);
+		if (i != 0)
+			paramList += ", ";
+		paramList += isl_set_get_dim_name(this->innerDomain, isl_dim_param, i);
 	}
+
+	std::string nonEmpty, boundArgs;
 	for (std::size_t i = 0; i < this->tilingDepth; i += 1) {
-		auto dataIt = std::find_if(this->group.tilingData.begin(), this->group.tilingData.end(),
-								   [i](const std::unique_ptr<TilingData> &d) {
-									   size_t depth = static_cast<size_t>(d->tiling_depth);
-									   return depth == i;
-								   });
-		assert(dataIt != this->group.tilingData.end());
-		auto &data = *dataIt;
-		os << ", " << data->nameHelper->innerForLBName();
-		os << ", " << data->nameHelper->innerForUBName();
+		TilingData *data = this->findTilingDataAtDepth(i);
+		assert(data != nullptr);
+		boundArgs += ", " + data->nameHelper->innerForLBName();
+		boundArgs += ", " + data->nameHelper->innerForUBName();
+		if (!nonEmpty.empty())
+			nonEmpty += " && ";
+		nonEmpty += data->nameHelper->innerForLBName() + " <= " + data->nameHelper->innerForUBName();
 	}
-	os << ");" << this->endline;
+
+	// Slicing an enclosing level can leave an empty slice near the tip of a
+	// triangular domain, with lb > ub. The count is meaningless there and Trahrhe
+	// finds no matching branch. The guard is an expression, not a block: a header
+	// statement is inserted text, and a closing brace would land in another
+	// statement at another level of the tree.
+	std::string ok = nonEmpty.empty() ? std::string("1") : ("(" + nonEmpty + ")");
+
+	os << this->nameHelper.outerForUBName() << " = " << ok << " ? " << this->nameHelper.divName() << " - 1 : -1;"
+	   << this->endline;
+	os << this->nameHelper.pcMaxName() << " = " << ok << " ? " << this->trahrheNameHelper.ehrhartFnName() << "("
+	   << paramList << boundArgs << ") : 0;" << this->endline;
 	os << this->nameHelper.targetVolName() << " = ";
 	if (this->boundComputeMethod == BoundComputeMethod::FILL_FIRST) {
 		os << "ceild(" << this->nameHelper.pcMaxName() << ", " << this->nameHelper.divName() << ")";
@@ -185,9 +234,15 @@ void ParamTilingCodegen::genHeaderStmtAlgebraic(std::ostream &os) {
 	}
 	if (this->volumeCheckStrategy != VolumeCheckStrategy::NO_CHECK) {
 		os << ";" << this->endline;
-		// TODO: volume treshold should be a parameter
-		os << "if(" << this->nameHelper.targetVolName() << " <= " << this->volumeCheckThreshold << ") {"
-		   << this->endline;
+		// The threshold comes from volumeCheck.threshold (default: one tile volume of the next level).
+		// Skip on an empty enclosing slice: pcmax is 0 there, so the check would
+		// fire, and the dynamic strategies would reset ub to >= 0 and re-enable a
+		// loop the guard above disabled (Trahrhe then gets lb > ub).
+		os << "if(";
+		if (!nonEmpty.empty()) {
+			os << ok << " && ";
+		}
+		os << this->nameHelper.targetVolName() << " <= " << this->volumeCheckThreshold << ") {" << this->endline;
 
 		if (this->volumeCheckStrategy == VolumeCheckStrategy::CHECK_AND_WARN ||
 			this->volumeCheckStrategy == VolumeCheckStrategy::CHECK_AND_DIE) {
@@ -225,15 +280,15 @@ void ParamTilingCodegen::genHeaderStmtAlgebraic(std::ostream &os) {
 
 void ParamTilingCodegen::genBodyStmtRectangular(std::ostream &os) {
 	os << this->nameHelper.innerForLBName() << " = " << this->nameHelper.divName() << " * " << this->outerFor.iterator;
-	os << "+" << this->data.innerForLBExpr << ";" << this->endline;
+	os << "+(" << this->data.innerForLBExpr << ");" << this->endline;
 
 	os << this->nameHelper.innerForUBName() << " = min(" << this->nameHelper.divName() << " * "
 	   << this->outerFor.iterator << " + " << this->nameHelper.divName() << " - 1";
-	os << "+" << this->data.innerForLBExpr;
-	os << ", " << this->data.innerForUBExpr << ");" << this->endline;
+	os << "+(" << this->data.innerForLBExpr << ")";
+	os << ", (" << this->data.innerForUBExpr << "));" << this->endline;
 	os << "if(" << this->data.outer_for->iterator << " == " << this->nameHelper.outerForUBName() << ") {"
 	   << this->endline;
-	os << "\t" << this->nameHelper.innerForUBName() << " = " << this->data.innerForUBExpr << ";" << this->endline;
+	os << "\t" << this->nameHelper.innerForUBName() << " = (" << this->data.innerForUBExpr << ");" << this->endline;
 	os << "}";
 }
 
@@ -249,13 +304,8 @@ void ParamTilingCodegen::genBodyStmtAlgebraic(std::ostream &os) {
 	}
 
 	for (size_t i = 0; i < this->tilingDepth; i += 1) {
-		auto dataIt = std::find_if(this->group.tilingData.begin(), this->group.tilingData.end(),
-								   [i](const std::unique_ptr<TilingData> &d) {
-									   size_t depth = static_cast<size_t>(d->tiling_depth);
-									   return depth == i;
-								   });
-		assert(dataIt != this->group.tilingData.end());
-		auto &data = *dataIt;
+		TilingData *data = this->findTilingDataAtDepth(i);
+		assert(data != nullptr);
 		os << ", " << data->nameHelper->innerForLBName();
 		os << ", " << data->nameHelper->innerForUBName();
 	}
@@ -272,13 +322,8 @@ void ParamTilingCodegen::genBodyStmtAlgebraic(std::ostream &os) {
 		os << ", " << isl_set_get_dim_name(this->innerDomain, isl_dim_param, i);
 	}
 	for (std::size_t i = 0; i < this->tilingDepth; i += 1) {
-		auto dataIt = std::find_if(this->group.tilingData.begin(), this->group.tilingData.end(),
-								   [i](const std::unique_ptr<TilingData> &d) {
-									   size_t depth = static_cast<size_t>(d->tiling_depth);
-									   return depth == i;
-								   });
-		assert(dataIt != this->group.tilingData.end());
-		auto &data = *dataIt;
+		TilingData *data = this->findTilingDataAtDepth(i);
+		assert(data != nullptr);
 		os << ", " << data->nameHelper->innerForLBName();
 		os << ", " << data->nameHelper->innerForUBName();
 	}
@@ -290,19 +335,24 @@ void ParamTilingCodegen::genBodyStmtAlgebraic(std::ostream &os) {
 	if (this->boundComputeMethod == BoundComputeMethod::FILL_LAST) {
 		os << ";" << this->endline;
 		os << "if(" << this->outerFor.iterator << " == " << this->nameHelper.outerForUBName() << ") {" << this->endline;
-		os << "\t" << this->nameHelper.innerForUBName() << " = " << this->data.innerForUBExpr << ";" << this->endline;
+		os << "\t" << this->nameHelper.innerForUBName() << " = (" << this->data.innerForUBExpr << ");" << this->endline;
 		os << "}";
 	}
 
 	if (this->boundCorrectionStrategy != BoundCorrectionStrategy::NO_CORRECTION) {
 		os << ";" << this->endline;
-		os << "if(" << this->nameHelper.innerForLBName() << " > " << this->nameHelper.innerForUBName() << ") {"
+		// An empty slice (lb == ub + 1) is legitimate: a slice thinner than one
+		// column has both ends on the same column. Trahrhe is non-decreasing, so
+		// slice t+1 still starts at ub_t + 1 and the partition stays exact. Only
+		// lb > ub + 1 (a gap) means the bounds are wrong.
+		os << "if(" << this->nameHelper.innerForLBName() << " > " << this->nameHelper.innerForUBName() << " + 1) {"
 		   << this->endline;
 		if (this->boundCorrectionStrategy == BoundCorrectionStrategy::SHOUT_AND_CONTINUE ||
 			this->boundCorrectionStrategy == BoundCorrectionStrategy::SHOUT_AND_DIE) {
 			os << "\tfprintf(stderr, \"Error: computed bounds are incorrects (" << this->nameHelper.innerForLBName()
 			   << " > " << this->nameHelper.innerForUBName()
-			   << ").\\nTry with smaller divider or bigger parameters to increase tile volume.\\n\");" << this->endline;
+			   << " + 1).\\nTry with smaller divider or bigger parameters to increase tile volume.\\n\");"
+			   << this->endline;
 			if (this->boundCorrectionStrategy == BoundCorrectionStrategy::SHOUT_AND_DIE) {
 				os << "\texit(1);" << this->endline;
 			}
@@ -343,17 +393,12 @@ void ParamTilingCodegen::genHeaderStmtScheduled(std::ostream &os) {
 		os << this->nameHelper.outerForUBName() << " = " << scheduleName << ".len - 1;" << this->endline;
 	}
 	if (this->tilingDepth == 1) {
-		auto dataIt = std::find_if(this->group.tilingData.begin(), this->group.tilingData.end(),
-								   [](const std::unique_ptr<TilingData> &d) {
-									   size_t depth = static_cast<size_t>(d->tiling_depth);
-									   return depth == 0;
-								   });
-		assert(dataIt != this->group.tilingData.end());
-		auto &data = *dataIt;
+		TilingData *data = this->findTilingDataAtDepth(0);
+		assert(data != nullptr);
 		std::string tileArrayName = data->trahrheNameHelper->tileArrayName();
 		std::string scheduleName = data->trahrheNameHelper->scheduleName();
-		os << this->nameHelper.outerForUBName() << " = " << scheduleName << ".fronts["
-		   << this->group.tilingData[0]->outer_for->iterator << "].len - 1;" << this->endline;
+		os << this->nameHelper.outerForUBName() << " = " << scheduleName << ".fronts[" << data->outer_for->iterator
+		   << "].len - 1;" << this->endline;
 	}
 }
 
@@ -366,13 +411,8 @@ void ParamTilingCodegen::genBodyStmtScheduled(std::ostream &os) {
 		return;
 	}
 
-	auto dataIt = std::find_if(this->group.tilingData.begin(), this->group.tilingData.end(),
-							   [](const std::unique_ptr<TilingData> &d) {
-								   size_t depth = static_cast<size_t>(d->tiling_depth);
-								   return depth == 0;
-							   });
-	assert(dataIt != this->group.tilingData.end());
-	auto &outerData = *dataIt;
+	TilingData *outerData = this->findTilingDataAtDepth(0);
+	assert(outerData != nullptr);
 	std::string tileArrayName = outerData->trahrheNameHelper->tileArrayName();
 	std::string scheduleName = outerData->trahrheNameHelper->scheduleName();
 
@@ -387,17 +427,21 @@ void ParamTilingCodegen::genBodyStmtScheduled(std::ostream &os) {
 
 void ParamTilingCodegen::genScheduleHeaderFile(std::ostream &os) {
 	// sanity check
+	// The statements already call SCHEDULE_ALLOC/SCHEDULE_COMPUTE: returning
+	// without a header would emit code that does not compile, so fail instead.
+	auto unsupported = [&](const std::string &why) {
+		std::string msg = "Parameter tiling: scheduled tiling (used for skewed tiles) is not supported here: " + why;
+		this->logger->error(msg);
+		throw std::runtime_error(msg);
+	};
 	if (this->tilingDepth != 0) {
-		this->logger->error("Schedule header file can only be generated for tiling depth 0");
-		return;
+		unsupported("the scheduled levels must be the two outermost tiled loops");
 	}
 	if (this->group.tilingData.size() < 2) {
-		this->logger->error("Schedule header file can only be generated for tiling depth 0 and 1");
-		return;
+		unsupported("a statement group has a single tiled loop, two are needed");
 	}
 	if (this->tilingType != ParamTilingType::SCHEDULED) {
-		this->logger->error("Schedule header file can only be generated for scheduled tiling");
-		return;
+		unsupported("the tiling type of the outermost level is not 'scheduled'");
 	}
 	// done sanity check
 	// generate the header file
@@ -412,13 +456,7 @@ void ParamTilingCodegen::genScheduleHeaderFile(std::ostream &os) {
 	os << "#define " << headerMacro << std::endl;
 
 	// copy template schedule.h
-	std::ifstream scheduleTemplate(_PESTO_TEMPLATE_SCHEDULE_PATH, std::ios::in);
-	if (!scheduleTemplate.is_open()) {
-		this->logger->error("Cannot open schedule template file");
-		return;
-	}
-	os << scheduleTemplate.rdbuf() << std::endl;
-	scheduleTemplate.close();
+	os << PESTO_SCHEDULE_TEMPLATE << std::endl;
 
 	// init tiles function
 	os << "PESTO_RUNTIME_INIT_TILE_PROTO(" << this->trahrheNameHelper.getPrefix();
@@ -479,7 +517,7 @@ void ParamTilingCodegen::genScheduleHeaderFile(std::ostream &os) {
 	INDENT_TABS(os, 2);
 	os << "if(__pesto_t0 == " << this->nameHelper.divName() << " - 1) {" << this->endline;
 	INDENT_TABS(os, 3);
-	os << this->nameHelper.innerForUBName() << " = " << this->data.innerForUBExpr << ";" << this->endline;
+	os << "\t" << this->nameHelper.innerForUBName() << " = (" << this->data.innerForUBExpr << ");" << this->endline;
 	INDENT_TABS(os, 2);
 	os << "}" << this->endline;
 
@@ -601,6 +639,11 @@ std::string NameHelper::ehrhartFnName() {
 	std::string itName = this->trahrheIteratorName();
 	return itName + this->sep_ + "Ehrhart";
 }
+
+std::string NameHelper::ehrhartMaxFnName() {
+	return this->trahrheIteratorName() + this->sep_ + "Ehrhart" + this->sep_ + "max";
+}
+
 std::string NameHelper::trahrheFnName() {
 	std::string itName = this->trahrheIteratorName();
 	return itName + this->sep_ + "trahrhe" + this->sep_ + itName;

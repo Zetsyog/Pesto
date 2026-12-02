@@ -1,0 +1,39 @@
+
+# <type>(<scope>): <imperative summary, no trailing period>   (<= 72 chars)
+#
+# <body: what changed and WHY, wrapped at 72 columns>
+#
+# <footer: Refs: #123 / BREAKING CHANGE: description>
+#
+# ----------------------------------------------------------------------
+# Lines starting with '#' are removed. Write the subject on the first line.
+#
+# Types (feat/fix/perf/refactor get their own release-notes section):
+#   feat      new user-visible feature or option
+#   fix       bug fix
+#   perf      performance improvement, same output
+#   refactor  code change with no behaviour change
+#   test      add or change tests / benchmarks harness
+#   docs      documentation only
+#   build     CMake, dependencies, patches, toolchain
+#   ci        GitLab CI, docker images used by CI
+#   style     formatting only (clang-format, whitespace)
+#   chore     maintenance, release bumps, misc
+#
+# Scopes (kebab-case, optional; add new ones as needed):
+#   tpz-tiling param-tiling skew codegen clast cli cmake
+#   tests benchmarks docker ci release
+#
+# Rules:
+#   - One logical change per commit: one subject line.
+#   - Imperative mood: "add option", not "added option" / "adds option".
+#   - Breaking change: "feat(cli)!: ..." and/or a "BREAKING CHANGE:" footer.
+#   - Body: explain the motivation and trade-offs, not a diff replay.
+#     Bullets are fine for multi-part changes.
+#
+# Example:
+#   perf(codegen): use Fourier-Motzkin convex hull in CLooG
+#
+#   isl's default wrapping hull blows up on tiled multi-statement
+#   schedules (3mm: 50 s). Fourier-Motzkin is also exact and takes 0.5 s,
+#   with byte-identical generated code.

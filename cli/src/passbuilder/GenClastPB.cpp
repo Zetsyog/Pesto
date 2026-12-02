@@ -7,6 +7,7 @@
 
 #include <pesto/pass/clast/GenClast.hpp>
 #include <pesto/passbuilder/GenClastPB.hpp>
+#include <pesto/passbuilder/ParamConstraintJson.hpp>
 
 using namespace pesto::builder;
 
@@ -18,11 +19,15 @@ GenClastPB::~GenClastPB() {}
 
 std::unique_ptr<pesto::pass::IPass> GenClastPB::build(PassManagerBuilder &builder, const json &j) {
 	(void)builder;
-	(void)j;
 
 	auto pass = std::make_unique<pass::GenClastPass>();
+	this->configure(*pass, j);
+	return pass;
+}
 
-	// TODO: cleaner parsing
+void GenClastPB::configure(pass::GenClastPass &passRef, const json &j) {
+	auto *pass = &passRef;
+
 	for (auto &[key, val] : j.items()) {
 		// ignore uuid
 		if (key == "uuid") {
@@ -134,12 +139,16 @@ std::unique_ptr<pesto::pass::IPass> GenClastPB::build(PassManagerBuilder &builde
 			pass->cloogBacktrack = val.get<bool>() ? 1 : 0;
 			continue;
 		}
-		if (key == "codegenContext") {
-			if (!val.is_number_integer()) {
-				logger->error("{} must be an integer.", key.c_str());
-				throw std::invalid_argument(key + " must be an integer");
+		if (key == "convexHull") {
+			if (!val.is_string() || (val.get<std::string>() != "fm" && val.get<std::string>() != "wrap")) {
+				logger->error("{} must be \"fm\" or \"wrap\".", key.c_str());
+				throw std::invalid_argument(key + " must be \"fm\" or \"wrap\"");
 			}
-			pass->codegenContext = val.get<int>();
+			pass->convexHullFM = val.get<std::string>() == "fm";
+			continue;
+		}
+		if (key == "codegenContext") {
+			pass->codegenContext = parseParamConstraint(val, key, *logger);
 			continue;
 		}
 		if (key == "spreadEqualities") {
@@ -151,9 +160,7 @@ std::unique_ptr<pesto::pass::IPass> GenClastPB::build(PassManagerBuilder &builde
 			continue;
 		}
 
-		logger->error("Invalid option: {}", key.c_str());
-		throw std::invalid_argument("Invalid option: " + key);
+		configError(j.contains("uuid") && j["uuid"].is_string() ? j["uuid"].get<std::string>() : getID(),
+					"unknown option '" + key + "'");
 	}
-
-	return pass;
 }

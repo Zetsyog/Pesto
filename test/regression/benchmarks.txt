@@ -1,0 +1,73 @@
+# PolyBench/NPDP regression benchmarks, read by benchmarks.cmake.
+#
+# One row per kernel. This is the only place to edit:
+#
+#   <suite>  <kernel>  <tested pipelines...>  [# why a pipeline is left out]
+#
+# * check-bench-probe runs every kernel through every pipeline: default, pluto-like,
+#   algebraic, hybrid and tpz; "handtuned" when the kernel has a hand-tuned
+#   configuration in pipelines/handtuned/<suite>/<name>.json (NPDP kernels need it for
+#   their skew); "pluto" when PESTO_BENCH_POLYCC is set.
+# * <tested pipelines> become ctest cases (labels "regression;bench", part of
+#   check-regressions). "-" means none. They must be pipelines the probe runs.
+#   "pluto" cases are only registered when PESTO_BENCH_POLYCC is set.
+# * Leaving a likely pipeline out of the tested ones needs a reason in a trailing
+#   comment. Promote a pipeline once the probe report shows it passing.
+# * PESTO_BENCH_DATASET (small, medium, large; default medium) sets the problem sizes.
+#
+# Add a kernel: add a row. Stop testing a pair: drop the pipeline from its row and
+# say why.
+# Last checked against the probe report: 2026-11-26.
+
+# suite    kernel                              tested pipelines
+# PolyBench, algebraic tiling.
+polybench  datamining/correlation              default pluto-like algebraic hybrid pluto
+polybench  datamining/covariance               default pluto-like algebraic hybrid pluto
+polybench  linear-algebra/kernels/2mm          default pluto-like algebraic hybrid pluto
+polybench  linear-algebra/kernels/3mm          default pluto-like algebraic hybrid pluto
+polybench  linear-algebra/kernels/atax         default pluto-like algebraic hybrid pluto
+polybench  linear-algebra/kernels/bicg         default pluto-like algebraic hybrid pluto
+polybench  linear-algebra/kernels/doitgen      default pluto-like algebraic hybrid pluto
+polybench  linear-algebra/kernels/mvt          default pluto-like algebraic hybrid pluto
+polybench  linear-algebra/blas/gemm            default pluto-like algebraic hybrid pluto
+polybench  linear-algebra/blas/gemver          default pluto-like algebraic hybrid pluto
+polybench  linear-algebra/blas/gesummv         default pluto-like algebraic hybrid pluto
+polybench  linear-algebra/blas/syr2k           default pluto-like algebraic hybrid pluto
+polybench  linear-algebra/blas/syrk            default pluto-like algebraic hybrid pluto
+polybench  linear-algebra/blas/trmm            default pluto-like algebraic hybrid pluto
+polybench  linear-algebra/solvers/gramschmidt  default pluto-like algebraic hybrid pluto
+polybench  medley/deriche                      default pluto-like algebraic hybrid pluto
+
+# PolyBench, trapezoidal tiling.
+polybench  stencils/fdtd-2d                    default pluto-like tpz              pluto
+polybench  stencils/heat-3d                    default pluto-like tpz              pluto
+polybench  stencils/jacobi-1d                  default pluto-like tpz              pluto
+polybench  stencils/jacobi-2d                  default pluto-like tpz              pluto
+polybench  stencils/seidel-2d                  default pluto-like tpz  handtuned   pluto
+polybench  linear-algebra/blas/symm            default pluto-like tpz  handtuned   pluto
+polybench  linear-algebra/solvers/lu           default pluto-like tpz  handtuned   pluto
+polybench  linear-algebra/solvers/cholesky     default pluto-like tpz  handtuned   pluto
+polybench  medley/nussinov                     default pluto-like      handtuned   # tpz not supported, pluto is incorrect
+polybench  linear-algebra/solvers/trisolv      default pluto-like                  pluto # tpz and handtuned needs patch to work
+
+# PolyBench, not pesto-compatible so far.
+polybench  medley/floyd-warshall               -
+polybench  stencils/adi                        -
+polybench  linear-algebra/solvers/ludcmp       -
+polybench  linear-algebra/solvers/durbin       -
+
+# NPDP (the "handtuned" configuration is the trapezoidal one).
+npdp       counting                            default pluto-like handtuned pluto
+npdp       counting_im                         default pluto-like handtuned pluto
+npdp       knuth                               default pluto-like handtuned pluto
+npdp       nussinov                            default pluto-like handtuned       # pluto is failing
+npdp       mcc                                 default pluto-like handtuned pluto
+npdp       mcm                                 default pluto-like handtuned pluto
+npdp       triang                              default pluto-like handtuned pluto
+npdp       nw                                  default pluto-like handtuned pluto
+npdp       sw                                  default pluto-like handtuned pluto
+
+# NPDP, not pesto-compatible so far.
+npdp       mea                                 -
+npdp       sw3d                                -
+npdp       zuker                               -

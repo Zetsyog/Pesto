@@ -106,7 +106,7 @@ The following option keys are accepted as integers:
 - `typed`
 - `hybrid`
 
-Unknown string values are ignored with a warning.
+Any other value is rejected with an error.
 
 ### `tile-sizes`
 
@@ -145,7 +145,8 @@ These keys are recognized only to emit warnings and are not applied by this pass
 
 ## Unknown keys
 
-Any unknown option key emits a warning and is ignored.
+Any other key, inside `options` or next to it, is rejected with an error that names it, and so is a
+value of the wrong type. A typo never silently falls back to Pluto's default.
 
 ## Notes
 

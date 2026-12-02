@@ -21,10 +21,16 @@ MatchCriteriaPB::~MatchCriteriaPB() {}
 std::unique_ptr<pesto::pass::IPass> MatchCriteriaPB::build(PassManagerBuilder &builder, const json &j) {
 	auto pass = std::make_unique<MatchCriteriaPass>();
 
+	checkKeys(getID(), j, {"criteria", "then", "else"});
 	if (!j.contains("criteria")) {
-		throw std::runtime_error("MatchCriteriaPB: criteria field is required");
+		configError(getID(), "option 'criteria' is required");
 	}
-	pass->setCriteria(j["criteria"]);
+	for (const char *branch : {"then", "else"}) {
+		if (j.contains(branch) && !j[branch].is_array()) {
+			configError(getID(), "option '" + std::string(branch) + "' must be an array of passes");
+		}
+	}
+	pass->setCriteria(getString(getID(), "criteria", j["criteria"]));
 	if (j.contains("then")) {
 		for (auto &thenPass : j["then"]) {
 			pass->addThenPass(builder.buildPass(thenPass));

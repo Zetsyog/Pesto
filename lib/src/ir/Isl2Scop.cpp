@@ -31,36 +31,6 @@ Isl2Scop::Isl2Scop() {}
 
 Isl2Scop::~Isl2Scop() {}
 
-static osl_relation_p isl_basic_map_to_osl_relation(int precision, __isl_take isl_basic_map *bmap) {
-	isl_space *space = isl_basic_map_get_space(bmap);
-	isl_size nparam = isl_space_dim(space, isl_dim_param);
-	isl_size ndimin = isl_space_dim(space, isl_dim_in);
-	isl_size ndimout = isl_space_dim(space, isl_dim_out);
-
-	osl_relation_p relation = osl_relation_pmalloc(precision, 0, nparam + ndimin + ndimout + 2);
-	relation->type = OSL_TYPE_SCATTERING;
-	relation->nb_parameters = nparam;
-	relation->nb_output_dims = ndimin;
-	relation->nb_input_dims = ndimout;
-	relation->nb_local_dims = 0;
-
-	isl_basic_map_dump(bmap);
-
-	isl_space_dump(space);
-	space = isl_space_drop_dims(space, isl_dim_in, 0, isl_space_dim(space, isl_dim_in));
-	space = isl_space_move_dims(space, isl_dim_in, 0, isl_dim_out, 0, isl_space_dim(space, isl_dim_out));
-	space = isl_space_add_dims(space, isl_dim_out, isl_space_dim(space, isl_dim_in));
-	isl_space_dump(space);
-	isl_map *id = isl_map_identity(space);
-	isl_map_dump(id);
-	for (isl_size i = 0; i < ndimout; ++i) {
-	}
-
-	osl_relation_dump(stderr, relation);
-
-	return relation;
-}
-
 static osl_relation_p isl_map_to_osl_scat(int precision, isl_map *map) {
 	isl_ctx *ctx = isl_map_get_ctx(map);
 

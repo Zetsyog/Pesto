@@ -66,7 +66,7 @@ __isl_give isl_constraint *isl_basic_set_dim_ub_cst(__isl_keep isl_basic_set *bs
 
 __isl_give isl_basic_set *isl_basic_set_minmax_union(__isl_take isl_basic_set *bset1, __isl_take isl_basic_set *bset2) {
 	isl_size ndim1 = isl_basic_set_n_dim(bset1);
-	isl_size ndim2 = isl_basic_set_n_dim(bset2);
+	[[maybe_unused]] isl_size ndim2 = isl_basic_set_n_dim(bset2);
 
 	assert(ndim1 == ndim2);
 	isl_basic_set *result = isl_basic_set_universe(isl_basic_set_get_space(bset1));

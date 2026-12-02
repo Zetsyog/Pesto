@@ -323,6 +323,24 @@ int clast_annotate_loops(osl_scop_p program, struct clast_stmt *root) {
 			claststmts = NULL;
 		}
 
+		if (nclastloops == 0 && (loop->directive & CLAST_PARALLEL_OMP)) {
+			/* Pluto names the loop after its own scattering dimension for the
+			 * statement concerned; CLooG names by depth in the AST. The two
+			 * diverge when the statements of a scop have different depths.
+			 * Fall back on the statement ids and take the outermost loop of the
+			 * band, which is the one Pluto's dimension 1 corresponds to. */
+			ClastFilter byStmts = {NULL, loop->stmt_ids, loop->nb_stmts, subset};
+			clast_filter(root, byStmts, &clastloops, &nclastloops, &claststmts, &nclaststmts);
+			if (claststmts) {
+				free(claststmts);
+				claststmts = NULL;
+			}
+			if (nclastloops > 1) {
+				clastloops[0] = clastloops[nclastloops - 1]; /* la plus externe */
+				nclastloops = 1;
+			}
+		}
+
 		/* There should be at least one */
 		if (nclastloops == 0) { // FROM PLUTO
 			/* Sometimes loops may disappear (1) tile size larger than trip
@@ -370,7 +388,7 @@ int clast_annotate_loops(osl_scop_p program, struct clast_stmt *root) {
 }
 
 struct clast_expr *clast_bound_from_isl_set(CloogNames *names, __isl_keep isl_set *set, int bound, int dim) {
-	isl_size ndim = isl_set_dim(set, isl_dim_set);
+	[[maybe_unused]] isl_size ndim = isl_set_dim(set, isl_dim_set);
 
 	assert(dim < ndim && "dim should be less than the number of dimensions");
 
@@ -483,7 +501,7 @@ struct clast_for *clast_insert_enclosing_for(struct clast_stmt *root, struct cla
 	assert(root != NULL);
 	assert(stmt != NULL);
 
-	struct clast_stmt *before = clast_get_stmt_before(root, stmt);
+	[[maybe_unused]] struct clast_stmt *before = clast_get_stmt_before(root, stmt);
 
 	assert(before != NULL && "The statement should be in the syntax tree");
 
@@ -540,6 +558,7 @@ static struct clast_expr *clast_expr_hard_copy(struct clast_expr *e) {
 	default:
 		assert(0);
 	}
+	return NULL;
 }
 
 static struct clast_for *clast_for_hard_copy(struct clast_for *for_stmt) {

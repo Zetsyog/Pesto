@@ -1,21 +1,36 @@
 spec:
   inputs:
     docker_image:
-      options: ["debian.dockerfile", "alpine.dockerfile"]
+      options: ["debian.dockerfile"]
       description: "Docker image to use for building and testing"
       default: "debian.dockerfile"
 ---
 stages:
   - build
   - test
+  - package
+  - release
+variables:
+  # Selectable in the "Run pipeline" form. The workflow rules switch scheduled and
+  # tag pipelines to large; a variable set in the form or on a schedule wins.
+  PESTO_BENCH_DATASET:
+    value: "medium"
+    options: ["small", "medium", "large"]
+    description: "Benchmark dataset of test:compiler-regressions"
 workflow:
   rules:
     # MR to main → normal CI
     - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main"
-    # scheduled pipelines → allowed
+    # scheduled pipelines (weekly) → allowed, large regressions
     - if: $CI_PIPELINE_SOURCE == "schedule"
+      variables:
+        PESTO_BENCH_DATASET: "large"
     # optional: manual runs
     - if: $CI_PIPELINE_SOURCE == "web"
+    # release tags (see doc/releasing.md)
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+(-rc\.\d+)?$/
+      variables:
+        PESTO_BENCH_DATASET: "large"
     - when: never
 
 build:pesto:
@@ -26,6 +41,16 @@ build:pesto:
   tags:
     - ci.inria.fr
     - large
+  # pesto is built once, inside the image, with the test configuration (Debug +
+  # ASan/UBSan): this image is for testing, not a release build. The test jobs
+  # run ctest on /pesto/build without rebuilding.
+  variables:
+    PESTO_CMAKE_ARGS: >-
+      -DCMAKE_BUILD_TYPE=Debug -DPESTO_ENABLE_SANITIZERS=ON
+      -DPESTO_ENABLE_BENCHMARKS=OFF
+      -DPESTO_REGRESSION_ARTIFACT_DIR=/regression-artifacts
+    # The test directory is EXCLUDE_FROM_ALL: name the unit-test binary explicitly.
+    PESTO_BUILD_TARGETS: "pesto-cli pesto_gtest"
   before_script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login $CI_REGISTRY -u $CI_REGISTRY_USER --password-stdin
   script:
@@ -50,24 +75,205 @@ build:pesto:
       echo "$CI_REGISTRY_PASSWORD" | docker login $CI_REGISTRY -u $CI_REGISTRY_USER --password-stdin
       export DOCKER_IMAGE=$(cat .gitlab-ci-docker-image)
       docker pull $DOCKER_IMAGE
-test:polybench:algebraic:
+test:compiler-regressions:
   extends: .test
+  # Headroom for the large dataset, which can get close to or exceed one hour.
+  timeout: 3h
   script:
     - |
-      docker run --rm "$DOCKER_IMAGE" cmake --build build/ --target test-polybench-algebraic
-test:polybench:hybrid:
+      mkdir -p compiler-regressions
+      # Only the dataset is reconfigured (pesto is not rebuilt), so the image does
+      # not depend on the pipeline type.
+      # --parallel matches the runner's 4 CPUs: bench cases run their kernels on
+      # up to 4 OpenMP threads, and oversubscribing the runner made the ASan
+      # builds of the large dataset time out.
+      # Only failed cases are kept: every case directory holds binaries and
+      # multi-megabyte result dumps, and all of them together exceed the
+      # artifact size limit (413). Big dumps of the failed ones are compressed.
+      docker run --rm -e PESTO_BENCH_DATASET \
+        -v "$CI_PROJECT_DIR/compiler-regressions:/regression-artifacts" \
+        "$DOCKER_IMAGE" \
+        sh -c '
+          cmake -S . -B build -DPESTO_BENCH_DATASET="$PESTO_BENCH_DATASET" || exit 1;
+          ctest --test-dir build --output-on-failure --parallel 4 -L "workflow|regression";
+          status=$?;
+          for result in /regression-artifacts/*/result.txt; do
+            [ -f "$result" ] || continue;
+            case "$(head -n 1 "$result")" in pass*) rm -rf "$(dirname "$result")";; esac;
+          done;
+          find /regression-artifacts -type f -name "*.err" -size +1M -exec gzip -f {} +;
+          exit $status'
+  artifacts:
+    when: on_failure
+    paths:
+      - compiler-regressions/
+    expire_in: 1 week
+# Every PolyBench/NPDP kernel through every pipeline, always on the medium dataset
+# to keep it fast, even in large pipelines (only the dataset is reconfigured: pesto
+# is not rebuilt); report only, never a merge gate (allowlisted pairs already run
+# in test:compiler-regressions).
+test:bench-probe:
   extends: .test
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_PIPELINE_SOURCE == "web"
+      when: manual
+  allow_failure: true
   script:
     - |
-      docker run --rm "$DOCKER_IMAGE" cmake --build build/ --target test-polybench-hybrid
-test:polybench:dynschedule:
-  extends: .test
-  script:
-    - |
-      docker run --rm "$DOCKER_IMAGE" cmake --build build/ --target test-polybench-dynschedule
-test:polybench:tpz:
-  extends: .test
-  script:
-    - |
-      docker run --rm "$DOCKER_IMAGE" cmake --build build/ --target test-polybench-tpz
+      mkdir -p bench-probe
+      docker run --rm -v "$CI_PROJECT_DIR/bench-probe:/bench-probe-report" "$DOCKER_IMAGE" sh -c '
+          cmake -S . -B build -DPESTO_BENCH_DATASET=medium &&
+          cmake --build build/ --target check-bench-probe -j4;
+          status=$?;
+          cp build/bench-probe/probe-report.md build/bench-probe/probe-report.csv /bench-probe-report/;
+          exit $status'
+  artifacts:
+    when: always
+    paths:
+      - bench-probe/
+    expire_in: 4 weeks
 
+# ##############################################################################
+# Release (tag pipelines only, see doc/releasing.md)
+# ##############################################################################
+# Tag vX.Y.Z (or vX.Y.Z-rc.N) -> build + test gate above, then:
+#   release:image          Release-mode image $CI_REGISTRY_IMAGE:vX.Y.Z (+ :latest)
+#   release:source         pesto-X.Y.Z-full.tar.gz (sources + vendored deps) in the
+#                          generic package registry
+#   release:verify-source  the tarball builds with no network
+#   release:notes          release notes from conventional commits
+#   release:publish        GitLab Release linking all of the above
+.release:
+  rules:
+    - if: $CI_COMMIT_TAG
+  tags:
+    - ci.inria.fr
+    - large
+  variables:
+    GIT_DEPTH: 0
+
+release:check-version:
+  extends: .release
+  stage: build
+  image: alpine:latest
+  needs: []
+  before_script:
+    - apk add --no-cache bash
+  script:
+    - bash utilities/release/check_version.sh "$CI_COMMIT_TAG"
+
+release:image:
+  extends: .release
+  stage: package
+  image: docker:latest
+  services:
+    - docker:dind
+  needs:
+    - release:check-version
+    - test:compiler-regressions
+  variables:
+    PESTO_IMAGE_KIND: release
+    PESTO_CMAKE_ARGS: >-
+      -DCMAKE_BUILD_TYPE=Release -DPESTO_ENABLE_BENCHMARKS=OFF
+  before_script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login $CI_REGISTRY -u $CI_REGISTRY_USER --password-stdin
+  script:
+    - sh ./docker/build_and_push.sh $[[ inputs.docker_image ]]
+
+release:source:
+  extends: .release
+  stage: package
+  image: debian:trixie-slim
+  needs:
+    - release:check-version
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends ca-certificates git curl cmake
+  script:
+    - |
+      set -eu
+      VERSION=${CI_COMMIT_TAG#v}
+      git config --global --add safe.directory "$CI_PROJECT_DIR"
+      bash utilities/release/vendor_deps.sh vendor
+      bash utilities/release/make_source_tarball.sh "$CI_COMMIT_TAG" vendor dist
+      for f in dist/*; do
+        curl --fail-with-body --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file "$f" \
+          "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/pesto/${VERSION}/$(basename "$f")"
+      done
+  artifacts:
+    paths:
+      - dist/
+    expire_in: 1 week
+
+# Builds the tarball inside the CI image with networking disabled: proves every
+# dependency is vendored (benchmark sources are test-only and not vendored).
+release:verify-source:
+  extends: .release
+  stage: package
+  image: docker:latest
+  services:
+    - docker:dind
+  needs:
+    - build:pesto
+    - release:source
+  before_script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login $CI_REGISTRY -u $CI_REGISTRY_USER --password-stdin
+  script:
+    - |
+      DOCKER_IMAGE=$(cat .gitlab-ci-docker-image)
+      docker pull "$DOCKER_IMAGE"
+      docker run --rm --network none -v "$CI_PROJECT_DIR/dist:/dist:ro" "$DOCKER_IMAGE" sh -ec '
+          cd /tmp && tar xzf /dist/pesto-*-full.tar.gz && cd pesto-*/
+          cmake -B build -DCMAKE_BUILD_TYPE=Release \
+            -DPESTO_ENABLE_BENCHMARKS=OFF -DPESTO_ENABLE_BENCH_REGRESSIONS=OFF
+          cmake --build build -j8
+          ./build/cli/pesto --version'
+
+release:notes:
+  extends: .release
+  stage: package
+  image: alpine:latest
+  needs: []
+  before_script:
+    - apk add --no-cache bash git
+  script:
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
+    - bash utilities/release/release_notes.sh "$CI_COMMIT_TAG" > release-notes.md
+    - cat release-notes.md
+    # vX.Y.Z -> X.Y.Z, for the asset links of release:publish
+    - echo "RELEASE_VERSION=${CI_COMMIT_TAG#v}" > release.env
+  artifacts:
+    paths:
+      - release-notes.md
+    reports:
+      dotenv: release.env
+    expire_in: 1 week
+
+release:publish:
+  extends: .release
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  needs:
+    - release:image
+    - release:verify-source
+    - job: release:notes
+      artifacts: true
+  variables:
+    GIT_DEPTH: 1
+  script:
+    - echo "Publishing release $CI_COMMIT_TAG"
+  release:
+    tag_name: $CI_COMMIT_TAG
+    name: Pesto $CI_COMMIT_TAG
+    description: release-notes.md
+    assets:
+      links:
+        - name: pesto-${RELEASE_VERSION}-full.tar.gz (sources + vendored dependencies)
+          url: ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/pesto/${RELEASE_VERSION}/pesto-${RELEASE_VERSION}-full.tar.gz
+          link_type: package
+        - name: pesto-${RELEASE_VERSION}-full.tar.gz.sha256
+          url: ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/pesto/${RELEASE_VERSION}/pesto-${RELEASE_VERSION}-full.tar.gz.sha256
+          link_type: other
+        - name: Docker image ${CI_REGISTRY_IMAGE}:${CI_COMMIT_TAG}
+          url: ${CI_PROJECT_URL}/container_registry
+          link_type: image

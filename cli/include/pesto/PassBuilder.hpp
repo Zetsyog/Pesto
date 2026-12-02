@@ -7,8 +7,10 @@
 
 #pragma once
 
+#include <initializer_list>
 #include <memory>
 #include <optional>
+#include <string>
 
 #include <nlohmann/json.hpp>
 
@@ -44,6 +46,21 @@ class IPassBuilder {
 
   protected:
 	std::shared_ptr<spdlog::logger> logger;
+
+	// Configuration validation. Every error names the pass and the option and
+	// throws std::invalid_argument: a configuration is either fully understood
+	// or rejected, never partly ignored.
+
+	/** Logs and throws "pass '<uuid>': <msg>". */
+	[[noreturn]] void configError(const std::string &uuid, const std::string &msg) const;
+	/** Rejects any key of `j` that is not "uuid" or one of `known`. */
+	void checkKeys(const std::string &uuid, const json &j, std::initializer_list<const char *> known) const;
+	bool getBool(const std::string &uuid, const std::string &key, const json &val) const;
+	int getInt(const std::string &uuid, const std::string &key, const json &val) const;
+	std::string getString(const std::string &uuid, const std::string &key, const json &val) const;
+	/** A string that must be one of `allowed`. */
+	std::string getEnum(const std::string &uuid, const std::string &key, const json &val,
+						std::initializer_list<const char *> allowed) const;
 };
 /**
  * A pass manager builder

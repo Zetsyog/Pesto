@@ -12,6 +12,7 @@
 # ##################################################################################################
 
 set(PESTO_SOURCES
+    src/ParamConstraint.cpp
     src/PassManager.cpp
     src/PlutoWrapper.cpp
     src/atile/TpzMaxCut.cpp
@@ -38,31 +39,34 @@ set(PESTO_SOURCES
     src/pass/Pass.cpp
     src/pass/Pluto.cpp
     src/pass/TpzTiling.cpp
-
+    src/pass/SkewTransform.cpp
+    src/pass/SkewPass.cpp
 )
 
 add_library(pesto STATIC ${PESTO_SOURCES})
-
-set(PESTO_TEMPLATE_SCHEDULE ${CMAKE_CURRENT_BINARY_DIR}/template/schedule.h)
 
 configure_file(
     ${CMAKE_CURRENT_SOURCE_DIR}/src/config.h.in # input template file
     ${PESTO_BINARY_HEADER_DIR}/pesto/config.h # output file
 )
 
+# The runtime schedule header copied into generated code (export/schedule.h) is compiled into
+# pesto as the string PESTO_SCHEDULE_TEMPLATE, so that an installed pesto needs no data files.
+set(PESTO_SCHEDULE_TEMPLATE_FILE ${CMAKE_CURRENT_SOURCE_DIR}/export/schedule.h)
+file(READ ${PESTO_SCHEDULE_TEMPLATE_FILE} PESTO_SCHEDULE_TEMPLATE)
+if(PESTO_SCHEDULE_TEMPLATE MATCHES "\\)pesto_schedule\"")
+    message(FATAL_ERROR "${PESTO_SCHEDULE_TEMPLATE_FILE} contains the raw string delimiter")
+endif()
 configure_file(
-    ${CMAKE_CURRENT_SOURCE_DIR}/export/schedule.h # input template file
-    ${PESTO_TEMPLATE_SCHEDULE} # output file
-    COPYONLY # do not configure
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/schedule_template.inc.in
+    ${CMAKE_CURRENT_BINARY_DIR}/schedule_template.inc @ONLY
 )
-
-add_dependencies(pesto trahrhe-src barvinok-src)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${PESTO_SCHEDULE_TEMPLATE_FILE})
 
 target_include_directories(
     pesto PUBLIC $<BUILD_INTERFACE:${PESTO_SOURCE_HEADER_DIR}>
-    $<BUILD_INTERFACE:${PESTO_BINARY_HEADER_DIR}> $<INSTALL_INTERFACE:include>
+    $<BUILD_INTERFACE:${PESTO_BINARY_HEADER_DIR}>
 )
-target_include_directories(pesto PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_include_directories(pesto PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(
     pesto PUBLIC
@@ -72,5 +76,5 @@ target_link_libraries(
     cloog
     osl
     trahrhe
-    ${GMP_LIBRARIES}
+    PkgConfig::GMP
 )

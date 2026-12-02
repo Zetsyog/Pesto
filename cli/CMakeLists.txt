@@ -29,11 +29,13 @@ set(PESTOBIN_SOURCES
     src/passbuilder/PassBuilder.cpp
     src/passbuilder/PlutoPB.cpp
     src/passbuilder/TpzTilingPB.cpp
+    src/passbuilder/SkewPB.cpp
 )
 
 # Add executable
 add_executable(pesto-cli ${PESTOBIN_SOURCES})
-add_dependencies(pesto-cli pesto clan)
+# iscc (build/bin/iscc) is not linked in, but the TPZ tooling and tests use it.
+add_dependencies(pesto-cli iscc)
 
 # Add include directories
 target_include_directories(pesto-cli PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)

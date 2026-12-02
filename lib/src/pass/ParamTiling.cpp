@@ -6,9 +6,11 @@
  */
 
 #include <algorithm>
+#include <cstdio>
 #include <fstream>
 #include <memory>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -17,7 +19,9 @@
 #include <osl/osl.h>
 
 #include <isl/aff.h>
+#include <isl/constraint.h>
 #include <isl/ctx.h>
+#include <isl/local_space.h>
 #include <isl/options.h>
 #include <isl/val.h>
 
@@ -40,6 +44,46 @@
 using pesto::Bundle;
 using pesto::pass::ClastParamTilingPass;
 
+namespace {
+
+/* Trahrhe emits the polynomials of EVERY dimension of the domain it is given,
+ * including dimensions BORROWED from another group — which another header
+ * already defines. Guard each function by name: the first header to define it
+ * wins, later ones become no-ops. */
+std::string guardTrahrheHeader(const std::string &src) {
+	static const std::string kSig = "static inline long int ";
+
+	size_t first = src.find(kSig);
+	if (first == std::string::npos) {
+		return src;
+	}
+
+	std::string out = src.substr(0, first); /* prologue: #include, macros */
+
+	for (size_t pos = first; pos != std::string::npos;) {
+		size_t next = src.find(kSig, pos + kSig.size());
+		size_t end = (next == std::string::npos) ? src.size() : next;
+
+		size_t nameStart = pos + kSig.size();
+		size_t paren = src.find('(', nameStart);
+		std::string name = (paren == std::string::npos) ? "" : src.substr(nameStart, paren - nameStart);
+
+		if (name.empty()) {
+			out.append(src, pos, end - pos);
+		} else {
+			out += "#ifndef PESTO_TRAHRHE_FN_" + name + "\n";
+			out += "#define PESTO_TRAHRHE_FN_" + name + "\n";
+			out.append(src, pos, end - pos);
+			out += "#endif /* PESTO_TRAHRHE_FN_" + name + " */\n\n";
+		}
+
+		pos = next;
+	}
+	return out;
+}
+
+} // namespace
+
 pesto::pass::ClastParamTilingPass::ClastParamTilingPass()
 	: IPass("param-tiling")
 	, gen_trahrhe(false)
@@ -53,9 +97,8 @@ pesto::pass::ClastParamTilingPass::ClastParamTilingPass()
 	this->gen_clast_pass = std::make_unique<GenClastPass>();
 	this->gen_clast_pass->cloogF = -1;
 	this->gen_clast_pass->cloogL = 1;
-	// TODO: WHY IS THIS HERE?
-	// This should be set in a separate pass
-	this->gen_clast_pass->codegenContext = 1;
+	// Keep guards for empty parameter domains; generated counting functions
+	// are only defined where the iteration domain is nonempty.
 
 	this->ctx = isl_ctx_alloc();
 	this->printer = isl_printer_to_str(this->ctx);
@@ -85,7 +128,9 @@ Bundle pesto::pass::ClastParamTilingPass::apply(Bundle &&bundle) {
 	}
 
 	if (this->areTileSkewed(scop)) {
-		// TODO: add a flag to preven pesto to do this
+		// Not optional: with skewed tile loops the tiles of a level depend on each
+		// other, and only run-time scheduling of the two outer levels keeps the
+		// parallel tile loop legal.
 		logger->info("Detected skewing over tiling loops. Switching to dynamic scheduling. ");
 
 		this->clearTilingTypes();
@@ -119,6 +164,7 @@ Bundle pesto::pass::ClastParamTilingPass::apply(Bundle &&bundle) {
 	this->names.clear();
 	this->statements.clear();
 	this->varList.clear();
+	this->scheduleHeader.clear();
 	this->insertedStmts = 0;
 	this->trahrheDomainList_.clear();
 
@@ -150,6 +196,25 @@ Bundle pesto::pass::ClastParamTilingPass::apply(Bundle &&bundle) {
 		// compute tiling data bound expressions
 		for (auto &data : group->tilingData) {
 			this->computeTilingDataBoundExpr(cloogProgram, *group, *data);
+		}
+	}
+
+	// Scheduled tiling (chosen above for skewed tiles) schedules the two outermost
+	// tiled loops of a group at run time: a group with fewer tiled levels cannot
+	// get its schedule header. Fail now, before any code is generated, instead
+	// of emitting calls to schedule functions that are never defined.
+	if (this->getTilingType(0) == ParamTilingType::SCHEDULED && this->getTilingType(1) == ParamTilingType::SCHEDULED) {
+		for (auto &group : stmtGroups) {
+			bool hasDepth0 = std::any_of(group->tilingData.begin(), group->tilingData.end(),
+										 [](const std::unique_ptr<TilingData> &d) { return d->tiling_depth == 0; });
+			if (hasDepth0 && group->tilingData.size() < 2) {
+				std::string msg = "Parameter tiling: the tiles are skewed, which needs scheduled tiling over two tiled "
+								  "loops, but statement group " +
+								  std::to_string(group->id) +
+								  " has a single tiled loop: parameter tiling does not support this scop.";
+				this->logger->error(msg);
+				throw std::runtime_error(msg);
+			}
 		}
 	}
 
@@ -211,32 +276,46 @@ Bundle pesto::pass::ClastParamTilingPass::apply(Bundle &&bundle) {
 			trahrhe_context_parse_input_domain(trahrhe_ctx, (char *)pair.second.c_str());
 			trahrhe_context_set_tile_level(trahrhe_ctx, pair.first);
 			trahrhe_context_set_gen_header_level(trahrhe_ctx, -1);
-			size_t trahrhe_len = 0;
-			char **trahrhe_expr = trahrhe_get_inverted_polynomials_expr(trahrhe_ctx, &trahrhe_len);
-			if (trahrhe_len == 0) {
+
+			trahrhe_expr_list_t *trahrhe_expr_list = trahrhe_get_inverted_polynomials_expr(trahrhe_ctx);
+			if (trahrhe_expr_list == NULL) {
 				logger->error("Could not compute trahrhe expr");
+				trahrhe_context_free(trahrhe_ctx);
 				continue;
 			}
+
 			std::string header_path = (outputDir / header_filename).string();
 			logger->debug("trahrhe header = {}", header_path.c_str());
 			logger->debug("trahrhe level  = {}", pair.first);
 			logger->debug("trahrhe domain = {}", pair.second.c_str());
 
-			FILE *fp = fopen(header_path.c_str(), "w");
+			/* capture trahrhe's output in memory so we can guard it before writing */
+			char *trahrhe_buf = nullptr;
+			size_t trahrhe_buflen = 0;
+
+			/* open a memory stream to capture trahrhe's output */
+			FILE *fp = open_memstream(&trahrhe_buf, &trahrhe_buflen);
 			if (fp == NULL) {
-				logger->error("Error: Could not open file {}", header_filename.c_str());
-				if (trahrhe_expr != NULL) {
-					for (size_t i = 0; i < trahrhe_len; i++) {
-						if (trahrhe_expr[i] != NULL) {
-							free(trahrhe_expr[i]);
-						}
-					}
-					free(trahrhe_expr);
-				}
+				/* on error just free the memory and continue */
+				logger->error("Error: Could not open memory stream for {}", header_filename.c_str());
+				trahrhe_expr_list_free(trahrhe_expr_list);
 				continue;
 			}
-			trahrhe_generate_header(trahrhe_ctx, fp, trahrhe_len, trahrhe_expr);
-			fclose(fp);
+
+			if (trahrhe_generate_header(trahrhe_ctx, fp, trahrhe_expr_list) != 0) {
+				logger->error("Error: Could not generate trahrhe header for {}", header_filename.c_str());
+				fclose(fp);
+				trahrhe_expr_list_free(trahrhe_expr_list);
+				continue;
+			}
+
+			fclose(fp); /* flushes into trahrhe_buf */
+
+			std::ofstream ofs(header_path);
+			ofs << guardTrahrheHeader(std::string(trahrhe_buf, trahrhe_buflen));
+			ofs.close();
+			free(trahrhe_buf);
+
 			logger->info("Generated trahrhe header file: {}", header_filename.c_str());
 
 			bundle.add_byproduct(std::make_unique<pesto::bundle::byproduct::HeaderFile>(header_path));
@@ -244,22 +323,12 @@ Bundle pesto::pass::ClastParamTilingPass::apply(Bundle &&bundle) {
 			// TODO: function to generate the header file name
 			domainCount++;
 
-			if (trahrhe_expr != NULL) {
-				for (size_t i = 0; i < trahrhe_len; i++) {
-					if (trahrhe_expr[i] != NULL) {
-						free(trahrhe_expr[i]);
-					}
-				}
-				free(trahrhe_expr);
-			}
+			trahrhe_expr_list_free(trahrhe_expr_list);
 			trahrhe_context_free(trahrhe_ctx);
 		}
 	}
 	// Tile scheduling
 	if (this->getTilingType(0) == ParamTilingType::SCHEDULED && this->getTilingType(1) == ParamTilingType::SCHEDULED) {
-		// TODO: this should not be hardcoded
-		auto scheduleHeaderFile = "schedule.h";
-
 		std::filesystem::path outputDir = ".";
 		std::string filename = "anonymous";
 		if (!outputFile.stem().string().empty()) {
@@ -271,8 +340,12 @@ Bundle pesto::pass::ClastParamTilingPass::apply(Bundle &&bundle) {
 		std::string scheduleFilename = filename + ".trahrhe.schedule.n" + std::to_string(0) + ".h";
 		std::filesystem::path scheduleFile = outputDir / scheduleFilename;
 
-		std::filesystem::copy(scheduleHeaderFile, scheduleFile, std::filesystem::copy_options::overwrite_existing);
-		std::filesystem::remove(scheduleHeaderFile);
+		std::ofstream ofs(scheduleFile);
+		ofs << this->scheduleHeader;
+		ofs.close();
+		if (!ofs) {
+			throw std::runtime_error("Cannot write schedule header " + scheduleFile.string());
+		}
 
 		bundle.add_byproduct(std::make_unique<bundle::byproduct::HeaderFile>(scheduleFile.string()));
 
@@ -608,6 +681,12 @@ void ClastParamTilingPass::tileGroup(CloogProgram *cloogProgram, CloogOptions *c
 		return;
 	}
 
+	if (group.tilingData.empty()) {
+		this->logger->debug("group {} shares all its tiling dimensions with another group, skipping", group.id);
+		isl_set_free(group_domain);
+		return;
+	}
+
 	// Then for each outer for (from outer most to inner most)
 	for (auto &data : group.tilingData) {
 		logger->debug("Tiling for {} with outer iterator {} at depth {} ", data->id, data->outer_for->iterator,
@@ -634,17 +713,29 @@ void ClastParamTilingPass::associateTilingFor(struct clast_root *root, StmtGroup
 	for (auto *stmt : group.stmts) {
 		for (struct clast_for *current_for = clast_get_parent_clast_for(&(root->stmt), &(stmt->stmt));
 			 current_for != NULL; current_for = clast_get_parent_clast_for(&(root->stmt), &(current_for->stmt))) {
-			struct clast_for *outer_for = clast_find_outer_tiling_for(&(root->stmt), current_for);
 
-			for (auto &data : group.tilingData) {
-				if (data->outer_for == outer_for || data->inner_for == current_for) {
-					// this for is already associated to a tiling data, we skip it
-					outer_for = nullptr;
-					break;
-				}
+			struct clast_for *outer_for = clast_find_outer_tiling_for(&(root->stmt), current_for);
+			if (outer_for == nullptr) {
+				continue; /* not a point loop of a tiled dimension */
 			}
 
-			if (outer_for == nullptr) {
+			auto shared = this->sharedTilingData_.find(outer_for);
+			if (shared != this->sharedTilingData_.end()) {
+				group.innerForOf.emplace(shared->second, current_for);
+				auto &fors = shared->second->inner_fors;
+				if (std::find(fors.begin(), fors.end(), current_for) == fors.end()) {
+					fors.push_back(current_for);
+				}
+
+				bool owned =
+					std::any_of(group.tilingData.begin(), group.tilingData.end(),
+								[&](const std::unique_ptr<TilingData> &d) { return d.get() == shared->second; });
+				if (!owned && std::find(group.borrowedTilingData.begin(), group.borrowedTilingData.end(),
+										shared->second) == group.borrowedTilingData.end()) {
+					logger->debug("group {} borrows tiling data '{}' from another group", group.id,
+								  shared->second->inner_for->iterator);
+					group.borrowedTilingData.push_back(shared->second);
+				}
 				continue;
 			}
 
@@ -652,22 +743,23 @@ void ClastParamTilingPass::associateTilingFor(struct clast_root *root, StmtGroup
 			data->id = group.tilingData.size();
 			data->outer_for = outer_for;
 			data->inner_for = current_for;
+			data->inner_fors.push_back(current_for);
 
-			data->tiling_depth = this->computeDataTilingDepth(group, *data);
-
+			this->sharedTilingData_[outer_for] = data.get();
+			group.innerForOf.emplace(data.get(), current_for);
 			group.tilingData.push_back(std::move(data));
 		}
 	}
 
 	// compute tiling depth for each tiling data
 	for (auto &data : group.tilingData) {
-		data->tiling_depth = this->computeDataTilingDepth(group, *data);
+		data->tiling_depth = this->computeDataTilingDepth(root, group, *data);
 
 		// create name helper for this tiling data
 		data->nameHelper = std::make_unique<ptile::NameHelper>(data->tiling_depth, data->outer_for->iterator,
 															   data->inner_for->iterator);
-		data->nameHelper->setPrefix("g" + std::to_string(group.id) + "_id" + std::to_string(data->id));
-
+		data->nameHelper = std::make_unique<ptile::NameHelper>(data->tiling_depth, data->outer_for->iterator,
+															   data->inner_for->iterator);
 		data->trahrheNameHelper = std::make_unique<ptile::NameHelper>(data->tiling_depth, data->outer_for->iterator,
 																	  data->inner_for->iterator);
 		data->trahrheNameHelper->setPrefix("g" + std::to_string(group.id) + data->nameHelper->getSeparator() + "id" +
@@ -679,6 +771,16 @@ void ClastParamTilingPass::associateTilingFor(struct clast_root *root, StmtGroup
 			  [](const std::unique_ptr<TilingData> &a, const std::unique_ptr<TilingData> &b) {
 				  return a->tiling_depth < b->tiling_depth; // sort by depth of the outer for, ascending
 			  });
+
+	std::sort(group.tilingData.begin(), group.tilingData.end(),
+			  [](const std::unique_ptr<TilingData> &a, const std::unique_ptr<TilingData> &b) {
+				  return a->tiling_depth < b->tiling_depth;
+			  });
+
+	/* id must follow the sorted order, otherwise g<g>_id<n> has no relation to depth */
+	for (size_t n = 0; n < group.tilingData.size(); n++) {
+		group.tilingData[n]->id = n;
+	}
 
 	logger->debug("Tiling data for group {}:", group.id);
 	for (auto &data : group.tilingData) {
@@ -728,49 +830,50 @@ void ClastParamTilingPass::insertStatements(CloogOptions *cloogOptions, struct c
 }
 
 void ClastParamTilingPass::replaceInnerForBounds(CloogProgram *cloogProgram, StmtGroup &group, TilingData &data) {
-	struct clast_for *inner_for = data.inner_for;
+	for (struct clast_for *inner_for : data.inner_fors) {
 
-	free_clast_expr(inner_for->LB);
-	free_clast_expr(inner_for->UB);
-	inner_for->LB = NULL;
-	inner_for->UB = NULL;
+		free_clast_expr(inner_for->LB);
+		free_clast_expr(inner_for->UB);
+		inner_for->LB = NULL;
+		inner_for->UB = NULL;
 
-	isl_set *domain = isl_set_copy(isl_set_from_cloog_domain(inner_for->domain));
-	domain = this->dropTilingConstraints(domain, group);
+		isl_set *domain = isl_set_copy(isl_set_from_cloog_domain(inner_for->domain));
+		domain = this->dropTilingConstraints(domain, group);
 
-	isl_size ndim = isl_set_dim(domain, isl_dim_set);
+		isl_size ndim = isl_set_dim(domain, isl_dim_set);
 
-	inner_for->LB = clast_bound_from_isl_set(cloogProgram->names, domain, 0, ndim - 1);
-	inner_for->UB = clast_bound_from_isl_set(cloogProgram->names, domain, 1, ndim - 1);
+		inner_for->LB = clast_bound_from_isl_set(cloogProgram->names, domain, 0, ndim - 1);
+		inner_for->UB = clast_bound_from_isl_set(cloogProgram->names, domain, 1, ndim - 1);
 
-	isl_set_free(domain);
+		isl_set_free(domain);
 
-	auto lb_ptr = std::make_shared<std::string>(data.nameHelper->innerForLBName());
-	struct clast_name *param_lb = new_clast_name(lb_ptr->c_str());
-	this->names.push_back(lb_ptr);
+		/* one fresh clast_name per sibling: clast nodes are owned by the tree
+		 * and freed individually — sharing a pointer would double-free */
+		auto lb_ptr = std::make_shared<std::string>(data.nameHelper->innerForLBName());
+		struct clast_name *param_lb = new_clast_name(lb_ptr->c_str());
+		this->names.push_back(lb_ptr);
 
-	auto ub_ptr = std::make_shared<std::string>(data.nameHelper->innerForUBName());
-	struct clast_name *param_ub = new_clast_name(ub_ptr->c_str());
-	this->names.push_back(ub_ptr);
+		auto ub_ptr = std::make_shared<std::string>(data.nameHelper->innerForUBName());
+		struct clast_name *param_ub = new_clast_name(ub_ptr->c_str());
+		this->names.push_back(ub_ptr);
 
-	if (inner_for->LB != NULL) {
-		struct clast_reduction *red = NULL;
-		red = new_clast_reduction(clast_red_max, 2);
-		red->elts[0] = inner_for->LB;
-		red->elts[1] = (struct clast_expr *)param_lb;
-		inner_for->LB = (struct clast_expr *)red;
-	} else {
-		inner_for->LB = (struct clast_expr *)param_lb;
-	}
+		if (inner_for->LB != NULL) {
+			struct clast_reduction *red = new_clast_reduction(clast_red_max, 2);
+			red->elts[0] = inner_for->LB;
+			red->elts[1] = (struct clast_expr *)param_lb;
+			inner_for->LB = (struct clast_expr *)red;
+		} else {
+			inner_for->LB = (struct clast_expr *)param_lb;
+		}
 
-	if (inner_for->UB != NULL) {
-		struct clast_reduction *red = NULL;
-		red = new_clast_reduction(clast_red_min, 2);
-		red->elts[0] = inner_for->UB;
-		red->elts[1] = (struct clast_expr *)param_ub;
-		inner_for->UB = (struct clast_expr *)red;
-	} else {
-		inner_for->UB = (struct clast_expr *)param_ub;
+		if (inner_for->UB != NULL) {
+			struct clast_reduction *red = new_clast_reduction(clast_red_min, 2);
+			red->elts[0] = inner_for->UB;
+			red->elts[1] = (struct clast_expr *)param_ub;
+			inner_for->UB = (struct clast_expr *)red;
+		} else {
+			inner_for->UB = (struct clast_expr *)param_ub;
+		}
 	}
 }
 
@@ -808,11 +911,12 @@ void ClastParamTilingPass::generateStatements(StmtGroup &group) {
 
 		if (this->getTilingType(data->tiling_depth) == ParamTilingType::SCHEDULED &&
 			this->getTilingType(data->tiling_depth + 1) == ParamTilingType::SCHEDULED) {
+			// Every scheduled group adds its own init function; the template part is
+			// include-guarded, so concatenating the groups is fine.
 			codegen.setEndline("\n");
-			std::ofstream ofs;
-			ofs.open("schedule.h", std::ios::out);
-			codegen.genScheduleHeaderFile(ofs);
-			ofs.close();
+			std::ostringstream oss;
+			codegen.genScheduleHeaderFile(oss);
+			this->scheduleHeader += oss.str();
 		}
 	}
 }
@@ -825,8 +929,9 @@ isl_set *ClastParamTilingPass::dropTilingConstraints(__isl_take isl_set *set, St
 	// dimensions
 	// but from the inner most to the outer most
 	// so we sort the tiling_for pair by descending depth of the outer for
-	for (auto riter = group.tilingData.rbegin(); riter != group.tilingData.rend(); ++riter) {
-		auto &data = *riter;
+	auto all = group.allTilingData();
+	for (auto riter = all.rbegin(); riter != all.rend(); ++riter) {
+		auto *data = *riter;
 
 		int ndim = isl_set_dim(isl_set_from_cloog_domain(data->outer_for->domain), isl_dim_set);
 
@@ -857,56 +962,90 @@ void ClastParamTilingPass::declareGroupVariables(StmtGroup &group) {
 }
 
 void ClastParamTilingPass::updateOmpPragma(StmtGroup &group) {
-	// first find the parallel for
-	struct clast_for *parallel_for = nullptr;
-	int tiling_depth = -1;
-	for (auto &data : group.tilingData) {
+	// The parallel tile loop may be owned by another group (fused outer tile
+	// loops): look at every enclosing level, and pick the outermost parallel one.
+	TilingData *parallel_data = nullptr;
+	for (auto *data : group.allTilingData()) {
 		struct clast_for *outer_for = data->outer_for;
-		if (outer_for->parallel & CLAST_PARALLEL_OMP) {
-			parallel_for = outer_for;
-			tiling_depth = data->tiling_depth;
-			break;
+		logger->debug("group {} depth {}: outer_for '{}' parallel={}", group.id, data->tiling_depth,
+					  outer_for->iterator ? outer_for->iterator : "?",
+					  (outer_for->parallel & CLAST_PARALLEL_OMP) ? "yes" : "no");
+		if ((outer_for->parallel & CLAST_PARALLEL_OMP) &&
+			(parallel_data == nullptr || data->tiling_depth < parallel_data->tiling_depth)) {
+			parallel_data = data;
 		}
 	}
 
 	// we could be doing sequential tiling
-	if (parallel_for == nullptr) {
+	if (parallel_data == nullptr) {
 		return;
 	}
 
-	// then we need to update the pragma so it can handle custom directives
-	parallel_for->parallel = CLAST_PARALLEL_OMP | CLAST_PARALLEL_USER;
-	std::string userDirectiveStr = "omp parallel for firstprivate(";
+	struct clast_for *parallel_for = parallel_data->outer_for;
+	int tiling_depth = parallel_data->tiling_depth;
+	bool owned = std::any_of(group.tilingData.begin(), group.tilingData.end(),
+							 [&](const std::unique_ptr<TilingData> &d) { return d.get() == parallel_data; });
 
-	auto &nameHelper = group.tilingData[0]->nameHelper;
+	// The owner of the parallel level emits the directive; a borrowing group only
+	// adds its own (deeper) variables to the private list of that same loop.
+	if (owned) {
+		parallel_for->parallel = CLAST_PARALLEL_OMP | CLAST_PARALLEL_USER;
+		auto &nameHelper = parallel_data->nameHelper;
 
-	// omp firstprivate directive
-	userDirectiveStr += nameHelper->outerForUBName() + ", ";
-	userDirectiveStr += nameHelper->pcMaxName() + ", ";
-	userDirectiveStr += nameHelper->targetVolName() + ") \\\n";
+		std::string userDirectiveStr = "omp parallel for firstprivate(";
+		userDirectiveStr += nameHelper->outerForUBName();
+		if (this->getTilingType(tiling_depth) != ParamTilingType::RECTANGULAR) {
+			userDirectiveStr += ", " + nameHelper->pcMaxName();
+			userDirectiveStr += ", " + nameHelper->targetVolName();
+		}
+		userDirectiveStr += ") \\\n";
 
-	parallel_for->user_directive = strdup(userDirectiveStr.c_str());
+		parallel_for->user_directive = strdup(userDirectiveStr.c_str());
+	}
 
 	// private variables
-	std::string privateVarsStr = std::string(parallel_for->private_vars);
-
-	// now we can free old private vars
+	std::string privateVarsStr = parallel_for->private_vars ? std::string(parallel_for->private_vars) : "";
 	free(parallel_for->private_vars);
 	parallel_for->private_vars = nullptr;
 
-	if (privateVarsStr != "") {
-		privateVarsStr += ", ";
+	// Several groups can append to the same loop, and they share some names
+	// (e.g. ub<outer it>, TARGET_VOL_L<depth>): OpenMP rejects duplicates.
+	std::vector<std::string> present;
+	{
+		std::stringstream ss(privateVarsStr);
+		std::string tok;
+		while (std::getline(ss, tok, ',')) {
+			tok.erase(0, tok.find_first_not_of(" \t"));
+			tok.erase(tok.find_last_not_of(" \t") + 1);
+			if (!tok.empty()) {
+				present.push_back(tok);
+			}
+		}
 	}
-	auto &parallelNameHelper = group.tilingData[tiling_depth]->nameHelper;
+	auto addPrivate = [&](const std::string &var) {
+		if (std::find(present.begin(), present.end(), var) != present.end()) {
+			return;
+		}
+		present.push_back(var);
+		if (!privateVarsStr.empty()) {
+			privateVarsStr += ", ";
+		}
+		privateVarsStr += var;
+	};
 
-	privateVarsStr += parallelNameHelper->innerForLBName();
-	privateVarsStr += ", " + parallelNameHelper->innerForUBName();
+	if (owned) {
+		addPrivate(parallel_data->nameHelper->innerForLBName());
+		addPrivate(parallel_data->nameHelper->innerForUBName());
 
-	if (this->getTilingType(tiling_depth) == ParamTilingType::SCHEDULED &&
-		this->getTilingType(tiling_depth - 1) == ParamTilingType::SCHEDULED) {
-		auto &outerHelper = group.tilingData[tiling_depth - 1]->nameHelper;
-		privateVarsStr += ", " + outerHelper->innerForLBName();
-		privateVarsStr += ", " + outerHelper->innerForUBName();
+		if (this->getTilingType(tiling_depth) == ParamTilingType::SCHEDULED &&
+			this->getTilingType(tiling_depth - 1) == ParamTilingType::SCHEDULED) {
+			auto all = group.allTilingData();
+			auto outerIt = std::find_if(all.begin(), all.end(),
+										[&](TilingData *d) { return d->tiling_depth == tiling_depth - 1; });
+			assert(outerIt != all.end());
+			addPrivate((*outerIt)->nameHelper->innerForLBName());
+			addPrivate((*outerIt)->nameHelper->innerForUBName());
+		}
 	}
 
 	for (auto &data : group.tilingData) {
@@ -914,11 +1053,11 @@ void ClastParamTilingPass::updateOmpPragma(StmtGroup &group) {
 			continue;
 		}
 		auto &nameHelper = *data->nameHelper;
-		privateVarsStr += ", " + nameHelper.outerForUBName();
-		privateVarsStr += ", " + nameHelper.pcMaxName();
-		privateVarsStr += ", " + nameHelper.targetVolName();
-		privateVarsStr += ", " + nameHelper.innerForLBName();
-		privateVarsStr += ", " + nameHelper.innerForUBName();
+		addPrivate(nameHelper.outerForUBName());
+		addPrivate(nameHelper.pcMaxName());
+		addPrivate(nameHelper.targetVolName());
+		addPrivate(nameHelper.innerForLBName());
+		addPrivate(nameHelper.innerForUBName());
 	}
 
 	parallel_for->private_vars = strdup(privateVarsStr.c_str());
@@ -942,7 +1081,7 @@ void ClastParamTilingPass::computeTrahrheDomain(StmtGroup &group) {
 		}
 	}
 
-	for (auto &itData : group.tilingData) {
+	for (auto *itData : group.allTilingData()) {
 		trahrheDomain = isl_set_set_dim_name(trahrheDomain, isl_dim_set, itData->tiling_depth,
 											 itData->trahrheNameHelper->trahrheIteratorName().c_str());
 	}
@@ -990,9 +1129,9 @@ __isl_give isl_set *ClastParamTilingPass::removeTilingDimensions(StmtGroup &grou
 		int inner_idx = -1;
 		bool should_skip = false;
 		// look if this dimension corresponds to an inner tiling iterator
-		for (auto &itData : group.tilingData) {
+		for (auto *itData : group.allTilingData()) {
 			int itOuterIdx = isl_map_find_dim_by_name(trans, isl_dim_in, itData->outer_for->iterator);
-			int itInnerIdx = isl_map_find_dim_by_name(trans, isl_dim_in, itData->inner_for->iterator);
+			int itInnerIdx = isl_map_find_dim_by_name(trans, isl_dim_in, group.innerFor(itData)->iterator);
 			if (itInnerIdx != -1 && itOuterIdx == i) {
 				inner_idx = itInnerIdx;
 				should_skip = false;
@@ -1064,9 +1203,9 @@ __isl_give isl_set *ClastParamTilingPass::moveNonTiledDimensionsToParameters(__i
 		bool should_move = true;
 		int innermost_outer_tiling_dim_idx = 0;
 		// search if this dimension is tiled
-		for (auto &it_data : group.tilingData) {
+		for (auto *it_data : group.allTilingData()) {
 			int in_idx = -1;
-			in_idx = isl_set_find_dim_by_name(domain, isl_dim_set, it_data->inner_for->iterator);
+			in_idx = isl_set_find_dim_by_name(domain, isl_dim_set, group.innerFor(it_data)->iterator);
 
 			if (in_idx == i) {
 				should_move = false;
@@ -1145,39 +1284,88 @@ void ClastParamTilingPass::clearTilingTypes() {
 
 void ClastParamTilingPass::computeTilingDataBoundExpr(CloogProgram *cloogProgram, StmtGroup &group, TilingData &data) {
 	using ptile::NameHelper;
-
 	(void)cloogProgram;
 
-	// compute loop bound expr
-	std::string outerForIt = std::string(data.outer_for->iterator);
-	isl_set *innerDomain = isl_set_copy(group.untiled_domain);
+	isl_set *domain = isl_set_copy(group.untiled_domain);
 
-	isl_set *lbDomain = isl_set_copy(group.untiled_domain);
-	isl_set *ubDomain = isl_set_copy(group.untiled_domain);
+	logger->debug("computeTilingDataBoundExpr: group {} id {} depth {} outer '{}' inner '{}'", group.id, data.id,
+				  data.tiling_depth, data.outer_for->iterator, data.inner_for->iterator);
 
-	isl_size ndim = isl_set_dim(lbDomain, isl_dim_set);
-	for (isl_size i = 0; i < ndim; i += 1) {
-		// find tiling data of depth i
-		auto dataIt =
-			std::find_if(group.tilingData.begin(), group.tilingData.end(), [i](const std::unique_ptr<TilingData> &d) {
-				int depth = static_cast<size_t>(d->tiling_depth);
-				return depth == i;
-			});
-		if (dataIt == group.tilingData.end()) {
-			continue;
+	/* Enclosing tiled dimensions are confined to their tile: lbX <= tX <= ubX.
+	 * Add lbX/ubX as PARAMETERS, constrain tX, then PROJECT tX out.
+	 *
+	 * Do NOT simply rename tX to lbX for the lower bound and to ubX for the
+	 * upper bound: that silently assumes tX appears with a positive coefficient.
+	 * knuth has "t7 >= 2 - t5" (negative coefficient), where the minimum of t7
+	 * over the tile is reached at t5 = ubt5, not lbt5. Fourier-Motzkin picks the
+	 * right extremum from the sign; a rename cannot. */
+	int myDim = isl_set_find_dim_by_name(domain, isl_dim_set, data.inner_for->iterator);
+	if (myDim < 0) {
+		logger->error("computeTilingDataBoundExpr: dim '{}' not found in untiled domain", data.inner_for->iterator);
+		isl_set_free(domain);
+		return;
+	}
+
+	for (isl_size i = isl_set_dim(domain, isl_dim_set) - 1; i >= 0; i -= 1) {
+
+		if (i == myDim) {
+			continue; /* the dimension we are computing bounds for */
 		}
-		auto &data = *dataIt;
 
-		lbDomain = isl_set_set_dim_name(lbDomain, isl_dim_set, i, data->nameHelper->innerForLBName().c_str());
-		ubDomain = isl_set_set_dim_name(ubDomain, isl_dim_set, i, data->nameHelper->innerForUBName().c_str());
+		if (i < myDim) {
+			/* Enclosing dimension: it is confined to its tile. Add lbX <= tX <= ubX
+			 * as parameters BEFORE eliminating tX, so our bounds are expressed in
+			 * terms of the tile, not of tX's full range.
+			 *
+			 * Do NOT rename tX to lbX (resp. ubX) for the lower (resp. upper) bound:
+			 * that silently assumes tX has a positive coefficient. knuth has
+			 * "t7 >= 2 - t5", where min(t7) over the tile is reached at t5 = ubt5.
+			 * Fourier-Motzkin picks the right extremum from the sign; a rename cannot. */
+			auto all = group.allTilingData();
+			auto it = std::find_if(all.begin(), all.end(), [&](const TilingData *d) {
+				return isl_set_find_dim_by_name(domain, isl_dim_set, group.innerFor(d)->iterator) == i;
+			});
+
+			if (it != all.end()) {
+				const std::string lbName = (*it)->nameHelper->innerForLBName();
+				const std::string ubName = (*it)->nameHelper->innerForUBName();
+
+				isl_size nparam = isl_set_dim(domain, isl_dim_param);
+				domain = isl_set_add_dims(domain, isl_dim_param, 2);
+				domain = isl_set_set_dim_name(domain, isl_dim_param, nparam, lbName.c_str());
+				domain = isl_set_set_dim_name(domain, isl_dim_param, nparam + 1, ubName.c_str());
+
+				isl_local_space *ls = isl_local_space_from_space(isl_set_get_space(domain));
+
+				/* tX - lbX >= 0 */
+				isl_constraint *cLb = isl_constraint_alloc_inequality(isl_local_space_copy(ls));
+				cLb = isl_constraint_set_coefficient_si(cLb, isl_dim_set, i, 1);
+				cLb = isl_constraint_set_coefficient_si(cLb, isl_dim_param, nparam, -1);
+				domain = isl_set_add_constraint(domain, cLb);
+
+				/* ubX - tX >= 0 */
+				isl_constraint *cUb = isl_constraint_alloc_inequality(isl_local_space_copy(ls));
+				cUb = isl_constraint_set_coefficient_si(cUb, isl_dim_set, i, -1);
+				cUb = isl_constraint_set_coefficient_si(cUb, isl_dim_param, nparam + 1, 1);
+				domain = isl_set_add_constraint(domain, cUb);
+
+				isl_local_space_free(ls);
+			}
+		}
+
+		/* Every other dimension goes too — inner tiled ones AND untiled ones (t9).
+		 * Leaving them in lets isl express our bounds in terms of them. */
+		domain = isl_set_project_out(domain, isl_dim_set, i, 1);
+		if (i < myDim) {
+			myDim -= 1;
+		}
 	}
 
 	isl_printer *printer = isl_printer_to_str(this->ctx);
-
 	printer = isl_printer_set_output_format(printer, ISL_FORMAT_C);
 
-	isl_pw_aff *lb = isl_set_dim_lower_bound(isl_set_copy(lbDomain), data.tiling_depth);
-	isl_pw_aff *ub = isl_set_dim_upper_bound(isl_set_copy(ubDomain), data.tiling_depth);
+	isl_pw_aff *lb = isl_set_dim_lower_bound(isl_set_copy(domain), myDim);
+	isl_pw_aff *ub = isl_set_dim_upper_bound(isl_set_copy(domain), myDim);
 
 	printer = isl_printer_print_pw_aff(printer, lb);
 	char *lbStr = isl_printer_get_str(printer);
@@ -1190,30 +1378,38 @@ void ClastParamTilingPass::computeTilingDataBoundExpr(CloogProgram *cloogProgram
 	data.innerForLBExpr = std::string(lbStr);
 	data.innerForUBExpr = std::string(ubStr);
 
+	logger->debug("  '{}' bounds: LB = {}   UB = {}", data.inner_for->iterator, data.innerForLBExpr,
+				  data.innerForUBExpr);
+
 	free(lbStr);
 	free(ubStr);
-
 	isl_pw_aff_free(lb);
 	isl_pw_aff_free(ub);
-
 	isl_printer_free(printer);
-
-	isl_set_free(lbDomain);
-	isl_set_free(ubDomain);
-
-	isl_set_free(innerDomain);
+	isl_set_free(domain);
 }
 
-int ClastParamTilingPass::computeDataTilingDepth(StmtGroup &group, TilingData &data) {
+int ClastParamTilingPass::computeDataTilingDepth(struct clast_root *root, StmtGroup &group, TilingData &data) {
 	int depth = 0;
-	for (auto &itData : group.tilingData) {
+
+	auto countIfEncloses = [&](TilingData *itData) {
 		if (itData->outer_for == data.outer_for) {
-			continue;
+			return;
 		}
-		if (clast_is_parent_clast_for(&(group.outermost_for->stmt), itData->outer_for, data.outer_for)) {
+		/* rooted at the CLAST root, not at group.outermost_for: a borrowed tiling
+		 * dimension lives outside this group's subtree and would never be found. */
+		if (clast_is_parent_clast_for(&(root->stmt), itData->outer_for, data.outer_for)) {
 			depth += 1;
 		}
+	};
+
+	for (auto &itData : group.tilingData) {
+		countIfEncloses(itData.get());
 	}
+	for (auto *itData : group.borrowedTilingData) {
+		countIfEncloses(itData);
+	}
+
 	return depth;
 }
 

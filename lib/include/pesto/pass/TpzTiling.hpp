@@ -22,6 +22,7 @@
 #include <pesto/metadata/Macro.hpp>
 #include <pesto/metadata/VarDecl.hpp>
 #include <pesto/pass/Pass.hpp>
+#include <pesto/pass/clast/GenClast.hpp>
 
 namespace pesto::pass {
 
@@ -30,13 +31,24 @@ class ClastTilingPair {
   public:
 	unsigned int depth; // tiling depth
 
+	bool underGap = false; // tile loop placed inside t2 instead of at the top
+
 	struct clast_for *innerFor;
 	struct clast_for *outerFor;
 
-	struct clast_user_stmt *outerHeaderStmt;
-	struct clast_user_stmt *outerBodyStmt;
-	struct clast_user_stmt *innerBodyStmt0; // front 0
-	struct clast_user_stmt *innerBodyStmt1; // front 1
+	std::vector<struct clast_for *> outerFors;		 // une enveloppe par nid
+	std::vector<clast_user_stmt *> outerHeaderStmts; // lbzt3/ubzt3, avant chaque enveloppe
+	std::vector<clast_user_stmt *> outerBodyStmts;	 // lbt3/ubt3, dans chaque enveloppe
+
+	struct clast_user_stmt *outerHeaderStmt = nullptr;
+	struct clast_user_stmt *outerBodyStmt = nullptr;
+	std::vector<struct clast_user_stmt *> innerBodyStmts0;
+	std::vector<struct clast_user_stmt *> innerBodyStmts1;
+	struct clast_user_stmt *innerBodyStmt0 = nullptr; // == innerBodyStmts0[0], kept for the null checks
+	struct clast_user_stmt *innerBodyStmt1 = nullptr;
+	// Bornes de la boucle de reduction, une paire (LB, UB) par nid, capturees
+	// en texte avant toute reecriture des bornes par insertInnerLoopBounds.
+	std::vector<std::pair<std::string, std::string>> redBounds;
 };
 } // namespace ptile
 
@@ -58,6 +70,31 @@ class TpzTilingPass : public IPass {
 		this->useMinVolume = use;
 	}
 
+	void setReductionAboveGap(bool v) {
+		reductionAboveGap_ = v;
+	}
+	void setTileReduction(bool v) {
+		this->tileReduction_ = v;
+	}
+
+	/**
+	 * How the inner domain bounds the reduction dimension.
+	 * Tight: intersect with the deepest statements' domain (best balance, but
+	 *        drops outer points where the reduction is empty: wrong on cholesky).
+	 * Auto:  tight when the reduction covers the outer domain, wide otherwise.
+	 * Wide:  always 0 <= t_red <= t_outer.
+	 */
+	enum class ReductionExtent { Tight, Auto, Wide };
+	void setReductionExtent(ReductionExtent v) {
+		this->reductionExtent_ = v;
+	}
+
+	/** Clast generation used before tiling (preset with optFirstLevel=-1, optLastLevel=1). */
+	GenClastPass &getGenClastPass() {
+		return *this->genClastPass;
+	}
+	void setGenClastPass(std::unique_ptr<GenClastPass> pass);
+
   private:
 	isl_ctx *ctx;
 	isl_printer *printer;
@@ -67,6 +104,7 @@ class TpzTilingPass : public IPass {
 
 	/* options */
 	bool useMinVolume = false;
+	std::unique_ptr<GenClastPass> genClastPass;
 	/* end options*/
 
 	void tileClastFor(Bundle &bundle, struct clast_for *clastFor, pesto::maths::Vec2i slope);
@@ -83,13 +121,39 @@ class TpzTilingPass : public IPass {
 	void codegen(Bundle &bundle, std::vector<ptile::ClastTilingPair> &clastTilingPairs, isl_set *innerDomain,
 				 pesto::maths::Vec2i slope);
 
-	void insertInnerLoopBounds(pesto::ir::ClastIR &clastIR, std::vector<ptile::ClastTilingPair> &clastTilingPairs);
+	void insertInnerLoopBounds(std::vector<ptile::ClastTilingPair> &clastTilingPairs);
 
 	std::pair<std::string, std::string> computeInnerMinMaxStr(isl_set *innerDomain, unsigned dimIdx);
+
+	// The point coordinate (second scattering dimension) of the statements in
+	// a gap-body tail, as a C expression of the gap iterator. Empty when the
+	// statements do not all sit at one affine, single-valued coordinate.
+	std::string tailPointExpr(pesto::ir::ClastIR &clastIR, struct clast_stmt *tail, const char *gapIt);
 
 	void insertOmpPragmas(pesto::ir::ClastIR &clastIR, std::vector<ptile::ClastTilingPair> &clastTilingPairs);
 
 	std::optional<pesto::maths::Vec2i> computeDepDistanceVector(osl_scop_p scop);
+
+	bool zTileable_ = true;
+	bool isReductionTileable(osl_scop_p scop);
+	bool hoistingLegal_ = true;
+	bool isHoistingLegal(osl_scop_p scop);
+	bool underGapLegal_ = true;
+	bool hasReduction_ = false;
+
+	std::optional<bool> reductionAboveGap_; // non renseigné = automatique
+
+	bool tileReduction_ = true;
+
+	ReductionExtent reductionExtent_ = ReductionExtent::Auto;
+
+	bool isCanonicalLayout(__isl_keep isl_union_set *deltas, __isl_keep isl_union_map *schedules);
+
+	struct clast_stmt *diagTail_ = nullptr;
+
+	bool scalarInReduction_ = false;
+
+	std::vector<std::string> scalarWrites_;
 };
 
 } // namespace pesto::pass

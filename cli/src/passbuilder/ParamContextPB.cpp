@@ -6,6 +6,7 @@
  */
 
 #include <pesto/pass/ParamContext.hpp>
+#include <pesto/passbuilder/ParamConstraintJson.hpp>
 #include <pesto/passbuilder/ParamContextPB.hpp>
 
 using namespace pesto::builder;
@@ -19,13 +20,12 @@ ParamContextPB::~ParamContextPB() {}
 std::unique_ptr<pesto::pass::IPass> ParamContextPB::build(PassManagerBuilder &builder, const json &j) {
 	(void)builder;
 
-	// TODO Parse the JSON object and build the pass
+	checkKeys(getID(), j, {"value"});
 	if (!j.contains("value")) {
-		logger->error("Missing option \"value\" for ParamContextPass");
-		throw std::invalid_argument("Missing option \"value\" for ParamContextPass");
+		configError(getID(), "option 'value' is required");
 	}
 
-	auto pass = std::make_unique<pesto::pass::ParamContextPass>(j["value"]);
+	auto pass = std::make_unique<pesto::pass::ParamContextPass>(parseParamConstraint(j["value"], "value", *logger));
 
 	return pass;
 }

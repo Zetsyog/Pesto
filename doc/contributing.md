@@ -1,0 +1,54 @@
+# Contributing
+
+## Commit messages
+
+Commits follow [Conventional Commits](https://www.conventionalcommits.org/):
+
+```
+<type>(<scope>): <imperative summary, no trailing period>
+
+<body: what changed and why, wrapped at 72 columns>
+
+<footer: Refs: #123 / BREAKING CHANGE: ...>
+```
+
+- **Subject**: 72 characters at most, imperative mood ("add", not "added"), no trailing period.
+- **One logical change per commit**, so one subject line. Two unrelated fixes means two commits.
+- **Body**: explain the motivation and the trade-offs, not a replay of the diff. Bullets are
+  fine for multi-part changes. See `5db6439` (`perf(codegen): use Fourier-Motzkin convex hull
+  in CLooG`) for a good example.
+- **Breaking changes**: add `!` after the type/scope (`feat(cli)!: ...`), and/or a
+  `BREAKING CHANGE:` footer.
+
+| Type       | Use for                                          | Release notes section |
+| ---------- | ------------------------------------------------ | --------------------- |
+| `feat`     | new user-visible feature or option               | Features              |
+| `fix`      | bug fix                                          | Fixes                 |
+| `perf`     | performance improvement with the same output     | Performance           |
+| `refactor` | code change with no behaviour change             | Refactoring           |
+| `test`     | tests, benchmark harness                         | Other changes         |
+| `docs`     | documentation only                               | Other changes         |
+| `build`    | CMake, dependencies, patches, toolchain          | Other changes         |
+| `ci`       | GitLab CI, CI docker images                      | Other changes         |
+| `style`    | formatting only (clang-format, whitespace)       | Other changes         |
+| `chore`    | maintenance, release bumps                       | Other changes         |
+
+Any `!` or `BREAKING CHANGE` commit goes to the "Breaking changes" section at the top of the notes.
+
+Scopes are optional, lowercase and kebab-case. Reuse an existing one when it fits:
+`tpz-tiling`, `param-tiling`, `skew`, `codegen`, `clast`, `cli`, `cmake`, `tests`, `benchmarks`,
+`docker`, `ci`, `release`. Write `tpz-tiling`, not `TpzTiling`.
+
+### Setup
+
+Enable the template (pre-fills the editor with these rules) and the `commit-msg` hook (rejects a
+malformed subject) once per clone:
+
+```bash
+git config commit.template .gitmessage
+git config core.hooksPath utilities/git-hooks
+```
+
+The hook checks the type, the scope syntax, the trailing period and the 72-character limit. It
+lets `Merge`, `Revert`, `fixup!` and `squash!` commits through. Bypass it in an emergency with
+`git commit --no-verify`.
