@@ -21,8 +21,9 @@ First stable release.
   - `pluto`: Pluto scheduling, tiling and OpenMP parallelization, with a
     legality check of the produced schedule;
   - `param-tiling`: parametric tiling (algebraic, rectangular, last-dimension
-    rectangular, and run-time scheduled tiling for skewed tiles), with tile
-    sizes chosen at compile time and tile bounds computed by trahrhe;
+    rectangular), with tile sizes chosen at compile time and tile bounds
+    computed by trahrhe. Skewed tile loops are rejected by default; run-time
+    scheduled tiling for them is experimental and opt-in (`skewed-tiles`);
   - `isl-tpz-tiling`: trapezoidal tiling of stencil-like kernels, optionally
     after a user-given `skew`;
   - `param-context`, `match`, `clast-custom-vec-pragma`, `codegen-clast`,

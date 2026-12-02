@@ -17,6 +17,7 @@ Full and detailed json configuration optionss for this pass with default values.
                 "algebraic",
             ],
             "boundCorrectionStrategy": "no-correction",
+            "skewed-tiles": "error",
             "volumeCheck": {
                 "strategy": "no-check",
                 "trigger": "never",
@@ -83,6 +84,18 @@ Accepted values are `algebraic`, `rectangular` and `last-dim-rect`.
 This define for each tiled dimension the tiling type. If there is more tiled dimensions than items in the array, the last element will be used.
 The `last-dim-rect` will perform algebraic tiling to all dimensions except for dimension that is the inner most in the inner loop nest. This last dimension will be tiled with a rectangular tiling.
 
+`scheduled` (run-time scheduled tiling) is also accepted but **experimental**: it
+is barely tested, gave no measured speedup, and prints a warning. See
+[Skewed tiles](#skewed-tiles).
+
+### `skewed-tiles`
+
+_String_. Default is `"error"`.
+What to do when Pluto skewed the tile loops (see [Skewed tiles](#skewed-tiles)):
+
+- `error`: reject the scop with an error. Use `isl-tpz-tiling` for such kernels.
+- `scheduled`: switch to the experimental run-time scheduled tiling, with a warning.
+
 ### `boundCorrectionStrategy`
 
 _String_. Default is `no-correction`.
@@ -148,14 +161,21 @@ These two keys are still accepted and only print a warning.
 ### Validation
 
 Any other key, a value of the wrong type, or an unknown enum value (in `types`,
-`bound-compute-method`, `boundCorrectionStrategy` or `volumeCheck`) is rejected
+`bound-compute-method`, `boundCorrectionStrategy`, `skewed-tiles` or `volumeCheck`) is rejected
 with an error that names it.
 
 ### Skewed tiles
 
-When Pluto skews the tile loops, the pass switches to `scheduled` tiling for the
-two outermost tiled levels, whatever `types` says: their tiles depend on each
-other and are ordered at run time. This needs a statement group with at least two
-tiled loops. A scop where such a group has a single tiled loop (PolyBench trisolv,
-NPDP mcm, nw, sw, triang) is rejected with an error instead of producing code
-that calls undefined schedule functions.
+When Pluto skews the tile loops (stencils, for instance), the tiles of a level
+depend on each other and algebraic or rectangular tiling cannot run them in
+parallel. By default the pass rejects such a scop with an error: use
+`isl-tpz-tiling` (trapezoidal tiling) for these kernels.
+
+With `"skewed-tiles": "scheduled"`, the pass instead switches to `scheduled`
+tiling for the two outermost tiled levels, whatever `types` says: their tiles are
+ordered at run time. This path is an **experimental** leftover: it is barely
+tested, gave no measured speedup over trapezoidal tiling, and prints a warning
+when used. It needs a statement group with at least two tiled loops. A scop where
+such a group has a single tiled loop (PolyBench trisolv, NPDP mcm, nw, sw,
+triang) is rejected with an error instead of producing code that calls undefined
+schedule functions.
