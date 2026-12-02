@@ -1,0 +1,73 @@
+{
+  "json": {
+    "url": "https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz",
+    "hash": "sha256-tOInM4YYi/cbHCWP2R0jlFzlaTN0ZVgHFMWagz9Wnvk="
+  },
+  "spdlog": {
+    "git": "https://github.com/gabime/spdlog.git",
+    "rev": "v1.17.0",
+    "hash": "sha256-bL3hQmERXNwGmDoi7+wLv/TkppGhG6cO47k1iZvJGzY="
+  },
+  "googletest": {
+    "git": "https://github.com/google/googletest.git",
+    "rev": "v1.18.0",
+    "hash": "sha256-rXsn2L0xeWvfxTjMAoWEu0UFZ7xOSfYmhbKgRF5J9co=",
+    "testOnly": true
+  },
+  "muparser": {
+    "git": "https://github.com/beltoforion/muparser.git",
+    "rev": "v2.3.5",
+    "hash": "sha256-CE3xgJr2RNsNMrj8Cf6xd/pD9M1OlHEclTW6xZV5X30="
+  },
+  "piplib": {
+    "git": "https://github.com/periscop/piplib.git",
+    "rev": "89090bfd8497c5a196ec1b1e3f314d9f8e20dacb",
+    "hash": "sha256-+mSG0KyWPP8V2YxdLoxUn/MdHcdFzcOnaHip/Wvd9Mg="
+  },
+  "osl": {
+    "git": "https://github.com/periscop/openscop.git",
+    "rev": "2f8617355f095c05ef78cd3762c2fd1cdb9a629f",
+    "hash": "sha256-LdKTvA3RR98JQcZdIZ4/Vu2q7OoUQOjm2brb7D2AW0Q=",
+    "note": "0.9.8"
+  },
+  "candl": {
+    "git": "https://github.com/periscop/candl.git",
+    "rev": "6820f76b7b6b29222ba9cd1e6c0cc4e08b561dc8",
+    "hash": "sha256-zFGD8Bag9KrrfQYooiVuv6h6XlusYaCVzGWdu2zL628="
+  },
+  "cloog": {
+    "git": "https://github.com/periscop/cloog.git",
+    "rev": "059654afb0a7b2716073167423afd06002886cad",
+    "hash": "sha256-BIu7hD0hpZGWt1BnFfj+85PI62LekGcP21SGQtzMRCw="
+  },
+  "clan": {
+    "git": "https://github.com/periscop/clan.git",
+    "rev": "ea6246672f96212fb3ecacfd174b582d1f4617b7",
+    "hash": "sha256-7kzZoaO38nxXLaoUcgMFRbmSGEDpK0R3/qTLnXJa5h8="
+  },
+  "polylib": {
+    "git": "https://github.com/vincentloechner/polylib.git",
+    "rev": "9822337ad3f75477a4c8d860e361d92e47bffe0c",
+    "hash": "sha256-84ETFvHluX58JJUau19gSDkKmq7I8au81s1McxjwrhM="
+  },
+  "isl": {
+    "git": "https://github.com/bondhugula/isl-for-pluto.git",
+    "rev": "0114734350a32cbc6811cfc12693f3f40d14621b",
+    "hash": "sha256-pKdqZDe2ODOTfjRN8uidTd4IdrjtSq8vZMtotr99Lbw="
+  },
+  "pluto": {
+    "git": "https://gitlab.inria.fr/crossett/pluto-openscop.git",
+    "rev": "dacbfd98ee9b71de6c7ed52c1c68495a972937b4",
+    "hash": "sha256-PUMgvxW2SbGN3PZBgSQuoCNKVaGvmEWoH1XGpAZ1XpU="
+  },
+  "barvinok": {
+    "git": "https://repo.or.cz/barvinok.git",
+    "rev": "barvinok-0.41.8",
+    "hash": "sha256-jHno6X1EOuv4aR+/+F8r5gbI7uLrMhuPvbYY9VG93fg="
+  },
+  "trahrhe": {
+    "git": "https://gitlab.inria.fr/crossett/trahrhe-blitzcrank.git",
+    "rev": "6026ecd69f8f2887a0d501a7c9785dabe5763688",
+    "hash": "sha256-C1rMWvWfxkNoXXUMnTheuDuLweSs5D4/Q6PHu5S4BsM="
+  }
+}

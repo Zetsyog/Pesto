@@ -23,14 +23,14 @@ Full and detailed json configuration optionss for this pass with default values.
                 "threshold": "DIV0 * 10"
             },
             "clast": {
-                "optLastLevel": -1,
-                "optFirstLevel": 0,
+                "optLastLevel": 1,
+                "optFirstLevel": -1,
                 "stopLevel": -1,
                 "simpleHulls": false,
                 "firstUnrollDimension": -1,
                 "spreadEqualities": true,
                 "backtrack": false,
-                "codegenContext": -1
+                "codegenContext": 0
             }
         },
         ...
@@ -53,7 +53,7 @@ The only valid reason to set this to false, is if the header files already exist
 ### `trahrhe-use-dichotomy`
 
 If true, trahrhe functions will do a dichotomic search over the ranking polynomials to find the coordinates of a given rank.
-If false, ranking polynomials will be inverted and the header file will contains exact trahrhe expressions. Maxima calls create a slower code generation.
+If false, ranking polynomials will be inverted and the header file will contain exact trahrhe expressions (closed-form roots), falling back to the dichotomic search where no exact root is found.
 
 ### `bound-compute-method`
 
@@ -132,7 +132,30 @@ Allowed `strategy` values:
 - `no-tile-until-threshold`: no tiling will be done until the volume reaches the given `threshold`
 - `dynamic-tile-until-threshold`: when target volume is under `threshold`, it will increase progressively the divider until it reaches the required volume.
 
+### `clast`
+
+Options of the clast generation run before tiling, see
+[GenClastPass](GenClastPass.md). They are applied on top of this pass's presets
+(`optFirstLevel: -1`, `optLastLevel: 1`, `codegenContext: 0`), so only the options
+to change need to be given, e.g. `"clast": {"codegenContext": {"N": 16}}`.
+
 ### Deprecated options
 
 - `trahrhe-mask`: legacy trahrhe option
 - `pluto`: legacy pluto pass options. The pluto pass is no longer integrated in the ParamTilingPass. It must now be called by the user before the ParamTilingPass.
+These two keys are still accepted and only print a warning.
+
+### Validation
+
+Any other key, a value of the wrong type, or an unknown enum value (in `types`,
+`bound-compute-method`, `boundCorrectionStrategy` or `volumeCheck`) is rejected
+with an error that names it.
+
+### Skewed tiles
+
+When Pluto skews the tile loops, the pass switches to `scheduled` tiling for the
+two outermost tiled levels, whatever `types` says: their tiles depend on each
+other and are ordered at run time. This needs a statement group with at least two
+tiled loops. A scop where such a group has a single tiled loop (PolyBench trisolv,
+NPDP mcm, nw, sw, triang) is rejected with an error instead of producing code
+that calls undefined schedule functions.

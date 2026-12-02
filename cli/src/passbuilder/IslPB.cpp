@@ -20,7 +20,7 @@ std::unique_ptr<pesto::pass::IPass> IslPB::build(PassManagerBuilder &builder, co
 	using pesto::pass::IslPass;
 
 	(void)builder;
-	(void)j;
+	checkKeys(getID(), j, {});
 
 	std::unique_ptr<IslPass> pass = std::make_unique<IslPass>();
 

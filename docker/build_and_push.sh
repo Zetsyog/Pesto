@@ -21,35 +21,38 @@ log() {
 }
 
 # 1. Determine the Primary Tag
+# PESTO_IMAGE_KIND=release (release:image job): the user-facing image, tagged with the version.
+# Anything else is a CI test image (Debug + sanitizers) and never takes a version tag.
+KIND="${PESTO_IMAGE_KIND:-ci}"
 PRIMARY_TAG=""
 PUSH_LATEST=false
 LATEST_TAG=""
 
-if [ -n "$TAG" ]; then
-    # Case: Tag Push (e.g., v1.0.0)
-    # Logic: branch-tag (e.g., main-v1.0.0)
-    PRIMARY_TAG="${REGISTRY}/${BRANCH}-${TAG}"
+if [ -n "$TAG" ] && [ "$KIND" = "release" ]; then
+    # Case: Release image on a tag push (e.g. registry/pesto:v1.0.0)
+    PRIMARY_TAG="${REGISTRY}:${TAG}"
+    log "Detected release build. Tagging as '${PRIMARY_TAG}'."
+    case "$TAG" in
+    *-*) log "Pre-release tag '${TAG}': no 'latest'." ;;
+    *)
+        LATEST_TAG="${REGISTRY}:latest"
+        PUSH_LATEST=true
+        ;;
+    esac
+elif [ -n "$TAG" ]; then
+    # Case: CI test image on a tag pipeline (e.g. registry/pesto/ci:v1.0.0)
+    PRIMARY_TAG="${REGISTRY}/ci:${TAG}"
+    log "Detected tag pipeline (CI image). Tagging as '${PRIMARY_TAG}'."
 elif [ "$SOURCE" = "merge_request_event" ]; then
     # Case: Merge Request
     # Logic: branch-sha-mr (e.g., feature-xyz-abc123-mr)
-    # We explicitly avoid pushing 'latest' here.
     PRIMARY_TAG="${REGISTRY}/mr:${BRANCH}-${SHORT_SHA}"
     log "Detected MR event. Tagging as '${PRIMARY_TAG}' (no latest)."
-
 else
-    # Case: Branch Push (no tag, not MR)
+    # Case: Branch Push / schedule / web (no tag, not MR)
     # Logic: branch-sha (e.g., feature-xyz-abc123)
     PRIMARY_TAG="${REGISTRY}:${BRANCH}-${SHORT_SHA}"
-    log "Detected branch push. Tagging as '${PRIMARY_TAG}'."
-    # Check if we should push 'latest'
-    # Requirement: If branch is main AND it's a tag push
-    if [ "$BRANCH" = "main" ]; then
-        LATEST_TAG="${REGISTRY}:latest"
-        PUSH_LATEST=true
-        log "Detected tag push on main branch. Will push 'latest'."
-    else
-        log "Detected tag push on non-main branch. No 'latest' tag."
-    fi
+    log "Detected branch pipeline. Tagging as '${PRIMARY_TAG}'."
 fi
 
 # Validate that we have a tag to push
@@ -63,7 +66,16 @@ log "Building and pushing image: ${PRIMARY_TAG}"
 # 2. Build the Image
 # Assuming you have a Dockerfile in the root.
 # If you use Nix to build the image first, adjust this command.
-docker build -f "${DOCKERFILE}" -t "${PRIMARY_TAG}" .
+# CI test images stop at the `build` stage (tests need the build tree); the release image
+# is the slim `release` stage. Dockerfiles without stages (pluto) build as before.
+# (Runs under `sh` in CI: no bash arrays.)
+TARGET_ARGS=""
+if grep -qE '^FROM .* AS build$' "${DOCKERFILE}"; then
+    if [ "$KIND" = "release" ]; then TARGET_ARGS="--target release"; else TARGET_ARGS="--target build"; fi
+fi
+# shellcheck disable=SC2086 # TARGET_ARGS is intentionally split
+docker build -f "${DOCKERFILE}" ${TARGET_ARGS} --build-arg PESTO_CMAKE_ARGS="${PESTO_CMAKE_ARGS:-}" \
+    --build-arg PESTO_BUILD_TARGETS="${PESTO_BUILD_TARGETS:-all}" -t "${PRIMARY_TAG}" .
 
 # 3. Push the Primary Tag
 docker push "${PRIMARY_TAG}"

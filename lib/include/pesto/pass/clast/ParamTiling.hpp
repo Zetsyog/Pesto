@@ -8,7 +8,9 @@
 #pragma once
 
 #include <filesystem>
+#include <map>
 #include <optional>
+#include <vector>
 
 #include <pesto/codegen/ParamTiling.hpp>
 
@@ -38,7 +40,14 @@ enum class VolumeCheckTrigger {
 struct TilingData {
 	int id;
 	struct clast_for *outer_for;
-	struct clast_for *inner_for;
+	struct clast_for *inner_for; /* representative: inner_fors.front() */
+	/**
+	 * All point loops on this tiled dimension.
+	 * Pluto's intra-tile optimisation can fission the tile body, leaving several
+	 * sibling clast_for on the same scattering dimension. All of them must get
+	 * the same rewritten bounds.
+	 */
+	std::vector<struct clast_for *> inner_fors;
 	int tiling_depth;
 	unsigned int head_stmt_id;
 	unsigned int body_stmt_id;
@@ -84,6 +93,39 @@ struct StmtGroup {
 	 */
 	std::vector<std::unique_ptr<TilingData>> tilingData;
 
+	/** TilingData owned by another group but enclosing this group's statements.
+	 *  Their constraints must be dropped and their lb/ub added as parameters,
+	 *  exactly like our own — otherwise Trahrhe emits Pluto's raw tile index. */
+	std::vector<TilingData *> borrowedTilingData;
+
+	/** This group's own point loop for each tiling dimension (owned or borrowed).
+	 *  A shared TilingData's inner_for is the OWNER's point loop; in a borrowing
+	 *  group the point loop of the same tile loop may sit on another scattering
+	 *  dimension (2mm: t7 in the owner, t9 in the borrower). */
+	std::map<const TilingData *, struct clast_for *> innerForOf;
+
+	/** The point loop of `d` as seen from this group's statements. */
+	struct clast_for *innerFor(const TilingData *d) const {
+		auto it = innerForOf.find(d);
+		return it != innerForOf.end() ? it->second : d->inner_for;
+	}
+
+	/** Owned + borrowed. Every tiling dimension that ENCLOSES this group's
+	 *  statements, regardless of which group owns its partition.
+	 *  Use this everywhere the tiling STRUCTURE is inspected. Use tilingData
+	 *  alone only where code is GENERATED (a group emits only its own). */
+	std::vector<TilingData *> allTilingData() const {
+		std::vector<TilingData *> all;
+		all.reserve(tilingData.size() + borrowedTilingData.size());
+		for (auto &d : tilingData) {
+			all.push_back(d.get());
+		}
+		for (auto *d : borrowedTilingData) {
+			all.push_back(d);
+		}
+		return all;
+	}
+
 	/**
 	 * Holds domain information to pass to trahrhe software
 	 * First element is the number of algebraically tiled dimensions
@@ -126,6 +168,10 @@ class ClastParamTilingPass : public IPass {
 	void pushTilingType(pesto::ParamTilingType type);
 
 	void setGenClastPass(std::unique_ptr<GenClastPass> pass);
+	/** Clast generation used before tiling (preset with optFirstLevel=-1, optLastLevel=1). */
+	GenClastPass &getGenClastPass() {
+		return *this->gen_clast_pass;
+	}
 
 	/**
 	 * @brief clear the list of tiling types
@@ -153,10 +199,23 @@ class ClastParamTilingPass : public IPass {
 
 	std::vector<std::pair<int, std::string>> trahrheDomainList_; /* trahrhe domains */
 
+	/**
+	 * Tiling dimensions already claimed, keyed by their tile loop.
+	 * Non-owning: the TilingData lives in the owning group's vector.
+	 * Several groups can share one tile loop (Pluto emits a single t4 loop
+	 * enclosing both the init loop and the compute nest); they must share
+	 * ONE partition, otherwise the OpenMP loop bound and the tile bounds
+	 * come from different Ehrhart polynomials.
+	 */
+	std::map<struct clast_for *, TilingData *> sharedTilingData_;
+
 	/* code gen */
 	int id;
 	std::vector<std::pair<int, std::string>> statements; /* list of statements id and their content */
 	std::vector<std::string> varList;
+	/* Runtime schedule header (scheduled tiling): the init functions of every group, written once next to
+	 * the output file. */
+	std::string scheduleHeader;
 
 	pesto::ptile::codegen::BoundComputeMethod boundComputeMethod;
 	pesto::ptile::codegen::BoundCorrectionStrategy boundCorrectionStrategy;
@@ -206,7 +265,7 @@ class ClastParamTilingPass : public IPass {
 
 	void computeTilingDataBoundExpr(CloogProgram *cloogProgram, StmtGroup &group, TilingData &data);
 
-	int computeDataTilingDepth(StmtGroup &group, TilingData &data);
+	int computeDataTilingDepth(struct clast_root *root, StmtGroup &group, TilingData &data);
 
 	void computeUntiledDomain(CloogProgram *cloogProgram, StmtGroup &group);
 };

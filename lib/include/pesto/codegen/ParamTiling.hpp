@@ -43,6 +43,7 @@ class NameHelper {
 	std::string targetVolName();
 	std::string pcMaxName();
 	std::string ehrhartFnName();
+	std::string ehrhartMaxFnName();
 	std::string trahrheFnName();
 	std::string trahrheIteratorName();
 	std::string tileArrayName();
@@ -120,6 +121,9 @@ class ParamTilingCodegen {
 
 	NameHelper &nameHelper;
 	NameHelper &trahrheNameHelper;
+
+	/** Tiling data (owned or borrowed) enclosing this group at the given depth, or nullptr. */
+	TilingData *findTilingDataAtDepth(std::size_t depth) const;
 
 	void genStmtRectangular(std::ostream &os, StmtType type);
 	void genStmtAlgebraic(std::ostream &os, StmtType type);

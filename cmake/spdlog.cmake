@@ -8,10 +8,10 @@
 
 include(FetchContent)
 
+pesto_dep_source_args(spdlog _spdlog_src)
 fetchcontent_declare(
     spdlog
-    GIT_REPOSITORY https://github.com/gabime/spdlog.git
-    GIT_TAG v1.12.0
+    ${_spdlog_src}
 )
 
 fetchcontent_makeavailable(spdlog)

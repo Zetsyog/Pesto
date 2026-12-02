@@ -1,0 +1,28 @@
+/* config.h for barvinok on Linux, as its configure generates it there (see CMakeLists.txt). */
+
+#define HAVE_GETOPT_H 1
+#cmakedefine HAVE_LIBCDDGMP 1
+#define HAVE_LIBGMP 1
+#define HAVE_LIBNTL 1
+#define HAVE_POLYLIB_POLYLIBGMP_H 1
+#define HAVE_SIGACTION 1
+#define HAVE_STDINT_H 1
+#define HAVE_STDIO_H 1
+#define HAVE_STDLIB_H 1
+#define HAVE_STRINGS_H 1
+#define HAVE_STRING_H 1
+#define HAVE_SYS_STAT_H 1
+#define HAVE_SYS_TIMES_H 1
+#define HAVE_SYS_TYPES_H 1
+#define HAVE_UNISTD_H 1
+#define HAVE___ATTRIBUTE__ 1
+#define PACKAGE "barvinok"
+#define PACKAGE_NAME "barvinok"
+#define PACKAGE_STRING "barvinok @BARVINOK_VERSION@"
+#define PACKAGE_TARNAME "barvinok"
+#define PACKAGE_VERSION "@BARVINOK_VERSION@"
+#define STDC_HEADERS 1
+#define USE_ZSOLVE
+#define VERSION "@BARVINOK_VERSION@"
+
+#include "config_post.h"

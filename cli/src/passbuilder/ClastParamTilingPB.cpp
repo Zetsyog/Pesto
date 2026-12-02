@@ -24,13 +24,16 @@ std::unique_ptr<pesto::pass::IPass> ClastParamTilingPB::build(PassManagerBuilder
 
 	std::unique_ptr<ClastParamTilingPass> pass = std::make_unique<ClastParamTilingPass>();
 
-	// TODO: cleaner parsing
+	const std::string &uuid = getID();
+	checkKeys(uuid, j,
+			  {"gen-trahrhe", "trahrhe-mask", "trahrhe-use-dichotomy", "bound-compute-method", "types", "pluto",
+			   "boundCorrectionStrategy", "volumeCheck", "clast"});
 	for (auto &[key, val] : j.items()) {
 		if (key == "uuid") {
 			continue;
 		}
 		if (key == "gen-trahrhe") {
-			pass->gen_trahrhe = val;
+			pass->gen_trahrhe = getBool(uuid, key, val);
 			continue;
 		}
 		if (key == "trahrhe-mask") {
@@ -40,31 +43,25 @@ std::unique_ptr<pesto::pass::IPass> ClastParamTilingPB::build(PassManagerBuilder
 			continue;
 		}
 		if (key == "trahrhe-use-dichotomy") {
-			pass->trahrhe_use_dichotomy = val;
+			pass->trahrhe_use_dichotomy = getBool(uuid, key, val);
 			continue;
 		}
 		if (key == "bound-compute-method") {
-			if (!val.is_string()) {
-				logger->error("Bound compute method must be a string.");
-				throw std::invalid_argument("Bound compute method must be a string");
-			}
-			std::string valStr = val.get<std::string>();
-			if (valStr == "fill-last" || valStr == "default") {
-				pass->setBoundComputeMethod(ptile::codegen::BoundComputeMethod::FILL_LAST);
-			} else if (valStr == "fill-first") {
+			std::string valStr = getEnum(uuid, key, val, {"fill-last", "default", "fill-first"});
+			if (valStr == "fill-first") {
 				pass->setBoundComputeMethod(ptile::codegen::BoundComputeMethod::FILL_FIRST);
 			} else {
-				logger->warn("Unknown bound compute method \"{}\". Default to fill-last.", valStr.c_str());
 				pass->setBoundComputeMethod(ptile::codegen::BoundComputeMethod::FILL_LAST);
 			}
 			continue;
 		}
 		if (key == "types") {
 			if (!val.is_array()) {
-				logger->warn("Types must be an array. Skipping.");
-				continue;
+				configError(uuid, "option 'types' must be an array of strings");
 			}
-			for (std::string elt : val) {
+			for (const auto &eltJson : val) {
+				std::string elt =
+					getEnum(uuid, "types", eltJson, {"algebraic", "rectangular", "scheduled", "last-dim-rect"});
 				ParamTilingType type;
 				if (elt == "algebraic") {
 					type = ParamTilingType::ALGEBRAIC;
@@ -72,12 +69,8 @@ std::unique_ptr<pesto::pass::IPass> ClastParamTilingPB::build(PassManagerBuilder
 					type = ParamTilingType::RECTANGULAR;
 				} else if (elt == "scheduled") {
 					type = ParamTilingType::SCHEDULED;
-				} else if (elt == "last-dim-rect") {
-					type = ParamTilingType::LAST_DIM_RECT;
 				} else {
-					type = ParamTilingType::ALGEBRAIC;
-					logger->warn("Unknown param tiling type. Default to "
-								 "algebraic.");
+					type = ParamTilingType::LAST_DIM_RECT;
 				}
 				pass->pushTilingType(type);
 			}
@@ -89,36 +82,28 @@ std::unique_ptr<pesto::pass::IPass> ClastParamTilingPB::build(PassManagerBuilder
 			continue;
 		}
 		if (key == "boundCorrectionStrategy") {
-			if (!val.is_string()) {
-				logger->error("Bound correction strategy must be a string. Skipping.");
-				throw std::invalid_argument("Bound correction strategy must be a string");
-			}
-			std::string valStr = val.get<std::string>();
+			std::string valStr =
+				getEnum(uuid, key, val, {"no-correction", "correct", "shout-and-continue", "shout-and-die"});
 			if (valStr == "no-correction") {
 				pass->setBoundCorrectionStrategy(ptile::codegen::BoundCorrectionStrategy::NO_CORRECTION);
 			} else if (valStr == "correct") {
 				pass->setBoundCorrectionStrategy(ptile::codegen::BoundCorrectionStrategy::CORRECT);
 			} else if (valStr == "shout-and-continue") {
 				pass->setBoundCorrectionStrategy(ptile::codegen::BoundCorrectionStrategy::SHOUT_AND_CONTINUE);
-			} else if (valStr == "shout-and-die") {
-				pass->setBoundCorrectionStrategy(ptile::codegen::BoundCorrectionStrategy::SHOUT_AND_DIE);
 			} else {
-				logger->warn("unknown bound correction strategy \"{}\". Skipping.", valStr.c_str());
+				pass->setBoundCorrectionStrategy(ptile::codegen::BoundCorrectionStrategy::SHOUT_AND_DIE);
 			}
 			continue;
 		}
 		if (key == "volumeCheck") {
 			if (!val.is_object()) {
-				logger->error("volumeCheck must be an object. Skipping.");
-				throw std::invalid_argument("volumeCheck must be an object");
+				configError(uuid, "option 'volumeCheck' must be a JSON object");
 			}
 			for (auto &[k, v] : val.items()) {
 				if (k == "strategy") {
-					if (!v.is_string()) {
-						logger->error("volumeCheck strategy must be a string.");
-						throw std::invalid_argument("volumeCheck strategy must be a string");
-					}
-					std::string vStr = v.get<std::string>();
+					std::string vStr = getEnum(uuid, "volumeCheck.strategy", v,
+											   {"no-check", "check-and-die", "check-and-warn", "no-tile-until-threshold",
+												"dynamic-tile-until-threshold"});
 					if (vStr == "no-check") {
 						pass->setVolumeCheckStrategy(ptile::codegen::VolumeCheckStrategy::NO_CHECK);
 					} else if (vStr == "check-and-die") {
@@ -127,43 +112,31 @@ std::unique_ptr<pesto::pass::IPass> ClastParamTilingPB::build(PassManagerBuilder
 						pass->setVolumeCheckStrategy(ptile::codegen::VolumeCheckStrategy::CHECK_AND_WARN);
 					} else if (vStr == "no-tile-until-threshold") {
 						pass->setVolumeCheckStrategy(ptile::codegen::VolumeCheckStrategy::NO_TILE_UNTIL_THRESHOLD);
-					} else if (vStr == "dynamic-tile-until-threshold") {
-						pass->setVolumeCheckStrategy(ptile::codegen::VolumeCheckStrategy::DYNAMIC_TILE_UNTIL_THRESHOLD);
 					} else {
-						logger->warn("Unknown volume check strategy \"{}\". Skipping.", vStr.c_str());
+						pass->setVolumeCheckStrategy(ptile::codegen::VolumeCheckStrategy::DYNAMIC_TILE_UNTIL_THRESHOLD);
 					}
 				} else if (k == "trigger") {
-					if (!v.is_string()) {
-						logger->error("volumeCheck trigger must be a string. Skipping.");
-						throw std::invalid_argument("volumeCheck trigger must be a string");
-					}
-					std::string vStr = v.get<std::string>();
+					std::string vStr =
+						getEnum(uuid, "volumeCheck.trigger", v, {"never", "always", "first-outer-iterator-dependency"});
 					if (vStr == "never") {
 						pass->setVolumeCheckTrigger(VolumeCheckTrigger::NEVER);
 					} else if (vStr == "always") {
 						pass->setVolumeCheckTrigger(VolumeCheckTrigger::ALWAYS);
-					} else if (vStr == "first-outer-iterator-dependency") {
-						pass->setVolumeCheckTrigger(VolumeCheckTrigger::FIRST_OUTER_ITERATOR_DEPENDENCY);
 					} else {
-						logger->warn("Unknown volume check trigger \"{}\". Skipping.", vStr.c_str());
+						pass->setVolumeCheckTrigger(VolumeCheckTrigger::FIRST_OUTER_ITERATOR_DEPENDENCY);
 					}
 				} else if (k == "threshold") {
-					if (!v.is_string()) {
-						logger->error("volumeCheck threshold must be a string. Skipping.");
-						throw std::invalid_argument("volumeCheck threshold must be a string");
-					}
-					std::string vStr = v.get<std::string>();
-					pass->setVolumeCheckThreshold(vStr);
+					pass->setVolumeCheckThreshold(getString(uuid, "volumeCheck.threshold", v));
 				} else {
-					logger->warn("Unknown volume check option {}. Skipping.", k.c_str());
+					configError(uuid, "unknown option 'volumeCheck." + k +
+										  "' (expected 'strategy', 'trigger' or 'threshold')");
 				}
 			}
 			continue;
 		}
 		if (key == "clast") {
 			if (!val.is_object()) {
-				logger->error("'clast' attribute must be an object.");
-				throw std::invalid_argument("'clast' attribute must be an object");
+				configError(uuid, "option 'clast' must be a JSON object");
 			}
 			auto clastPB = builder.getPassBuilder(GenClastPB::getID());
 			if (!clastPB.has_value()) {
@@ -171,19 +144,12 @@ std::unique_ptr<pesto::pass::IPass> ClastParamTilingPB::build(PassManagerBuilder
 							  "generated. Make sure to register the correct builder ");
 				throw std::runtime_error("'" + GenClastPB::getID() + "' pass builder not found");
 			}
-			std::unique_ptr<pass::GenClastPass> clastPass = std::unique_ptr<pass::GenClastPass>(
-				static_cast<pass::GenClastPass *>(clastPB->get().build(builder, val).release()));
-			if (!clastPass) {
-				logger->error("Could not create clast pass for 'clast' options");
-				throw std::runtime_error("Could not create clast pass for 'clast' options");
-			}
-			pass->setGenClastPass(std::move(clastPass));
+			// Apply on the preset pass so defaults not given in 'clast' are kept.
+			static_cast<GenClastPB &>(clastPB->get()).configure(pass->getGenClastPass(), val);
 			continue;
 		}
 
-		logger->warn("Unknown option {} in clast-param-tiling pass. Ignoring.", key.c_str());
 	}
 
-	// TODO: trahrhe parameters
 	return pass;
 }
