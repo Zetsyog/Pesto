@@ -16,6 +16,32 @@ This tool allows to easily apply polyhedral transformation on C code.
 
 It is divided in two parts : the command-line interface, and the library.
 
+## Install
+
+Pesto is built from source; there is no system package. Pick one of the options below
+(details in [Build](#build)):
+
+```bash
+# 1. From source: install the dependencies listed below, then
+git clone <repository-url> pesto && cd pesto
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DPESTO_ENABLE_BENCHMARKS=OFF -DPESTO_ENABLE_BENCH_REGRESSIONS=OFF
+cmake --build build -j
+cmake --install build --prefix ~/.local     # installs ~/.local/bin/pesto
+
+# 2. Docker release image (pesto is on PATH, no sources inside)
+docker run --rm -it -v "$PWD:/home/pesto/work" registry.gitlab.inria.fr/crossett/pesto:latest bash
+
+# 3. Nix: run straight from the git repository, nothing to clone
+nix run git+https://gitlab.inria.fr/crossett/pesto -- --help
+nix shell git+https://gitlab.inria.fr/crossett/pesto             # shell with pesto on PATH
+nix profile install git+https://gitlab.inria.fr/crossett/pesto   # or install it
+```
+
+The first build downloads and compiles every polyhedral dependency, so it takes a while.
+Check the install with `pesto --help`. At run time `pesto` needs `gcc` and `clang-format`
+on `PATH` (see [Dependencies](#dependencies)). The offline source tarball of a release is
+described in [doc/releasing.md](doc/releasing.md).
+
 ## Build
 
 ### Dependencies
