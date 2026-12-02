@@ -43,7 +43,7 @@ __isl_give isl_pw_multi_aff *TpzMaxCut::compute_min_x1(__isl_take isl_set *domai
 	return isl_set_lexmin_pw_multi_aff(domain);
 }
 
-void TpzMaxCut::emitC(std::ostream &os) {
+void TpzMaxCut::emitC(std::ostream & /*os*/) {
 	isl_pw_multi_aff *min_x1 = compute_min_x1(isl_set_copy(domain_));
 
 	isl_pw_multi_aff_dump(min_x1);
