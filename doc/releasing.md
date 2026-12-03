@@ -72,7 +72,7 @@ All commands run in the dev shell (`nix develop`, which provides `git-cliff`).
    git push --atomic origin main v1.0.0 && git push github main v1.0.0
    ```
 
-   The tag pipeline runs the build and test gate (benchmark regressions on the large dataset),
+   The tag pipeline runs the build and test gate (benchmark regressions on the medium dataset),
    then the `release:*` jobs. Check the release page and the container registry on GitLab.
 
 4. Start the next version on `dev`. This merges `main` (release commit and tag) into `dev` and
