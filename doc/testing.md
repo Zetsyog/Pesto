@@ -30,17 +30,18 @@ scheduled pipelines, and on demand in manual ones.
 | --- | --- | --- |
 | Merge request to `main` | `medium` | not run |
 | Manual (`web`) | `medium`, selectable | `medium`, started by hand |
-| Scheduled | `large` | `medium` |
-| Release tag | `large` | not run |
+| Scheduled | `medium`, selectable | `medium` |
+| Release tag | `medium` | not run |
 
 The `PESTO_BENCH_DATASET` CI variable selects the dataset of the regressions; set it in
 the "Run pipeline" form or on a schedule to override the default.
 
-The weekly large run is a pipeline schedule, which GitLab does not read from
+The weekly run is a pipeline schedule, which GitLab does not read from
 `.gitlab-ci.yml`: create it under **Build > Pipeline schedules** (for example cron
 `0 2 * * 6`, Saturday 02:00), on a branch whose `.gitlab-ci.yml` has these rules.
-The regression job has a 3 h timeout, which the runner's maximum job timeout must
-allow.
+The `large` dataset is not run by default: its regressions take more than 3 h on the
+4-core CI runners, over the job's 1 h 30 timeout. Run it locally, or raise the
+`timeout` of `test:compiler-regressions` on a branch first.
 
 ## Running the tests
 
