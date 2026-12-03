@@ -389,10 +389,21 @@ every allowlisted pair passes. The large dataset was not rerun for this probe.
 
 Pesto (every failure is a clean error with exit 1; no case crashes):
 
-- Algebraic and hybrid tiling give **wrong results** on NPDP counting_im and
-  zuker, with one thread (the harness reports "uneven" only because it is the
-  first run). The tile bounds do not cover the triangular domains exactly; the
-  cause is in the algebraic tile bound computation.
+- Algebraic and hybrid tiling gave **wrong results** on NPDP counting_im and
+  zuker, with one thread and every tile size. Since this probe, param-tiling
+  rejects both (see [ParamTilingPass.md](passes/ParamTilingPass.md#statements-the-tile-bounds-do-not-cover)).
+  The causes were not in trahrhe's tile bounds:
+  - zuker: the tile bounds of a statement group are computed from the domain of
+    its deepest statement only (the `k`-`m` loops), and the first tile starts
+    where that statement has work. The other statements also run at
+    `j <= i + 3`; those iterations were skipped. PolyBench nussinov has the same
+    shape (its `k` loop is empty at `j = i + 1`) and lost 9 of 1770 iterations
+    at N = 60: it passed the probe only because PolyBench's data makes those
+    updates no-ops. It is rejected as well.
+  - counting_im: Pluto tiles the statement after the `k` loop on `j / 32` and
+    places it with the guard `t1 <= 32 * t3 + 31` on its tile loop `t3`.
+    param-tiling replaced `t3` with parametric tiles and kept the guard, so the
+    statement ran several times or not at all.
 - Parameter tiling rejects skewed tiles (`skewed-tiles`: "the tile loops are
   skewed"); the experimental run-time scheduled tiling stays opt-in. This ends
   algebraic and hybrid on PolyBench cholesky, fdtd-2d, floyd-warshall, heat-3d,
@@ -433,7 +444,6 @@ Passing but not tested yet (candidates for `benchmarks.txt`):
 
 - NPDP counting, knuth, and nussinov: `algebraic`, `hybrid`.
 - NPDP mea and zuker: `default`, `pluto-like`.
-- PolyBench nussinov: `algebraic`, `hybrid`.
 - PolyBench durbin, floyd-warshall, and ludcmp: `default`, `pluto-like`.
 
 Solved since the 2026-11-30 probe:
