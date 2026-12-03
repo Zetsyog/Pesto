@@ -94,6 +94,19 @@ def body(args: Args) -> None:
     reject("skewed-tiles", "the tile loops are skewed.*isl-tpz-tiling",
            "--config", "skewed-tiles.json", "stencil.c")
 
+    # param-tiling computes the tile bounds of a statement group from one
+    # statement, and leaves CLooG's guards alone: both used to give wrong code.
+    param_config = {"passes": [
+        {"uuid": "pluto", "options": {"tile": True, "parallel": True}},
+        {"uuid": "param-tiling", "gen-trahrhe": True, "types": ["algebraic"]},
+        {"uuid": "codegen-cloog"}]}
+    (work / "param-tiling.json").write_text(json.dumps(param_config), encoding="utf-8")
+    for fixture, diagnostic in (
+            ("param_tiling_coverage", "the first iterations would be skipped"),
+            ("param_tiling_tile_guard", "a statement guard uses the tile loop iterator")):
+        shutil.copyfile(fixtures / f"{fixture}.c", work / f"{fixture}.c")
+        reject(fixture, diagnostic, "--config", "param-tiling.json", f"{fixture}.c")
+
     source = (work / "input.c").read_text(encoding="utf-8").replace(
         "#pragma endscop",
         "#pragma endscop\n#pragma scop\nfor(i=0;i<n;i++) output[i][0] += 1;\n#pragma endscop")

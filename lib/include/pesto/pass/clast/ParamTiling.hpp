@@ -276,6 +276,23 @@ class ClastParamTilingPass : public IPass {
 	int computeDataTilingDepth(struct clast_root *root, StmtGroup &group, TilingData &data);
 
 	void computeUntiledDomain(CloogProgram *cloogProgram, StmtGroup &group);
+
+	/**
+	 * Throws when the tile bounds of `group` would not cover every statement of
+	 * the group. The tile volumes and bounds are computed on the domain of the
+	 * innermost loop around the group's deepest statement: a statement of the
+	 * group with a larger domain on the tiled dimensions would lose its first
+	 * iterations.
+	 */
+	void checkGroupCoverage(struct clast_root *root, StmtGroup &group);
+
+	/**
+	 * Throws when an expression the pass does not rewrite (a guard, the bounds of
+	 * an untiled loop, an assignment) still uses the iterator of a
+	 * tile loop that the pass replaces: the iterator then counts parametric
+	 * tiles, and the expression no longer means what CLooG generated it for.
+	 */
+	void checkStaleTileReferences(struct clast_root *root);
 };
 
 } // namespace pass
