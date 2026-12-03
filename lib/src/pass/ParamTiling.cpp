@@ -8,8 +8,10 @@
 #include <algorithm>
 #include <cstdio>
 #include <fstream>
+#include <functional>
 #include <memory>
 #include <optional>
+#include <set>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -80,6 +82,40 @@ std::string guardTrahrheHeader(const std::string &src) {
 		pos = next;
 	}
 	return out;
+}
+
+/* Name of the first variable of `names` that `expr` uses, or nullptr. */
+const char *clastExprUsedName(const struct clast_expr *expr, const std::set<std::string> &names) {
+	if (expr == nullptr) {
+		return nullptr;
+	}
+	switch (expr->type) {
+	case clast_expr_name: {
+		const auto *name = (const struct clast_name *)expr;
+		return names.count(name->name) != 0 ? name->name : nullptr;
+	}
+	case clast_expr_term:
+		return clastExprUsedName(((const struct clast_term *)expr)->var, names);
+	case clast_expr_bin:
+		return clastExprUsedName(((const struct clast_binary *)expr)->LHS, names);
+	case clast_expr_red: {
+		const auto *red = (const struct clast_reduction *)expr;
+		for (int i = 0; i < red->n; i += 1) {
+			if (const char *found = clastExprUsedName(red->elts[i], names)) {
+				return found;
+			}
+		}
+		return nullptr;
+	}
+	}
+	return nullptr;
+}
+
+/* Projects `set` (borrowed) onto its first `n` dimensions. */
+__isl_give isl_set *islSetPrefix(__isl_keep isl_set *set, isl_size n) {
+	isl_set *res = isl_set_copy(set);
+	isl_size ndim = isl_set_dim(res, isl_dim_set);
+	return isl_set_project_out(res, isl_dim_set, n, ndim - n);
 }
 
 } // namespace
@@ -208,6 +244,14 @@ Bundle pesto::pass::ClastParamTilingPass::apply(Bundle &&bundle) {
 			this->computeTilingDataBoundExpr(cloogProgram, *group, *data);
 		}
 	}
+
+	// Both checks must run before the tile loops are rewritten. They reject the
+	// scops for which the generated code would silently skip or repeat
+	// iterations (NPDP zuker and counting_im), see issue #2.
+	for (auto &group : stmtGroups) {
+		this->checkGroupCoverage(root, *group);
+	}
+	this->checkStaleTileReferences(root);
 
 	// Scheduled tiling (chosen above for skewed tiles) schedules the two outermost
 	// tiled loops of a group at run time: a group with fewer tiled levels cannot
@@ -1461,6 +1505,116 @@ void ClastParamTilingPass::computeUntiledDomain(CloogProgram *cloogProgram, Stmt
 	}
 
 	group.untiled_domain = inner_domain;
+}
+
+void ClastParamTilingPass::checkGroupCoverage(struct clast_root *root, StmtGroup &group) {
+	isl_set *counted = isl_set_from_cloog_domain(group.stmt_parent_for->domain);
+
+	// The tiled dimensions, and the ones enclosing them, are the first
+	// `tiledPrefix` scattering dimensions.
+	isl_size tiledPrefix = 0;
+	std::set<isl_size> tileDims;
+	for (auto *data : group.allTilingData()) {
+		tiledPrefix =
+			std::max(tiledPrefix, isl_set_dim(isl_set_from_cloog_domain(group.innerFor(data)->domain), isl_dim_set));
+		tileDims.insert(isl_set_dim(isl_set_from_cloog_domain(data->outer_for->domain), isl_dim_set) - 1);
+	}
+
+	for (auto *stmt : group.stmts) {
+		struct clast_for *parent = clast_get_parent_clast_for(&(root->stmt), &(stmt->stmt));
+		if (parent == nullptr || parent == group.stmt_parent_for) {
+			continue;
+		}
+		isl_set *stmtDomain = isl_set_from_cloog_domain(parent->domain);
+		isl_size n = std::min({tiledPrefix, isl_set_dim(stmtDomain, isl_dim_set), isl_set_dim(counted, isl_dim_set)});
+
+		isl_set *mine = islSetPrefix(stmtDomain, n);
+		isl_set *covered = islSetPrefix(counted, n);
+
+		// Statement-ordering dimensions are constants that differ between
+		// statements: they say nothing about the iterations. The tile loops are
+		// replaced by parametric ones: only their point loops matter.
+		for (isl_size i = n - 1; i >= 0; i -= 1) {
+			if (tileDims.count(i) != 0 || isl_set_is_dim_scalar(mine, i) == isl_bool_true ||
+				isl_set_is_dim_scalar(covered, i) == isl_bool_true) {
+				mine = isl_set_project_out(mine, isl_dim_set, i, 1);
+				covered = isl_set_project_out(covered, isl_dim_set, i, 1);
+			}
+		}
+
+		isl_bool subset = isl_set_is_subset(mine, covered);
+		isl_set_free(mine);
+		isl_set_free(covered);
+
+		if (subset != isl_bool_true) {
+			std::string msg = "Parameter tiling: statement " + std::to_string(stmt->statement->number) +
+							  " runs on iterations of the tiled loops where statement " +
+							  std::to_string(group.stmts.front()->statement->number) +
+							  " does not, and the tile bounds are computed from the latter only: the "
+							  "first iterations would be skipped. param-tiling does not support this scop.";
+			this->logger->error(msg);
+			throw std::runtime_error(msg);
+		}
+	}
+}
+
+void ClastParamTilingPass::checkStaleTileReferences(struct clast_root *root) {
+	std::set<struct clast_for *> rewrittenFors;
+	for (auto &[outerFor, data] : this->sharedTilingData_) {
+		rewrittenFors.insert(outerFor);
+		rewrittenFors.insert(data->inner_fors.begin(), data->inner_fors.end());
+	}
+
+	auto fail = [this](const char *what, const char *iterator) {
+		std::string msg = std::string("Parameter tiling: ") + what + " uses the tile loop iterator '" + iterator +
+						  "', which counts parametric tiles once the loop is rewritten. param-tiling does not "
+						  "support this scop.";
+		this->logger->error(msg);
+		throw std::runtime_error(msg);
+	};
+
+	// `inScope`: iterators of the enclosing tile loops that the pass rewrites.
+	std::function<void(struct clast_stmt *, std::set<std::string>)> visit = [&](struct clast_stmt *stmt,
+																				std::set<std::string> inScope) {
+		for (; stmt != nullptr; stmt = stmt->next) {
+			if (CLAST_STMT_IS_A(stmt, stmt_for)) {
+				auto *loop = (struct clast_for *)stmt;
+				std::set<std::string> bodyScope = inScope;
+				if (rewrittenFors.count(loop) == 0) {
+					for (auto *bound : {loop->LB, loop->UB}) {
+						if (const char *it = clastExprUsedName(bound, inScope)) {
+							fail(("the bounds of loop '" + std::string(loop->iterator) + "'").c_str(), it);
+						}
+					}
+				}
+				if (this->sharedTilingData_.count(loop) != 0) {
+					bodyScope.insert(loop->iterator);
+				}
+				visit(loop->body, bodyScope);
+			} else if (CLAST_STMT_IS_A(stmt, stmt_guard)) {
+				auto *guard = (struct clast_guard *)stmt;
+				for (int i = 0; i < guard->n; i += 1) {
+					for (auto *side : {guard->eq[i].LHS, guard->eq[i].RHS}) {
+						if (const char *it = clastExprUsedName(side, inScope)) {
+							fail("a statement guard", it);
+						}
+					}
+				}
+				visit(guard->then, inScope);
+			} else if (CLAST_STMT_IS_A(stmt, stmt_block)) {
+				visit(((struct clast_block *)stmt)->body, inScope);
+			} else if (CLAST_STMT_IS_A(stmt, stmt_ass)) {
+				if (const char *it = clastExprUsedName(((struct clast_assignment *)stmt)->RHS, inScope)) {
+					fail("an assignment", it);
+				}
+			}
+			// Statement substitutions are not checked: Pluto adds its tile indices
+			// as statement iterators, so they legitimately use the tile loop
+			// iterators, and the statement bodies do not read them.
+		}
+	};
+
+	visit(&(root->stmt), {});
 }
 
 void ClastParamTilingPass::setGenClastPass(std::unique_ptr<GenClastPass> pass) {

@@ -179,3 +179,20 @@ when used. It needs a statement group with at least two tiled loops. A scop wher
 such a group has a single tiled loop (PolyBench trisolv, NPDP mcm, nw, sw,
 triang) is rejected with an error instead of producing code that calls undefined
 schedule functions.
+
+### Statements the tile bounds do not cover
+
+The pass rejects two more kinds of scops with an error, because it would
+otherwise generate code that silently skips or repeats iterations:
+
+- A statement group whose statements do not all run on the same iterations of
+  the tiled loops. The tile volumes and bounds are computed on the domain of the
+  innermost loop around the deepest statement only, so the iterations where only
+  the other statements run would be skipped ("the first iterations would be
+  skipped"). PolyBench nussinov and NPDP zuker are such scops: their `k` loop is
+  empty at `j = i + 1`, where the other statements still run.
+- A guard (or the bounds of an untiled loop) that uses the iterator of a tile
+  loop the pass replaces ("a statement guard uses the tile loop iterator").
+  Pluto places a statement in a tile with such a guard when it tiles it on
+  another dimension than the loop around it, as in NPDP counting_im. Once the
+  tile loop is parametric, the guard no longer selects the right tile.
