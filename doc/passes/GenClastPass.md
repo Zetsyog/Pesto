@@ -75,15 +75,18 @@ forms:
 | Value | Meaning |
 | --- | --- |
 | `null` | no constraint |
-| integer `v` | every parameter `P >= v` (`v` cannot be `-1`) |
-| `{"N": 11, "M": 26}` | `N >= 11`, `M >= 26`; parameters not listed get `>= 0` |
-| `"N > 10 and M > 25 and M >= N"` | any affine constraint on the parameters, in isl syntax |
+| integer `v >= 0` | every parameter `P >= v` |
+| `{"N": 11, "M": 26}` | `N >= 11`, `M >= 26` (bounds `>= 0`); parameters not listed get `>= 0` |
+| `"N > 10 and M > 25 and M >= N"` | any affine constraint on the parameters, in isl syntax, and every parameter `>= 0` |
 
 The string form must be convex (no `or`) and must not need existential
 variables (no `%`, no `floor`). Unknown parameter names and unsatisfiable
 constraints are errors.
 
-`-1` is an error: it used to mean "no constraint", which is now `null`. Use the [`param-context`](ParamContextPass.md) pass instead
+Parameters are sizes: every form but `null` keeps them non-negative. Negative
+bounds in the integer and object forms are errors (in particular `-1`, which
+used to mean "no constraint": use `null`), and a string that allows no
+non-negative values (`"N = -3"`) is an error. Use the [`param-context`](ParamContextPass.md) pass instead
 to make the constraint visible to every pass of the pipeline, not only to code
 generation.
 

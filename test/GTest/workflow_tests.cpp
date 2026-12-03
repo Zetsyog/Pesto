@@ -110,7 +110,6 @@ TEST(GenClast, RejectsStatementsWithoutBodies) {
 	EXPECT_THROW(pass.apply(std::move(bundle)), std::runtime_error);
 }
 
-
 // A scop with parameters N and M and an unconstrained context.
 osl_scop_p makeParamScop() {
 	osl_scop_p scop = osl_scop_malloc();
@@ -174,17 +173,19 @@ TEST(ParamConstraint, IslExpression) {
 	EXPECT_FALSE(contextHolds(g.scop, 10, 26));
 	EXPECT_FALSE(contextHolds(g.scop, 11, 25));
 	EXPECT_FALSE(contextHolds(g.scop, 30, 29));
-	// negative values are expressible now
+	// every parameter is also >= 0
 	ScopGuard h;
-	pesto::applyParamConstraint(h.scop, pesto::ParamConstraint(std::string("N = -3")));
-	EXPECT_TRUE(contextHolds(h.scop, -3, -100));
-	EXPECT_FALSE(contextHolds(h.scop, -2, 0));
+	pesto::applyParamConstraint(h.scop, pesto::ParamConstraint(std::string("N > -5")));
+	EXPECT_TRUE(contextHolds(h.scop, 0, 0));
+	EXPECT_FALSE(contextHolds(h.scop, -1, 0));
+	EXPECT_FALSE(contextHolds(h.scop, 0, -1));
 }
 
 TEST(ParamConstraint, RejectsUnsupportedConstraints) {
 	using PC = pesto::ParamConstraint;
-	for (const PC &c : {PC(PC::PerParam{{"K", 1}}), PC(std::string("K > 3")), PC(std::string("N < 0 or N > 5")),
-						PC(std::string("N % 2 = 0")), PC(std::string("N >")), PC(std::string("N > 3 and N < 2"))}) {
+	for (const PC &c : {PC(PC::PerParam{{"K", 1}}), PC(std::string("K > 3")), PC(std::string("N < 0 or N > 5")), PC(-2),
+						PC(PC::PerParam{{"N", -1}}), PC(std::string("N = -3")), PC(std::string("N % 2 = 0")),
+						PC(std::string("N >")), PC(std::string("N > 3 and N < 2"))}) {
 		ScopGuard g;
 		EXPECT_THROW(pesto::applyParamConstraint(g.scop, c), std::invalid_argument) << c.str();
 	}
@@ -196,9 +197,12 @@ TEST(ParamConstraint, ParsesJsonForms) {
 	EXPECT_TRUE(parseParamConstraint(nullptr, "k", *logger).isNone());
 	EXPECT_THROW(parseParamConstraint(-1, "k", *logger), std::invalid_argument);
 	EXPECT_EQ(std::get<int>(parseParamConstraint(10, "k", *logger).spec), 10);
-	EXPECT_EQ(std::get<int>(parseParamConstraint(-2, "k", *logger).spec), -2);
+	EXPECT_EQ(std::get<int>(parseParamConstraint(0, "k", *logger).spec), 0);
+	EXPECT_THROW(parseParamConstraint(-2, "k", *logger), std::invalid_argument);
+	EXPECT_THROW(parseParamConstraint(json{{"N", -3}}, "k", *logger), std::invalid_argument);
 	auto per = parseParamConstraint(json{{"N", 11}, {"M", 26}}, "k", *logger);
-	EXPECT_EQ((std::get<pesto::ParamConstraint::PerParam>(per.spec)), (pesto::ParamConstraint::PerParam{{"N", 11}, {"M", 26}}));
+	EXPECT_EQ((std::get<pesto::ParamConstraint::PerParam>(per.spec)),
+			  (pesto::ParamConstraint::PerParam{{"N", 11}, {"M", 26}}));
 	EXPECT_EQ(std::get<std::string>(parseParamConstraint("N > 10", "k", *logger).spec), "N > 10");
 	EXPECT_THROW(parseParamConstraint(true, "k", *logger), std::invalid_argument);
 	EXPECT_THROW(parseParamConstraint(json{{"N", "x"}}, "k", *logger), std::invalid_argument);

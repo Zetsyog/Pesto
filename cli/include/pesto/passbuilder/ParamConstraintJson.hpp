@@ -21,11 +21,13 @@ namespace pesto::builder {
 /**
  * Parses a parameter constraint option:
  *   null               -> no constraint
- *   integer v          -> every parameter >= v (v != -1, see below)
- *   {"N": 11, ...}     -> per-parameter lower bounds, others >= 0
+ *   integer v >= 0     -> every parameter >= v
+ *   {"N": 11, ...}     -> per-parameter lower bounds (>= 0), others >= 0
  *   "N > 10 and M > N" -> affine constraint in isl syntax
  */
 inline ParamConstraint parseParamConstraint(const json &val, const std::string &key, spdlog::logger &logger) {
+	// Parameters are sizes: a lower bound is a non-negative integer. This also
+	// rejects -1, which used to mean "no constraint" (now null).
 	auto toInt = [&](const json &v, const std::string &what) {
 		if (!v.is_number_integer()) {
 			logger.error("{}: {} must be an integer.", key, what);
@@ -36,6 +38,10 @@ inline ParamConstraint parseParamConstraint(const json &val, const std::string &
 			logger.error("{}: {} is out of range.", key, what);
 			throw std::invalid_argument(key + ": " + what + " is out of range");
 		}
+		if (i < 0) {
+			logger.error("{}: {} must be a non-negative integer (use null for no constraint).", key, what);
+			throw std::invalid_argument(key + ": " + what + " must be a non-negative integer");
+		}
 		return (int)i;
 	};
 
@@ -43,14 +49,7 @@ inline ParamConstraint parseParamConstraint(const json &val, const std::string &
 		return ParamConstraint::none();
 	}
 	if (val.is_number_integer()) {
-		int v = toInt(val, "value");
-		// -1 used to mean "no constraint". Read as a bound, it would silently
-		// change the meaning of old configurations: reject it instead.
-		if (v == -1) {
-			logger.error("{}: -1 no longer means 'no constraint': use null.", key);
-			throw std::invalid_argument(key + ": -1 no longer means 'no constraint': use null");
-		}
-		return ParamConstraint(v);
+		return ParamConstraint(toInt(val, "value"));
 	}
 	// Build the alternatives in place: moving a temporary Spec trips a GCC
 	// -Wmaybe-uninitialized false positive on the variant storage.
