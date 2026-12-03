@@ -109,6 +109,20 @@ std::vector<ParamRow> exprRows(const std::vector<std::string> &names, const std:
 		fail("disjunctive constraints ('or') are not supported");
 	}
 
+	// Parameters are sizes: every parameter is also >= 0.
+	std::string nonNegative;
+	for (const std::string &name : names) {
+		nonNegative += (nonNegative.empty() ? "" : " and ") + name + " >= 0";
+	}
+	if (!nonNegative.empty()) {
+		std::string nonNegativeStr = paramTuple(names) + " -> { : " + nonNegative + " }";
+		set = isl_set_intersect(set, isl_set_read_from_str(ctx, nonNegativeStr.c_str()));
+		set = isl_set_coalesce(set);
+		if (set == nullptr || isl_set_n_basic_set(set) != 1) {
+			fail("it allows no non-negative parameter values (parameters are >= 0)");
+		}
+	}
+
 	isl_basic_set_list *list = isl_set_get_basic_set_list(set);
 	isl_basic_set *bset = isl_basic_set_list_get_at(list, 0);
 	isl_basic_set_list_free(list);
@@ -240,12 +254,20 @@ void applyParamConstraint(osl_scop_p scop, const ParamConstraint &constraint) {
 	std::vector<std::string> names;
 	std::vector<ParamRow> rows;
 
+	auto checkBound = [](int v, const std::string &what) {
+		if (v < 0) {
+			throw std::invalid_argument("param constraint: " + what + " must be >= 0, got " + std::to_string(v));
+		}
+	};
+
 	if (auto *v = std::get_if<int>(&constraint.spec)) {
+		checkBound(*v, "the lower bound");
 		rows = lowerBoundRows(std::vector<int>(nparam, *v));
 	} else if (auto *m = std::get_if<ParamConstraint::PerParam>(&constraint.spec)) {
 		names = scopParamNames(scop);
 		std::vector<int> bounds(nparam, 0);
 		for (auto &[name, v] : *m) {
+			checkBound(v, "the lower bound of '" + name + "'");
 			bool found = false;
 			for (int i = 0; i < nparam; i += 1) {
 				if (names[i] == name) {

@@ -19,11 +19,14 @@ namespace pesto {
  * Constraint on the global parameters of a scop, added to its context.
  *
  * - std::monostate: no constraint;
- * - int v: every parameter P satisfies P >= v;
- * - map {name: v}: P >= v for each listed parameter, P >= 0 for the others;
+ * - int v >= 0: every parameter P satisfies P >= v;
+ * - map {name: v >= 0}: P >= v for each listed parameter, P >= 0 for the others;
  * - string: an affine constraint over the parameters in isl syntax,
  *   e.g. "N > 10 and M > 25 and M >= N". It must be convex (no "or") and
- *   must not need existential variables.
+ *   must not need existential variables. Every parameter is also P >= 0.
+ *
+ * Parameters are sizes: apart from "no constraint", every form keeps them
+ * non-negative, and negative bounds are errors.
  */
 struct ParamConstraint {
 	using PerParam = std::map<std::string, int>;
