@@ -121,6 +121,9 @@ class Workflow:
             ({"passes": [{"uuid": "pluto", "options": {"fuse": "most"}}]}, "'fuse'"),
             ({"passes": [{"uuid": "param-tiling", "types": ["diagonal"]}]}, "'types'"),
             ({"passes": [{"uuid": "param-tiling", "gen-trahrhe": "yes"}]}, "'gen-trahrhe'"),
+            # Removed in 1.0 (they only printed a deprecation warning before).
+            ({"passes": [{"uuid": "param-tiling", "trahrhe-mask": True}]}, "'trahrhe-mask'"),
+            ({"passes": [{"uuid": "param-tiling", "pluto": {}}]}, "'pluto'"),
             ({"passes": [{"uuid": "param-tiling", "volumeCheck": {"level": "1"}}]}, "'volumeCheck.level'"),
             ({"passes": [{"uuid": "isl-tpz-tiling", "slope": 1}]}, "'slope'"),
             ({"passes": [{"uuid": "codegen-cloog", "optFirstLvl": 1}]}, "'optFirstLvl'"),

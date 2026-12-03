@@ -55,9 +55,6 @@ A signal (crash, abort) is always a bug: please report it.
   Later versions may accept new keys and values. They will not start ignoring
   keys that are rejected today.
 
-The only exceptions are the deprecated `param-tiling` keys `trahrhe-mask` and
-`pluto`. They are accepted with a warning and may be removed in 2.0.
-
 `param-tiling`'s run-time scheduled tiling (`"skewed-tiles": "scheduled"`, or
 `scheduled` in `types`) is experimental: the keys stay accepted, but the code it
 generates is not covered by these guarantees.
