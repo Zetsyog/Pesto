@@ -21,7 +21,7 @@ namespace pesto::builder {
 /**
  * Parses a parameter constraint option:
  *   null               -> no constraint
- *   integer v          -> every parameter >= v (-1 is the deprecated spelling of null)
+ *   integer v          -> every parameter >= v (v != -1, see below)
  *   {"N": 11, ...}     -> per-parameter lower bounds, others >= 0
  *   "N > 10 and M > N" -> affine constraint in isl syntax
  */
@@ -44,9 +44,11 @@ inline ParamConstraint parseParamConstraint(const json &val, const std::string &
 	}
 	if (val.is_number_integer()) {
 		int v = toInt(val, "value");
+		// -1 used to mean "no constraint". Read as a bound, it would silently
+		// change the meaning of old configurations: reject it instead.
 		if (v == -1) {
-			logger.warn("{}: -1 meaning 'no constraint' is deprecated, use null instead.", key);
-			return ParamConstraint::none();
+			logger.error("{}: -1 no longer means 'no constraint': use null.", key);
+			throw std::invalid_argument(key + ": -1 no longer means 'no constraint': use null");
 		}
 		return ParamConstraint(v);
 	}
