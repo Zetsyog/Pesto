@@ -25,20 +25,24 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/):
 - **Breaking changes**: add `!` after the type/scope (`feat(cli)!: ...`), and/or a
   `BREAKING CHANGE:` footer.
 
-| Type       | Use for                                          | Release notes section |
+| Type       | Use for                                          | CHANGELOG.md section  |
 | ---------- | ------------------------------------------------ | --------------------- |
 | `feat`     | new user-visible feature or option               | Features              |
 | `fix`      | bug fix                                          | Fixes                 |
 | `perf`     | performance improvement with the same output     | Performance           |
 | `refactor` | code change with no behaviour change             | Refactoring           |
-| `test`     | tests, benchmark harness                         | Other changes         |
-| `docs`     | documentation only                               | Other changes         |
-| `build`    | CMake, dependencies, patches, toolchain          | Other changes         |
-| `ci`       | GitLab CI, CI docker images                      | Other changes         |
-| `style`    | formatting only (clang-format, whitespace)       | Other changes         |
-| `chore`    | maintenance, release bumps                       | Other changes         |
+| `test`     | tests, benchmark harness                         | Tests                 |
+| `docs`     | documentation only                               | Documentation         |
+| `build`    | CMake, dependencies, patches, toolchain          | Build                 |
+| `ci`       | GitLab CI, CI docker images                      | CI                    |
+| `style`    | formatting only (clang-format, whitespace)       | Style                 |
+| `chore`    | maintenance                                      | Miscellaneous         |
 
-Any `!` or `BREAKING CHANGE` commit goes to the "Breaking changes" section at the top of the notes.
+A commit with a `BREAKING CHANGE:` footer goes to the "Breaking changes" section at the top, and
+a `!` commit is marked **breaking** in its section. Commits that do not follow this format are
+left out of [CHANGELOG.md](../CHANGELOG.md), as are the release commits (`chore(release): ...`,
+`chore: start X.Y.Z development`) made by
+[utilities/release/release.sh](../utilities/release/release.sh) (see [releasing.md](releasing.md)).
 
 Scopes are optional, lowercase and kebab-case. Reuse an existing one when it fits:
 `tpz-tiling`, `param-tiling`, `skew`, `codegen`, `clast`, `cli`, `cmake`, `tests`, `benchmarks`,

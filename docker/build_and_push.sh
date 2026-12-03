@@ -25,19 +25,17 @@ log() {
 # Anything else is a CI test image (Debug + sanitizers) and never takes a version tag.
 KIND="${PESTO_IMAGE_KIND:-ci}"
 PRIMARY_TAG=""
-PUSH_LATEST=false
-LATEST_TAG=""
+EXTRA_TAGS=""
 
 if [ -n "$TAG" ] && [ "$KIND" = "release" ]; then
-    # Case: Release image on a tag push (e.g. registry/pesto:v1.0.0)
-    PRIMARY_TAG="${REGISTRY}:${TAG}"
+    # Case: Release image on a tag push: tag v1.2.0 -> registry/pesto:1.2.0, plus :1.2 and
+    # :latest. A release candidate (v1.2.0-rc.1) only gets registry/pesto:1.2.0-rc.1.
+    VERSION="${TAG#v}"
+    PRIMARY_TAG="${REGISTRY}:${VERSION}"
     log "Detected release build. Tagging as '${PRIMARY_TAG}'."
-    case "$TAG" in
-    *-*) log "Pre-release tag '${TAG}': no 'latest'." ;;
-    *)
-        LATEST_TAG="${REGISTRY}:latest"
-        PUSH_LATEST=true
-        ;;
+    case "$VERSION" in
+    *-*) log "Pre-release tag '${TAG}': no minor or 'latest' tag." ;;
+    *) EXTRA_TAGS="${REGISTRY}:${VERSION%.*} ${REGISTRY}:latest" ;;
     esac
 elif [ -n "$TAG" ]; then
     # Case: CI test image on a tag pipeline (e.g. registry/pesto/ci:v1.0.0)
@@ -81,13 +79,13 @@ docker build -f "${DOCKERFILE}" ${TARGET_ARGS} --build-arg PESTO_CMAKE_ARGS="${P
 docker push "${PRIMARY_TAG}"
 log "Successfully pushed ${PRIMARY_TAG}"
 
-# 4. Push 'latest' if conditions met
-if [ "$PUSH_LATEST" = true ]; then
-    log "Tagging and pushing 'latest' to ${LATEST_TAG}"
-    docker tag "${PRIMARY_TAG}" "${LATEST_TAG}"
-    docker push "${LATEST_TAG}"
-    log "Successfully pushed ${LATEST_TAG}"
-fi
+# 4. Push the minor version and 'latest' tags of a final release
+for extra in ${EXTRA_TAGS}; do
+    log "Tagging and pushing ${extra}"
+    docker tag "${PRIMARY_TAG}" "${extra}"
+    docker push "${extra}"
+    log "Successfully pushed ${extra}"
+done
 
 echo "${PRIMARY_TAG}" >".gitlab-ci-docker-image"
 

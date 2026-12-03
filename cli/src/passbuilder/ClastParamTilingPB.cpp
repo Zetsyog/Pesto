@@ -27,7 +27,7 @@ std::unique_ptr<pesto::pass::IPass> ClastParamTilingPB::build(PassManagerBuilder
 	const std::string &uuid = getID();
 	checkKeys(uuid, j,
 			  {"gen-trahrhe", "trahrhe-mask", "trahrhe-use-dichotomy", "bound-compute-method", "types", "pluto",
-			   "boundCorrectionStrategy", "volumeCheck", "clast"});
+			   "boundCorrectionStrategy", "volumeCheck", "clast", "skewed-tiles"});
 	for (auto &[key, val] : j.items()) {
 		if (key == "uuid") {
 			continue;
@@ -59,6 +59,7 @@ std::unique_ptr<pesto::pass::IPass> ClastParamTilingPB::build(PassManagerBuilder
 			if (!val.is_array()) {
 				configError(uuid, "option 'types' must be an array of strings");
 			}
+			bool warnedScheduled = false;
 			for (const auto &eltJson : val) {
 				std::string elt =
 					getEnum(uuid, "types", eltJson, {"algebraic", "rectangular", "scheduled", "last-dim-rect"});
@@ -69,11 +70,21 @@ std::unique_ptr<pesto::pass::IPass> ClastParamTilingPB::build(PassManagerBuilder
 					type = ParamTilingType::RECTANGULAR;
 				} else if (elt == "scheduled") {
 					type = ParamTilingType::SCHEDULED;
+					if (!warnedScheduled) {
+						logger->warn("Tiling type 'scheduled' is EXPERIMENTAL, barely tested, and not expected to be "
+									 "faster. Prefer isl-tpz-tiling.");
+						warnedScheduled = true;
+					}
 				} else {
 					type = ParamTilingType::LAST_DIM_RECT;
 				}
 				pass->pushTilingType(type);
 			}
+			continue;
+		}
+		if (key == "skewed-tiles") {
+			std::string valStr = getEnum(uuid, key, val, {"error", "scheduled"});
+			pass->setSkewedTilesPolicy(valStr == "scheduled" ? SkewedTilesPolicy::SCHEDULED : SkewedTilesPolicy::ERROR);
 			continue;
 		}
 		if (key == "pluto") {

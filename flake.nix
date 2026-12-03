@@ -42,15 +42,8 @@
             pkgs.fetchzip { inherit (d) url hash; }
         ) (lib.filterAttrs (_: d: !(d.testOnly or false)) (lib.importJSON ./cmake/deps.json));
 
-        # The version comes from CMakeLists.txt (PESTO_VERSION_*), the single source of truth.
-        cmakeLists = builtins.readFile ./CMakeLists.txt;
-        versionField =
-          name:
-          let
-            m = builtins.match ".*\nset\\(PESTO_VERSION_${name} ([^ )]+)\\).*" cmakeLists;
-          in
-          if m == null then throw "flake.nix: PESTO_VERSION_${name} not found in CMakeLists.txt" else builtins.head m;
-        pestoVersion = "${versionField "MAJOR"}.${versionField "MINOR"}.${versionField "PATCH"}";
+        # The version comes from the VERSION file (X.Y.Z or X.Y.Z-dev), the single source of truth.
+        pestoVersion = lib.fileContents ./VERSION;
 
         pesto = pkgs.stdenv.mkDerivation {
           pname = "pesto";
@@ -60,6 +53,7 @@
             root = ./.;
             fileset = lib.fileset.unions [
               ./CMakeLists.txt
+              ./VERSION
               ./cmake
               ./lib
               ./cli
@@ -151,6 +145,7 @@
 
             pkgconf
             cmake
+            ninja
             bison
             flex
 
@@ -169,6 +164,7 @@
 
             gitlab-ci-local
             jq # utilities/update_dep.sh
+            git-cliff # CHANGELOG.md and release notes (cliff.toml)
 
             gtest
 

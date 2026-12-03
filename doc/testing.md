@@ -30,17 +30,18 @@ scheduled pipelines, and on demand in manual ones.
 | --- | --- | --- |
 | Merge request to `main` | `medium` | not run |
 | Manual (`web`) | `medium`, selectable | `medium`, started by hand |
-| Scheduled | `large` | `medium` |
-| Release tag | `large` | not run |
+| Scheduled | `medium`, selectable | `medium` |
+| Release tag | `medium` | not run |
 
 The `PESTO_BENCH_DATASET` CI variable selects the dataset of the regressions; set it in
 the "Run pipeline" form or on a schedule to override the default.
 
-The weekly large run is a pipeline schedule, which GitLab does not read from
+The weekly run is a pipeline schedule, which GitLab does not read from
 `.gitlab-ci.yml`: create it under **Build > Pipeline schedules** (for example cron
 `0 2 * * 6`, Saturday 02:00), on a branch whose `.gitlab-ci.yml` has these rules.
-The regression job has a 3 h timeout, which the runner's maximum job timeout must
-allow.
+The `large` dataset is not run by default: its regressions take more than 3 h on the
+4-core CI runners, over the job's 1 h 30 timeout. Run it locally, or raise the
+`timeout` of `test:compiler-regressions` on a branch first.
 
 ## Running the tests
 
@@ -336,6 +337,10 @@ CTest directory, so a plain `ctest` never runs it. It writes:
 - `build/bench-probe/probe-report.csv`;
 - `build/bench-probe/cases/<suite>/<kernel>/<pipeline>/`: each case's artifacts.
 
+The latest report is kept in [probe-report.md](probe-report.md) (and
+[probe-report.csv](probe-report.csv)); copy the new one there after a full probe,
+with its provenance line (date, commit, dataset, build type, phase limit).
+
 The target fails when an allowlisted pair fails. To rerun a subset, then refresh
 the report without running everything:
 
@@ -376,90 +381,101 @@ rootless Docker (files written by the container then belong to the caller).
 - **A tested pair**: run the probe, then add the pipeline to the kernel's row in
   `benchmarks.txt` and drop it from the row's comment.
 
-## Known issues (probe of 2026-11-30)
+## Known issues (probe of 2026-12-02)
 
-142 of 225 probe cases pass (large dataset, Debug build, 300 s limit per phase, no
-`pluto` column), and every allowlisted pair passes. The case count grew because
-`tpz` now runs on every kernel.
+179 of 267 probe cases pass ([probe-report.md](probe-report.md): commit `ac94374`,
+medium dataset, Debug build, 300 s limit per phase, with the `pluto` column), and
+every allowlisted pair passes. The large dataset was not rerun for this probe.
 
-Pesto (rechecked later the same day on the small dataset, after the pre-1.0
-fixes; no case crashes any more, every failure is a clean error with exit 1):
+Pesto (every failure is a clean error with exit 1; no case crashes):
 
-- Algebraic and hybrid tiling give **wrong results** on PolyBench lu and
-  cholesky and NPDP counting_im and zuker, with one thread and every tile size,
-  unit tiles included (the harness reported "uneven" only because it is the
-  first run). The tile bounds do not cover the triangular domains exactly; the
-  cause is in the algebraic tile bound computation and is not fixed for 1.0.
-- TpzTiling rejects most non-stencil kernels ("Trapezoidal tiling cannot be
-  performed on this scop"), as expected: several top-level loops (2mm, gemm,
-  syrk, syr2k, ...), or dependences outside the `(1,0)`-`(1,1)` cone (mvt,
-  nussinov, trisolv). mvt used to be accepted, with wrong results: the delta
-  projection took its raw Pluto schedule for the skew pass's 2d+1 layout.
-  nussinov and trisolv used to abort on an isl leak in the rejection path.
-- Parameter tiling rejects skewed tiles over a single tiled loop: PolyBench
-  trisolv and NPDP mcm, nw, sw, triang (they produced code calling the
-  undefined `SCHEDULE_ALLOC` or `_g0_id0_init_tiles`).
-- Algebraic and hybrid tiling take more than 300 s to transform PolyBench
-  fdtd-2d and heat-3d, and NPDP sw3d. floyd-warshall is correct but, on the
-  large dataset, hits ctest's 900 s case limit.
-- NPDP mcc (algebraic, hybrid): trahrhe crashes (SIGSEGV, after "syntax error
-  (1, 416): unexpected EOF"). `add_union` in trahrhe's `legacy/math.c` splits a
-  set string at every `:`, which truncates `exists (e0 : ...)` constraints. With
-  that fixed in trahrhe (pending a pin bump in `cmake/deps.json`), the transform
-  runs but exceeds 300 s.
+- Algebraic and hybrid tiling gave **wrong results** on NPDP counting_im and
+  zuker, with one thread and every tile size. Since this probe, param-tiling
+  rejects both (see [ParamTilingPass.md](passes/ParamTilingPass.md#statements-the-tile-bounds-do-not-cover)).
+  The causes were not in trahrhe's tile bounds:
+  - zuker: the tile bounds of a statement group are computed from the domain of
+    its deepest statement only (the `k`-`m` loops), and the first tile starts
+    where that statement has work. The other statements also run at
+    `j <= i + 3`; those iterations were skipped. PolyBench nussinov has the same
+    shape (its `k` loop is empty at `j = i + 1`) and lost 9 of 1770 iterations
+    at N = 60: it passed the probe only because PolyBench's data makes those
+    updates no-ops. It is rejected as well.
+  - counting_im: Pluto tiles the statement after the `k` loop on `j / 32` and
+    places it with the guard `t1 <= 32 * t3 + 31` on its tile loop `t3`.
+    param-tiling replaced `t3` with parametric tiles and kept the guard, so the
+    statement ran several times or not at all.
+- Parameter tiling rejects skewed tiles (`skewed-tiles`: "the tile loops are
+  skewed"); the experimental run-time scheduled tiling stays opt-in. This ends
+  algebraic and hybrid on PolyBench cholesky, fdtd-2d, floyd-warshall, heat-3d,
+  jacobi-1d, jacobi-2d, lu, seidel-2d, trisolv, and NPDP mcm, mea, nw, sw, sw3d,
+  triang. On lu and cholesky this replaces wrong results, on fdtd-2d, heat-3d,
+  sw3d, and floyd-warshall transforms or cases that ran past their limits, and on
+  jacobi-1d, jacobi-2d, and seidel-2d passes that went through skewed tiles.
+  With scheduled tiling enabled, skewed tiles over a single tiled loop are still
+  rejected (trisolv, mcm, nw, sw, triang; checked before this probe, which runs
+  the default configuration only).
+- TpzTiling rejects every kernel but the stencils, symm, lu, and cholesky
+  ("Trapezoidal tiling cannot be performed on this scop"), as expected: several
+  top-level loops (2mm, bicg, gemm, gesummv, syrk, syr2k), or dependences
+  outside the `(1,0)`-`(1,1)` cone (mvt, nussinov, trisolv, ...). NPDP kernels
+  need the skew of their hand-tuned configuration first.
+- NPDP mcc (algebraic, hybrid): param-tiling's "Applying tiling" step exceeds
+  300 s. trahrhe v7.0.0 fixed the earlier crash (`add_union` in `legacy/math.c`
+  split `exists (e0 : ...)` constraints at the `:`).
 - symm, ludcmp, and durbin end `pass-untiled` with algebraic and hybrid tiling:
   parameter tiling finds nothing to tile.
 
-Fixed: PolyBench durbin (`pluto-like`, `algebraic`, `hybrid`) gave wrong results
-with 2 threads. When Pluto found no parallel loop, pesto's fallback analysis took
-the statement-ordering scattering dimension for a dependence-free loop and ran
-the whole scop in parallel. A dimension now counts as a loop only if some
-statement iterates over it.
-
 Configurations and sources:
 
-- PolyBench trisolv (`handtuned`): the hand-tuned skew names `j`, which is not an
-  iterator of every statement of the upstream source.
-- PolyBench trisolv: `tpz` aborts. `benchmarks.txt` notes that it needs a
-  source patch.
+- PolyBench trisolv (`handtuned`): "skew: failed to skew a statement
+  scattering"; the hand-tuned skew names `j`, which is not an iterator of every
+  statement of the upstream source.
 - PolyBench adi: clan cannot parse `(DATA_TYPE)_PB_N` (line 81), so every
-  pipeline fails.
-- NPDP mea and sw3d: the sequential baseline takes more than 300 s at size 1000,
-  so every pipeline times out.
+  pipeline fails, `pluto` included.
+- NPDP sw3d: the sequential baseline takes more than 300 s at size 500, so
+  `default` and `pluto-like` time out; `polycc` also exceeds 300 s.
 
 Toolchain:
 
-- nussinov, both PolyBench and NPDP: Pluto's own output gave wrong results with
-  2 threads in the 2026-11-27 probe. This probe has no `pluto` column, so it does
-  not recheck this.
+- Pluto's own output gives wrong results with 2 threads on nussinov (PolyBench
+  and NPDP) and NPDP zuker.
 
 Passing but not tested yet (candidates for `benchmarks.txt`):
 
 - NPDP counting, knuth, and nussinov: `algebraic`, `hybrid`.
-- NPDP zuker: `default`, `pluto-like`.
-- PolyBench jacobi-1d, jacobi-2d, seidel-2d, and nussinov: `algebraic`, `hybrid`.
-- PolyBench floyd-warshall and ludcmp: `default`, `pluto-like`.
-- PolyBench durbin: `default`.
+- NPDP mea and zuker: `default`, `pluto-like`.
+- PolyBench durbin, floyd-warshall, and ludcmp: `default`, `pluto-like`.
 
-Solved since the 2026-11-27 probe:
+Solved since the 2026-11-30 probe:
 
-- The lu and cholesky timeouts: the sequential baseline needs about a minute
-  with ASan/UBSan on the large dataset; the 300 s phase limit covers it.
+- The lu and cholesky wrong results and the fdtd-2d, heat-3d, sw3d, and
+  floyd-warshall timeouts under algebraic and hybrid tiling: now clean
+  skewed-tile rejections (see above), not fixes of the tile bounds.
+- NPDP mcc no longer crashes trahrhe (v7.0.0).
+- PolyBench trisolv (`tpz`) no longer aborts: it is a clean rejection.
+- NPDP mea passes `default` and `pluto-like` on the medium dataset; its baseline
+  timed out only at size 1000.
+
+Earlier fixes worth remembering:
+
+- PolyBench durbin (`pluto-like`, `algebraic`, `hybrid`) gave wrong results with
+  2 threads. When Pluto found no parallel loop, pesto's fallback analysis took
+  the statement-ordering scattering dimension for a dependence-free loop. A
+  dimension now counts as a loop only if some statement iterates over it.
+- PolyBench cholesky (`tpz`, `handtuned`) gave wrong results with one thread,
+  from three TpzTiling bugs. The inner domain dropped the `t2 = 0` column and
+  the first and last gap values (the reduction extent `0 <= t3 < t2` was
+  intersected into the outer dims, and the diagonal sqrt was left out). The z
+  tile went above the gap although the point body had statements beside the
+  reduction, which then ran once per z tile. And the sqrt ran after both fronts
+  of a slice, after reads of it in the same slice; it now runs inside the front,
+  guarded on its scattered point coordinate. The reduction extent is the
+  `reductionExtent` option of TpzTiling: the default `auto` uses the wide extent
+  on cholesky, lu, mcc, and PolyBench nussinov, where `tight` (the previous
+  behaviour) may balance slices better.
+- NPDP triang (`handtuned`): the scop had two top-level loops, and TpzTiling
+  tiles only one. The kernel (NPDP_Bench `f9c9f60`) now keeps every scop
+  statement on the same `gap` range, and TpzTiling rejects scops with several
+  top-level loops instead of emitting the others untiled with stale tile bounds.
 - Wrong results on jacobi-2d (`tpz`) with oversized tiles and 2 threads: fixed
   by centering the TpzTiling cut on its real height in the slice.
-- PolyBench cholesky (`tpz`, `handtuned`), after this probe: wrong results
-  with one thread, from three TpzTiling bugs. The inner domain dropped the
-  `t2 = 0` column and the first and last gap values: the reduction extent
-  `0 <= t3 < t2` was intersected into the outer dims, and the diagonal sqrt was
-  left out. The z tile went above the gap although the point body had
-  statements beside the reduction, which then ran once per z tile. And the
-  sqrt ran after both fronts of a slice, after reads of it in the same slice.
-  It now runs inside the front, guarded on its scattered point coordinate.
-  The reduction extent is the `reductionExtent` option of TpzTiling: the
-  default `auto` uses the wide extent on cholesky, lu, mcc, and PolyBench
-  nussinov, where `tight` (the previous behaviour) may balance slices better.
-- NPDP triang (`handtuned`), after this probe: the scop had two top-level
-  loops, and TpzTiling tiles only one. The kernel (NPDP_Bench `f9c9f60`) now
-  keeps every scop statement on the same `gap` range. TpzTiling now rejects
-  scops with several top-level loops, instead of emitting the others untiled
-  with stale tile bounds.
