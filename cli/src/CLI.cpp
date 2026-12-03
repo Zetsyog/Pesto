@@ -19,6 +19,7 @@
 
 #include <cstring>
 #include <fstream>
+#include <regex>
 
 using pesto::CLI;
 
@@ -399,10 +400,19 @@ void CLI::sandwichCode(const std::filesystem::path &input, const std::filesystem
 		outputFile << macroLine << std::endl;
 	}
 
-	/* copy original file until reaching scop section */
+	/* copy original file, replacing the scop section with the generated code.
+	   clan's coordinates are asymmetric: line_start is the line after `#pragma scop`,
+	   line_end is the `#pragma endscop` line itself. The scop pragma line is dropped
+	   only when it really is one, so unexpected coordinates never eat a source line. */
+	static const std::regex scopPragma(R"(^\s*#\s*pragma\s+scop\b.*)");
+	const long int pragmaLine = coord->line_start - 1;
 	std::string line;
 	long int currentLine = 1;
 	while (std::getline(inputFile, line)) {
+		if (currentLine == pragmaLine && std::regex_match(line, scopPragma)) {
+			currentLine++;
+			continue;
+		}
 		if (currentLine == coord->line_start) {
 			// Generated iterators must not redeclare variables in the surrounding function.
 			outputFile << std::string(coord->indent, ' ') << "{" << std::endl;
