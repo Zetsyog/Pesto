@@ -194,7 +194,7 @@ TEST(ParamConstraint, ParsesJsonForms) {
 	auto logger = pesto::log::get_logger("test");
 	using pesto::builder::parseParamConstraint;
 	EXPECT_TRUE(parseParamConstraint(nullptr, "k", *logger).isNone());
-	EXPECT_TRUE(parseParamConstraint(-1, "k", *logger).isNone());
+	EXPECT_THROW(parseParamConstraint(-1, "k", *logger), std::invalid_argument);
 	EXPECT_EQ(std::get<int>(parseParamConstraint(10, "k", *logger).spec), 10);
 	EXPECT_EQ(std::get<int>(parseParamConstraint(-2, "k", *logger).spec), -2);
 	auto per = parseParamConstraint(json{{"N", 11}, {"M", 26}}, "k", *logger);
