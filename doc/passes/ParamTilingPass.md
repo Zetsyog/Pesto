@@ -152,12 +152,6 @@ Options of the clast generation run before tiling, see
 (`optFirstLevel: -1`, `optLastLevel: 1`, `codegenContext: 0`), so only the options
 to change need to be given, e.g. `"clast": {"codegenContext": {"N": 16}}`.
 
-### Deprecated options
-
-- `trahrhe-mask`: legacy trahrhe option
-- `pluto`: legacy pluto pass options. The pluto pass is no longer integrated in the ParamTilingPass. It must now be called by the user before the ParamTilingPass.
-These two keys are still accepted and only print a warning.
-
 ### Validation
 
 Any other key, a value of the wrong type, or an unknown enum value (in `types`,

@@ -26,20 +26,14 @@ std::unique_ptr<pesto::pass::IPass> ClastParamTilingPB::build(PassManagerBuilder
 
 	const std::string &uuid = getID();
 	checkKeys(uuid, j,
-			  {"gen-trahrhe", "trahrhe-mask", "trahrhe-use-dichotomy", "bound-compute-method", "types", "pluto",
-			   "boundCorrectionStrategy", "volumeCheck", "clast", "skewed-tiles"});
+			  {"gen-trahrhe", "trahrhe-use-dichotomy", "bound-compute-method", "types", "boundCorrectionStrategy",
+			   "volumeCheck", "clast", "skewed-tiles"});
 	for (auto &[key, val] : j.items()) {
 		if (key == "uuid") {
 			continue;
 		}
 		if (key == "gen-trahrhe") {
 			pass->gen_trahrhe = getBool(uuid, key, val);
-			continue;
-		}
-		if (key == "trahrhe-mask") {
-			logger->warn("Trahrhe-mask is deprecated. Use "
-						 "trahrhe-use-dichotomy"
-						 "attribute instead.");
 			continue;
 		}
 		if (key == "trahrhe-use-dichotomy") {
@@ -85,11 +79,6 @@ std::unique_ptr<pesto::pass::IPass> ClastParamTilingPB::build(PassManagerBuilder
 		if (key == "skewed-tiles") {
 			std::string valStr = getEnum(uuid, key, val, {"error", "scheduled"});
 			pass->setSkewedTilesPolicy(valStr == "scheduled" ? SkewedTilesPolicy::SCHEDULED : SkewedTilesPolicy::ERROR);
-			continue;
-		}
-		if (key == "pluto") {
-			logger->warn("Pluto pass is deprecated. You should call a pluto "
-						 "pass before the param-tiling pass instead.");
 			continue;
 		}
 		if (key == "boundCorrectionStrategy") {
