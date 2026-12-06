@@ -708,73 +708,85 @@ void TpzTilingPass::insertOuterForLoop(Bundle &bundle, std::vector<ptile::ClastT
 			cloog_domain_universe(cloogOptions->state, cloog_domain_dimension(clastTilingPairs[1].innerFor->domain));
 
 	// Statements in the gap body that carry no point-loop iterator (cholesky's
-	// diagonal sqrt) belong to no zt2 slice as written: each slice would
-	// re-execute them. Their scattering still fixes their point coordinate
-	// (t2 = t1 / 2 for the sqrt), so keep them in place, guarded to run only in
-	// the tile and front whose [_tpzlb, _tpzub] holds that coordinate. They then
-	// run once, in schedule order. Emitting them after both fronts instead is
-	// wrong as soon as a slice holds several gap values: S2 at t1 = 2i + 1 reads
-	// the sqrt of t1 = 2i in the same slice. That remains the fallback when the
+	// diagonal sqrt after the point loop, trisolv's initialization before it)
+	// belong to no zt2 slice as written: each slice would re-execute them. Their
+	// scattering still fixes their point coordinate (t2 = t1 / 2 for the sqrt),
+	// so keep them in place, guarded to run only in the tile and front whose
+	// [_tpzlb, _tpzub] holds that coordinate. They then run once, in schedule
+	// order. Emitting them after both fronts instead is wrong as soon as a slice
+	// holds several gap values: S2 at t1 = 2i + 1 reads the sqrt of t1 = 2i in
+	// the same slice. That remains the fallback for a trailing group whose
 	// coordinate is not a single affine function of the gap iterator.
 	{
 		struct clast_for *gap = clastTilingPairs[0].innerFor;
 		struct clast_for *point = clastTilingPairs[1].innerFor;
 		const char *pit = point->iterator;
-		struct clast_stmt *prev = nullptr;
-		struct clast_stmt *tail = nullptr;
-		for (struct clast_stmt *s = gap->body; s != NULL; prev = s, s = s->next) {
-			// A guard wrapping the point loop still carries the front: fdtd-2d
-			// emits one per statement domain. Only a sibling that carries the
-			// point iterator nowhere is a diagonal tail.
-			if (!containsReductionLoop(s, pit)) {
-				tail = s;
-				break;
-			}
-		}
 
+		// A guard wrapping the point loop still carries the front: fdtd-2d
+		// emits one per statement domain. Only a sibling that carries the point
+		// iterator nowhere has to be placed by its coordinate.
+		std::vector<struct clast_stmt *> loose;
 		std::vector<std::string> pointExprs;
-		bool guardable = tail != nullptr && gap->iterator != nullptr;
-		for (struct clast_stmt *s = tail; guardable && s != NULL; s = s->next) {
+		bool guardable = gap->iterator != nullptr;
+		struct clast_stmt *prev = nullptr; // last sibling that holds the point loop
+		struct clast_stmt *tail = nullptr; // first of the trailing point-free siblings
+		for (struct clast_stmt *s = gap->body; s != NULL; s = s->next) {
 			if (containsReductionLoop(s, pit)) {
-				guardable = false;
-				break;
+				prev = s;
+				tail = nullptr;
+				continue;
 			}
-			std::string e = this->tailPointExpr(*clastIR, s, gap->iterator);
-			if (e.empty())
-				guardable = false;
-			else
-				pointExprs.push_back(e);
+			if (!tail)
+				tail = s;
+			loose.push_back(s);
+			std::string e = guardable ? this->tailPointExpr(*clastIR, s, gap->iterator) : "";
+			guardable = guardable && !e.empty();
+			pointExprs.push_back(e);
 		}
 
-		if (guardable) {
+		if (!loose.empty() && guardable) {
+			struct clast_stmt **link = &gap->body;
 			size_t k = 0;
-			struct clast_stmt **link = prev ? &prev->next : &gap->body;
-			for (struct clast_stmt *s = tail; s != NULL; ++k) {
+			for (struct clast_stmt *s = gap->body; s != NULL;) {
 				struct clast_stmt *next = s->next;
-				this->stringKeepAlive.push_back(std::make_unique<std::string>(pointExprs[k]));
-				const char *e = this->stringKeepAlive.back()->c_str();
-				struct clast_guard *g = new_clast_guard(2);
-				g->eq[0].LHS = &(new_clast_name(e)->expr);
-				g->eq[0].RHS = &(new_clast_name("_tpzlb")->expr);
-				g->eq[0].sign = 1;
-				g->eq[1].LHS = &(new_clast_name(e)->expr);
-				g->eq[1].RHS = &(new_clast_name("_tpzub")->expr);
-				g->eq[1].sign = -1;
-				s->next = nullptr;
-				g->then = s;
-				*link = &g->stmt;
-				link = &g->stmt.next;
+				if (k < loose.size() && s == loose[k]) {
+					this->stringKeepAlive.push_back(std::make_unique<std::string>(pointExprs[k]));
+					const char *e = this->stringKeepAlive.back()->c_str();
+					struct clast_guard *g = new_clast_guard(2);
+					g->eq[0].LHS = &(new_clast_name(e)->expr);
+					g->eq[0].RHS = &(new_clast_name("_tpzlb")->expr);
+					g->eq[0].sign = 1;
+					g->eq[1].LHS = &(new_clast_name(e)->expr);
+					g->eq[1].RHS = &(new_clast_name("_tpzub")->expr);
+					g->eq[1].sign = -1;
+					s->next = nullptr;
+					g->then = s;
+					*link = &g->stmt;
+					link = &g->stmt.next;
+					++k;
+				} else {
+					*link = s;
+					link = &s->next;
+				}
 				s = next;
 			}
 			*link = nullptr;
-			logger->debug("diagonal tail: {} statement(s) guarded on their point coordinate", k);
-		} else if (tail) {
+			logger->debug("point-free statements: {} guarded on their point coordinate", k);
+		} else if (!loose.empty() && tail && loose.front() == tail) {
+			// All of them follow the point loops: run them after both fronts.
 			this->diagTail_ = tail;
 			if (prev)
 				prev->next = nullptr;
 			else
 				gap->body = nullptr;
 			logger->debug("diagonal tail: detached");
+		} else if (!loose.empty()) {
+			// One runs before a point loop, at a coordinate that is not a single
+			// affine function of the gap iterator: no slice can hold it.
+			logger->error("Trapezoidal tiling cannot be performed on this scop: a statement outside the point "
+						  "loop has no single point coordinate");
+			throw std::runtime_error("Trapezoidal tiling cannot be performed on this scop: a statement outside "
+									 "the point loop has no single point coordinate");
 		} else {
 			logger->debug("diagonal tail: none found");
 		}
