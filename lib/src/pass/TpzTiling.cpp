@@ -895,9 +895,22 @@ void TpzTilingPass::codegen(Bundle &bundle, std::vector<pesto::pass::ptile::Clas
 	auto &varDeclData = bundle.metadata.get<pesto::bundle::metadata::VarDecl>();
 
 	macroData.nonProcessedList.push_back("#include <omp.h>");
-	macroData.nonProcessedList.push_back("#include \"maxcut.h\"");
 
-	{
+	// The gap loop can have a stride (2 for diamond tiling), and max_cut_volume
+	// expects the band height in index values, not in effective iterations.
+	long gapStride = 1;
+	if (!clastTilingPairs.empty() && clastTilingPairs[0].innerFor) {
+		long s = mpz_get_si(clastTilingPairs[0].innerFor->stride);
+		if (s > 0)
+			gapStride = s;
+	}
+
+	if (this->maxcutSource_ == MaxcutSource::Trahrhe) {
+		const std::string maxcutHeader = this->generateMaxcutHeader(bundle, innerDomain);
+		macroData.nonProcessedList.push_back("#include \"" + maxcutHeader + "\"");
+	} else {
+		macroData.nonProcessedList.push_back("#include \"maxcut.h\"");
+
 		isl_printer *dp = isl_printer_to_str(this->ctx);
 		// pour le commentaire gen_maxcut : domaine sans nom de tuple
 		isl_set *domainForComment = isl_set_copy(innerDomain);
@@ -910,14 +923,6 @@ void TpzTilingPass::codegen(Bundle &bundle, std::vector<pesto::pass::ptile::Clas
 		free(dstr);
 		isl_printer_free(dp);
 
-		// The gap loop can have a stride (2 for diamond tiling), and gen_maxcut
-		// expects the band height in index values, not in effective iterations.
-		long gapStride = 1;
-		if (!clastTilingPairs.empty() && clastTilingPairs[0].innerFor) {
-			long s = mpz_get_si(clastTilingPairs[0].innerFor->stride);
-			if (s > 0)
-				gapStride = s;
-		}
 		std::string tArg = (gapStride == 1) ? std::string("$DIV0") : ("$((DIV0 * " + std::to_string(gapStride) + "))");
 
 		// Minimum de la premiere dimension. gen_maxcut le calcule par lexmin mais
@@ -1106,8 +1111,22 @@ void TpzTilingPass::codegen(Bundle &bundle, std::vector<pesto::pass::ptile::Clas
 			// spans DIV0-1 columns and trips the width guard. One point more is
 			// enough to push the inverse past the DIV0-th column.
 			std::string bandIter = clastTilingPairs[0].outerFor->iterator;
+			// The script's maxcut.h is built for one domain instance and one
+			// DIV0: it only takes the band. Trahrhe's takes the parameters and
+			// the band height too.
+			std::string maxcutArgs;
+			if (this->maxcutSource_ == MaxcutSource::Trahrhe) {
+				for (isl_size i = 0; i < npar; ++i) {
+					maxcutArgs += isl_set_get_dim_name(innerDomain, isl_dim_param, i);
+					maxcutArgs += ", ";
+				}
+				maxcutArgs +=
+					bandIter + ", " + (gapStride == 1 ? std::string("DIV0") : "(DIV0) * " + std::to_string(gapStride));
+			} else {
+				maxcutArgs = bandIter;
+			}
 			stmtStr += nameHelper.targetVolName() + " = max(" + nameHelper.pcMaxName() + " / " + nameHelper.divName() +
-					   ", max_cut_volume(" + bandIter + ") + 1);";
+					   ", max_cut_volume(" + maxcutArgs + ") + 1);";
 			stmtStr += nameHelper.outerForUBName() + " = max(floord(" + nameHelper.pcMaxName() + ", " +
 					   nameHelper.targetVolName() + "), 1) - 1;";
 
@@ -1755,6 +1774,43 @@ void TpzTilingPass::generateTrahrheHeaders(pesto::Bundle &bundle, isl_set *inner
 
 	trahrhe_expr_list_free(trahrhe_expr_list);
 	trahrhe_context_free(trahrhe_ctx);
+}
+
+std::string TpzTilingPass::generateMaxcutHeader(pesto::Bundle &bundle, isl_set *innerDomain) {
+	std::filesystem::path outputDir = ".";
+	std::string filename = "header.";
+	if (bundle.metadata.has<pesto::bundle::metadata::FileInfo>()) {
+		auto &fileinfo = bundle.metadata.get<pesto::bundle::metadata::FileInfo>();
+		filename = fileinfo.output.stem().string() + ".";
+		if (fileinfo.output.has_parent_path()) {
+			outputDir = fileinfo.output.parent_path();
+		}
+	}
+	const std::string headerFilename = filename + "maxcut.h";
+	const std::string headerPath = (outputDir / headerFilename).string();
+
+	// Slices along dim 0 (the band dimension), windows along dim 1 (the gap one),
+	// as in gen_maxcut.py.
+	trahrhe_context_t *trahrheCtx = trahrhe_context_alloc();
+	trahrhe_context_set_verbosity(trahrheCtx, TRAHRHE_VERBOSITY_ERROR);
+	trahrhe_context_set_input_domain(trahrheCtx, isl_set_copy(innerDomain));
+
+	FILE *fp = fopen(headerPath.c_str(), "w");
+	if (fp == nullptr) {
+		trahrhe_context_free(trahrheCtx);
+		logger->error("Could not open the maxcut header {}", headerPath);
+		throw std::runtime_error("Could not open the maxcut header " + headerPath);
+	}
+	logger->info("Generating maxcut header: {}", headerFilename);
+	int rc = trahrhe_generate_maxcut_header(trahrheCtx, fp, "max_cut_volume");
+	if (fclose(fp) != 0)
+		rc = -1;
+	trahrhe_context_free(trahrheCtx);
+	if (rc != 0) {
+		logger->error("Could not generate the maxcut header {}", headerPath);
+		throw std::runtime_error("Could not generate the maxcut header " + headerPath);
+	}
+	return headerFilename;
 }
 
 void TpzTilingPass::insertInnerLoopBounds(std::vector<ptile::ClastTilingPair> &clastTilingPairs) {

@@ -89,6 +89,18 @@ class TpzTilingPass : public IPass {
 		this->reductionExtent_ = v;
 	}
 
+	/**
+	 * Where max_cut_volume() comes from.
+	 * Script:  the generated code includes "maxcut.h", to build with
+	 *          utilities/gen_maxcut.py for each DIV0 (command in a comment).
+	 * Trahrhe: the pass writes <output>.maxcut.h with Trahrhe, exact and valid
+	 *          for every DIV0 and every parameter value.
+	 */
+	enum class MaxcutSource { Script, Trahrhe };
+	void setMaxcutSource(MaxcutSource v) {
+		this->maxcutSource_ = v;
+	}
+
 	/** Clast generation used before tiling (preset with optFirstLevel=-1, optLastLevel=1). */
 	GenClastPass &getGenClastPass() {
 		return *this->genClastPass;
@@ -118,6 +130,9 @@ class TpzTilingPass : public IPass {
 
 	void generateTrahrheHeaders(pesto::Bundle &bundle, isl_set *innerDomain);
 
+	/** Writes <output>.maxcut.h (max_cut_volume) with Trahrhe and returns its file name. Throws on failure. */
+	std::string generateMaxcutHeader(pesto::Bundle &bundle, isl_set *innerDomain);
+
 	void codegen(Bundle &bundle, std::vector<ptile::ClastTilingPair> &clastTilingPairs, isl_set *innerDomain,
 				 pesto::maths::Vec2i slope);
 
@@ -146,6 +161,8 @@ class TpzTilingPass : public IPass {
 	bool tileReduction_ = true;
 
 	ReductionExtent reductionExtent_ = ReductionExtent::Auto;
+
+	MaxcutSource maxcutSource_ = MaxcutSource::Script;
 
 	bool isCanonicalLayout(__isl_keep isl_union_set *deltas, __isl_keep isl_union_map *schedules);
 

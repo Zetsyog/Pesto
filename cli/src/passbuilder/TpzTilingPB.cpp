@@ -41,6 +41,10 @@ std::unique_ptr<pesto::pass::IPass> TpzTilingPB::build(PassManagerBuilder &build
 			} else {
 				pass->setReductionExtent(TpzTilingPass::ReductionExtent::Wide);
 			}
+		} else if (key == "maxcut") {
+			const std::string v = getEnum(getID(), key, val, {"script", "trahrhe"});
+			pass->setMaxcutSource(v == "trahrhe" ? TpzTilingPass::MaxcutSource::Trahrhe
+												 : TpzTilingPass::MaxcutSource::Script);
 		} else if (key == "clast") {
 			if (!val.is_object()) {
 				configError(getID(), "option 'clast' must be a JSON object");
@@ -54,7 +58,7 @@ std::unique_ptr<pesto::pass::IPass> TpzTilingPB::build(PassManagerBuilder &build
 			static_cast<GenClastPB &>(clastPB->get()).configure(pass->getGenClastPass(), val);
 		} else {
 			checkKeys(getID(), j,
-					  {"useMinVolume", "reductionTileAboveGap", "tileReduction", "reductionExtent", "clast"});
+					  {"useMinVolume", "reductionTileAboveGap", "tileReduction", "reductionExtent", "maxcut", "clast"});
 		}
 	}
 
