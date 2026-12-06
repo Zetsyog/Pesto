@@ -62,16 +62,17 @@ generates is not covered by these guarantees.
 
 Next to the output file `<dir>/<stem>.c`, depending on the passes:
 
-| File                                  | Written by                       | Contents                                    |
-| ------------------------------------- | -------------------------------- | ------------------------------------------- |
-| `<stem>.trahrhe.<n>.h`                | `param-tiling` (`gen-trahrhe`)   | tile bound functions, one header per domain |
-| `<stem>.trahrhe.schedule.n0.h`        | `param-tiling`, scheduled tiling | run-time tile scheduler (experimental)      |
-| `<stem>.trahrhe.n0.h`                 | `isl-tpz-tiling`                 | trapezoid bound functions                   |
+| File                           | Written by                              | Contents                                    |
+| ------------------------------ | --------------------------------------- | ------------------------------------------- |
+| `<stem>.trahrhe.<n>.h`         | `param-tiling` (`gen-trahrhe`)          | tile bound functions, one header per domain |
+| `<stem>.trahrhe.schedule.n0.h` | `param-tiling`, scheduled tiling        | run-time tile scheduler (experimental)      |
+| `<stem>.trahrhe.n0.h`          | `isl-tpz-tiling`                        | trapezoid bound functions                   |
+| `<stem>.maxcut.h`              | `isl-tpz-tiling`, `"maxcut": "trahrhe"` | `max_cut_volume()`                          |
 
-The generated C includes these headers. With `isl-tpz-tiling` it also includes
-`maxcut.h`, which pesto does not write. A comment in the generated code gives
-the `utilities/gen_maxcut.py` command that produces it for given parameter
-values.
+The generated C includes these headers. With `isl-tpz-tiling` and the default
+`"maxcut": "script"`, it also includes `maxcut.h`, which pesto does not write. A
+comment in the generated code gives the `utilities/gen_maxcut.py` command that
+produces it for given parameter values.
 
 Tile sizes are set at compile time with the macros `DIV0`, `DIV1`, ... (one per
 tiled level, default 8): `gcc -DDIV0=16 -DDIV1=32 ...`. Parallel code uses

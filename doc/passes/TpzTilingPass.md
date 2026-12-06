@@ -11,12 +11,32 @@ Trapezoidal tiling (`isl-tpz-tiling`).
             "useMinVolume": false,
             "tileReduction": true,
             "reductionExtent": "auto",
+            "maxcut": "script",
             "clast": { "codegenContext": 0 }
         },
         ...
     ]
 }
 ```
+
+### `maxcut`
+
+Where `max_cut_volume()` comes from. The generated code calls it once per band to
+size the slices: it is the largest number of points in a window of `DIV0`
+columns of the band.
+
+- `"script"` (default): the generated code includes `maxcut.h`, which pesto does
+  not write. A comment gives the `utilities/gen_maxcut.py` command that builds it,
+  for one `DIV0` and, in practice, one set of parameter values. Its value is an
+  upper bound from barvinok, which can be below the true maximum on some domains
+  (with a parity constraint, for example).
+- `"trahrhe"`: pesto writes `<stem>.maxcut.h` next to the output with Trahrhe
+  (`trahrhe_generate_maxcut_header()`) and includes it. The function takes the
+  parameters, the band and the band height (`DIV0` times the gap stride), so one
+  header holds for every `DIV0` and every parameter value, without Python or
+  `iscc`. The maximum is exact (a loop over the window positions).
+
+Any other value is an error.
 
 ### `reductionExtent`
 

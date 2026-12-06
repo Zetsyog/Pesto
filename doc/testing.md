@@ -256,6 +256,10 @@ stderr) is removed from dumps before comparison.
 
 ### Trapezoidal tiling and `maxcut.h`
 
+With the TpzTiling option `"maxcut": "trahrhe"`, pesto writes
+`generated.maxcut.h` itself and the harness has nothing to generate: the steps
+below only apply to the default `"maxcut": "script"`.
+
 TpzTiling output includes `maxcut.h` and documents, in a comment, the
 `gen_maxcut.py` command that produces it. For each instance and `DIV0`, the
 harness:

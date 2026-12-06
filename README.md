@@ -275,7 +275,9 @@ original and the transformed kernel are compiled with the same flags (ASan/UBSan
 For trapezoidal tiling the harness generates `maxcut.h` with
 `utilities/gen_maxcut.py` (needs Python 3, `sympy`, and barvinok's `iscc`, which
 the build provides as `build/bin/iscc`), from the command emitted in the generated source, with the
-parameters bound to the instance being run.
+parameters bound to the instance being run. With the TpzTiling option `"maxcut": "trahrhe"`
+(see [doc/passes/TpzTilingPass.md](doc/passes/TpzTilingPass.md)), pesto writes the header itself
+and the script is not needed.
 
 Pipelines live in `test/regression/pipelines/`; `handtuned` is the hand-tuned
 configuration in `test/regression/pipelines/handtuned/{polybench,npdp}/<kernel>.json`.

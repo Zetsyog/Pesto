@@ -476,7 +476,8 @@ class Bench:
         self.prepare()
         generated = self.transform()
         param_tiled = "DIV0" in generated
-        # TpzTiling leaves the max_cut_volume() helper to gen_maxcut.py.
+        # TpzTiling leaves the max_cut_volume() helper to gen_maxcut.py, unless
+        # its "maxcut": "trahrhe" option wrote <output>.maxcut.h itself.
         maxcut = None
         if '#include "maxcut.h"' in generated:
             maxcut = Maxcut.parse(self.case, generated)
@@ -484,7 +485,7 @@ class Bench:
         dividers: list[Variant] = [("standard", [])]
         if param_tiled:
             dividers = PARAM_DIVIDERS
-        if maxcut:
+        if "max_cut_volume(" in generated:
             dividers = TPZ_DIVIDERS
         for variant in self.variants:
             self.check_variant(variant, dividers, generated, maxcut)
