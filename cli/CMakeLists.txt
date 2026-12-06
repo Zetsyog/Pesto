@@ -22,7 +22,6 @@ set(PESTOBIN_SOURCES
     src/passbuilder/CloogCodegenPB.cpp
     src/passbuilder/DumpOsl.cpp
     src/passbuilder/GenClastPB.cpp
-    src/passbuilder/IslPB.cpp
     src/passbuilder/MatchCriteriaPB.cpp
     src/passbuilder/PMBuilder.cpp
     src/passbuilder/ParamContextPB.cpp

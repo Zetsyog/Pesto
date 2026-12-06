@@ -16,7 +16,6 @@
 #include <pesto/passbuilder/CloogCodegenPB.hpp>
 #include <pesto/passbuilder/DumpOsl.hpp>
 #include <pesto/passbuilder/GenClastPB.hpp>
-#include <pesto/passbuilder/IslPB.hpp>
 #include <pesto/passbuilder/MatchCriteriaPB.hpp>
 #include <pesto/passbuilder/ParamContextPB.hpp>
 #include <pesto/passbuilder/PlutoPB.hpp>
@@ -43,7 +42,6 @@ std::unique_ptr<PassManagerBuilder> PassManagerBuilder::createDefault() {
 	pm->registerPassBuilder(MatchCriteriaPB::getID(), std::make_unique<MatchCriteriaPB>());
 	pm->registerPassBuilder(ClastCustomVecPragmaPB::getID(), std::make_unique<ClastCustomVecPragmaPB>());
 	pm->registerPassBuilder(OslDumpPB::getID(), std::make_unique<OslDumpPB>());
-	pm->registerPassBuilder(IslPB::getID(), std::make_unique<IslPB>());
 	pm->registerPassBuilder(TpzTilingPB::getID(), std::make_unique<TpzTilingPB>());
 	pm->registerPassBuilder(SkewPB::getID(), std::make_unique<SkewPB>());
 

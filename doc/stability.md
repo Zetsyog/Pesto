@@ -50,7 +50,7 @@ A signal (crash, abort) is always a bug: please report it.
 - The top-level object holds a single key, `passes`: an array of pass objects.
 - Each pass object has a `uuid` and that pass's options.
 - The pass uuids and options documented in [passes.md](passes.md) and
-  [passes/](passes/), with their defaults. `dev-isl` is excluded (see below).
+  [passes/](passes/), with their defaults.
 - Validation: unknown keys, wrong types and unknown enum values are errors.
   Later versions may accept new keys and values. They will not start ignoring
   keys that are rejected today.
@@ -86,7 +86,6 @@ of the promise. Only its behavior and the interface above are.
 
 - **The C++ library** (`lib/`, headers in `lib/include/pesto/`). It is not
   installed by `cmake --install`, and its API can change in any release.
-- **`dev-isl`**: an experimental pass.
 - **Log messages**: their wording, levels and format. Use the exit status
   instead of parsing stderr.
 - **The test harness and the scripts in `utilities/`** (except the

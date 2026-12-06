@@ -54,7 +54,6 @@
 */
 #include <pesto/pass/CloogCodegen.hpp>
 #include <pesto/pass/DumpOsl.hpp>
-#include <pesto/pass/IslTest.hpp>
 #include <pesto/pass/MatchCriteria.hpp>
 #include <pesto/pass/ParamContext.hpp>
 #include <pesto/pass/Pluto.hpp>

@@ -32,7 +32,6 @@ set(PESTO_SOURCES
     src/pass/CustomVecPragma.cpp
     src/pass/DumpOsl.cpp
     src/pass/GenClast.cpp
-    src/pass/IslTest.cpp
     src/pass/MatchCriteria.cpp
     src/pass/ParamContext.cpp
     src/pass/ParamTiling.cpp

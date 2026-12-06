@@ -52,7 +52,6 @@ So a pipeline starts with OpenScop passes and ends with `codegen-cloog`.
 | `isl-tpz-tiling`          | OpenScop → Clast    | Trapezoidal tiling                                       | [TpzTilingPass](passes/TpzTilingPass.md)           |
 | `clast-custom-vec-pragma` | Clast → Clast       | Put a pragma on vectorizable loops                       | [CustomVecPragmaPass](passes/CustomVecPragmaPass.md) |
 | `codegen-cloog`           | OpenScop or Clast   | Generate the C code                                      | [CloogCodegenPass](passes/CloogCodegenPass.md)     |
-| `dev-isl`                 | OpenScop → OpenScop | Experimental, not part of the stable interface           | [IslPass](passes/IslPass.md)                       |
 
 Example pipelines are in
 [utilities/configuration_examples/](../utilities/configuration_examples/) and
