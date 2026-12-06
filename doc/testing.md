@@ -422,8 +422,8 @@ Pesto (every failure is a clean error with exit 1; no case crashes):
 - TpzTiling rejects every kernel but the stencils, symm, lu, and cholesky
   ("Trapezoidal tiling cannot be performed on this scop"), as expected: several
   top-level loops (2mm, bicg, gemm, gesummv, syrk, syr2k), or dependences
-  outside the `(1,0)`-`(1,1)` cone (mvt, nussinov, trisolv, ...). NPDP kernels
-  need the skew of their hand-tuned configuration first.
+  outside the `(1,0)`-`(1,1)` cone (mvt, nussinov, trisolv, ...). trisolv and
+  the NPDP kernels need the skew of their hand-tuned configuration first.
 - NPDP mcc (algebraic, hybrid): param-tiling's "Applying tiling" step exceeds
   300 s. trahrhe v7.0.0 fixed the earlier crash (`add_union` in `legacy/math.c`
   split `exists (e0 : ...)` constraints at the `:`).
@@ -432,9 +432,6 @@ Pesto (every failure is a clean error with exit 1; no case crashes):
 
 Configurations and sources:
 
-- PolyBench trisolv (`handtuned`): "skew: failed to skew a statement
-  scattering"; the hand-tuned skew names `j`, which is not an iterator of every
-  statement of the upstream source.
 - PolyBench adi: clan cannot parse `(DATA_TYPE)_PB_N` (line 81), so every
   pipeline fails, `pluto` included.
 - NPDP sw3d: the sequential baseline takes more than 300 s at size 500, so
@@ -458,6 +455,12 @@ Solved since the 2026-11-30 probe:
   skewed-tile rejections (see above), not fixes of the tile bounds.
 - NPDP mcc no longer crashes trahrhe (v7.0.0).
 - PolyBench trisolv (`tpz`) no longer aborts: it is a clean rejection.
+- PolyBench trisolv (`handtuned`) passes and is tested. The skew pass now
+  gives the statements around the `j` loop a value of `j` (`substitute`, or
+  inferred with a warning) and moves them into that loop; TpzTiling guards
+  every statement outside the point loop on its point coordinate, not only a
+  trailing group (a leading one was detached with the point loop, which left
+  the tiles empty).
 - NPDP mea passes `default` and `pluto-like` on the medium dataset; its baseline
   timed out only at size 1000.
 

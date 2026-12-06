@@ -76,7 +76,16 @@ The pass fails with "Trapezoidal tiling cannot be performed on this scop" when:
 - the dependence distances, projected on the two tiled dimensions, leave the
   `(1,0)`-`(1,1)` cone (for example a reduction along the inner dimension, as in
   PolyBench mvt or gemm after Pluto);
-- there is no loop to tile.
+- there is no loop to tile;
+- a statement outside the point loop (before or after it in the gap loop) has
+  no single point coordinate as a function of the gap iterator, and is not
+  after every point loop.
+
+A kernel whose dependences leave the cone may fit it after a
+[skew](SkewPass.md): PolyBench trisolv's reduction along `j` does with
+`x = i + j, y = j`. Statements outside the point loop, such as trisolv's
+initialization and division, run in the tile that holds their point
+coordinate.
 
 Any other key, a value of the wrong type, or an unknown `reductionExtent` value
 is rejected with an error that names it.

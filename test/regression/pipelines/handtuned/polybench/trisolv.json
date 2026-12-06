@@ -15,6 +15,11 @@
             "transform": [
                 "x = i + j",
                 "y = j"
+            ],
+            "substitute": [
+                { "j": "0" },
+                {},
+                { "j": "i" }
             ]
         },
         {

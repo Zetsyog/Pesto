@@ -48,7 +48,7 @@ polybench  linear-algebra/blas/symm            default pluto-like tpz  handtuned
 polybench  linear-algebra/solvers/lu           default pluto-like tpz  handtuned   pluto
 polybench  linear-algebra/solvers/cholesky     default pluto-like tpz  handtuned   pluto
 polybench  medley/nussinov                     default pluto-like      handtuned   # tpz not supported, pluto is incorrect
-polybench  linear-algebra/solvers/trisolv      default pluto-like                  pluto # tpz and handtuned needs patch to work
+polybench  linear-algebra/solvers/trisolv      default pluto-like      handtuned   pluto # tpz: the j reduction leaves the cone without the hand-tuned skew
 
 # PolyBench, not pesto-compatible so far.
 polybench  medley/floyd-warshall               -

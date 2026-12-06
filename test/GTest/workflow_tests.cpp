@@ -102,6 +102,35 @@ TEST(SkewPass, AcceptsTheOpenScopIRIdentifier) {
 	EXPECT_EQ(pass.outputIR(), pesto::ir::OpenScopIR::getID());
 }
 
+TEST(SkewTransform, SubstitutesAnAbsentIterator) {
+	using pesto::pass::SkewTransform;
+	auto x = SkewTransform::parseLine("x = i + 2*j - 1");
+	auto j = SkewTransform::parseLine("j = i - N + 3");
+	auto t = SkewTransform::substitute(x, {{"j", j}});
+	EXPECT_EQ(t.name, "x");
+	EXPECT_EQ(t.coeffs, (std::map<std::string, int>{{"N", -2}, {"i", 3}}));
+	EXPECT_EQ(t.constant, 5);
+	EXPECT_EQ(SkewTransform::exprToString(t), "-2*N + 3*i + 5");
+
+	// A term that cancels out disappears; a target without the name is unchanged.
+	auto y =
+		SkewTransform::substitute(SkewTransform::parseLine("y = j - i"), {{"j", SkewTransform::parseLine("j = i")}});
+	EXPECT_TRUE(y.coeffs.empty());
+	EXPECT_EQ(SkewTransform::exprToString(y), "0");
+	auto z = SkewTransform::substitute(SkewTransform::parseLine("z = k"), {{"j", j}});
+	EXPECT_EQ(z.coeffs, (std::map<std::string, int>{{"k", 1}}));
+}
+
+TEST(SkewTransform, AcceptsOneLeadingSign) {
+	using pesto::pass::SkewTransform;
+	auto t = SkewTransform::parseLine("x = -i + N");
+	EXPECT_EQ(t.coeffs, (std::map<std::string, int>{{"N", 1}, {"i", -1}}));
+	EXPECT_EQ(SkewTransform::parseLine("j = -1").constant, -1);
+	EXPECT_THROW(SkewTransform::parseLine("x = - - i"), std::runtime_error);
+	EXPECT_THROW(SkewTransform::parseLine("x = i + - j"), std::runtime_error);
+	EXPECT_THROW(SkewTransform::parseLine("x = -"), std::runtime_error);
+}
+
 TEST(GenClast, RejectsStatementsWithoutBodies) {
 	auto *scop = osl_scop_malloc();
 	scop->statement = osl_statement_malloc();

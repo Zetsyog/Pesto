@@ -83,6 +83,27 @@ def body(args: Args) -> None:
     reject("tpz-split", "several top-level loops|top-level loops, only one can be tiled",
            "--config", "tpz-split.json", "tpz_split.c")
 
+    # skew's "substitute": one entry per statement, only for iterators the
+    # statement lacks; without it, an iterator no sibling loop has is an error.
+    shutil.copyfile(fixtures / "trisolv_like.c", work / "trisolv_like.c")
+    for name, skew, diagnostic in (
+            ("skew-substitute-size", {"substitute": [{"j": "0"}]},
+             "'substitute' has 1 entries, but the scop has 3 statements"),
+            ("skew-substitute-own", {"substitute": [{"i": "0"}, {}, {"j": "i"}]},
+             "has an iterator 'i', it cannot be substituted"),
+            ("skew-substitute-name", {"substitute": [{"j": "q"}, {}, {"j": "i"}]},
+             "'q' is neither one of its iterators nor a parameter"),
+            ("skew-infer", {"transform": ["x = i + q", "y = j"]},
+             "cannot infer a value for 'q'.*no sibling loop iterates on it")):
+        skew_config = {"passes": [
+            {"uuid": "pluto", "options": {"identity": True, "tile": False, "parallel": False,
+                                          "intratileopt": False}},
+            {"uuid": "skew", "transform": ["x = i + j", "y = j"], **skew},
+            {"uuid": "isl-tpz-tiling"},
+            {"uuid": "codegen-cloog"}]}
+        (work / f"{name}.json").write_text(json.dumps(skew_config), encoding="utf-8")
+        reject(name, diagnostic, "--config", f"{name}.json", "trisolv_like.c")
+
     # Pluto skews the tile loops of this stencil. param-tiling only handles that
     # with its experimental run-time scheduled tiling, which is opt-in.
     shutil.copyfile(fixtures / "stencil.c", work / "stencil.c")

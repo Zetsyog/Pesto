@@ -39,6 +39,7 @@ SkewTarget SkewTransform::parseLine(const std::string &line) {
 
 	bool expectTerm = true;
 	bool sawAny = false;
+	bool leadingSign = false;
 	while (i < expr.size()) {
 		skipws();
 		if (i >= expr.size())
@@ -46,8 +47,10 @@ SkewTarget SkewTransform::parseLine(const std::string &line) {
 
 		char c = expr[i];
 		if (c == '+' || c == '-') {
-			if (expectTerm)
+			// A sign is allowed before the first term only ("x = -i + N").
+			if (expectTerm && (sawAny || leadingSign))
 				throw std::runtime_error("skew: unexpected '" + std::string(1, c) + "' in \"" + line + "\"");
+			leadingSign = !sawAny;
 			sign = (c == '-') ? -1 : +1;
 			i++;
 			expectTerm = true;
@@ -110,6 +113,56 @@ SkewTransform SkewTransform::parse(const std::vector<std::string> &lines) {
 	for (const auto &l : lines)
 		tr.targets_.push_back(parseLine(l));
 	return tr;
+}
+
+SkewTarget SkewTransform::substitute(const SkewTarget &t, const std::map<std::string, SkewTarget> &subs) {
+	SkewTarget out;
+	out.name = t.name;
+	out.constant = t.constant;
+	for (const auto &[name, coeff] : t.coeffs) {
+		auto it = subs.find(name);
+		if (it == subs.end()) {
+			out.coeffs[name] += coeff;
+			continue;
+		}
+		for (const auto &[n2, c2] : it->second.coeffs)
+			out.coeffs[n2] += coeff * c2;
+		out.constant += coeff * it->second.constant;
+	}
+	for (auto it = out.coeffs.begin(); it != out.coeffs.end();) {
+		if (it->second == 0)
+			it = out.coeffs.erase(it);
+		else
+			++it;
+	}
+	return out;
+}
+
+std::string SkewTransform::exprToString(const SkewTarget &t) {
+	std::ostringstream os;
+	bool first = true;
+	auto term = [&](int c, const std::string &name) {
+		if (c == 0)
+			return;
+		if (first)
+			os << (c < 0 ? "-" : "");
+		else
+			os << (c < 0 ? " - " : " + ");
+		int a = c < 0 ? -c : c;
+		if (name.empty())
+			os << a;
+		else if (a == 1)
+			os << name;
+		else
+			os << a << "*" << name;
+		first = false;
+	};
+	for (const auto &[name, c] : t.coeffs)
+		term(c, name);
+	term(t.constant, "");
+	if (first)
+		os << "0";
+	return os.str();
 }
 
 std::vector<std::string> SkewTransform::originalIterators() const {

@@ -6,6 +6,7 @@
 #include <isl/ctx.h>
 #include <osl/osl.h>
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -21,7 +22,14 @@ class SkewPass : public pesto::pass::IPass {
 	SkewPass();
 	virtual ~SkewPass();
 
+	// A value for each iterator a statement does not have: name -> affine
+	// expression of the statement's iterators, the parameters and constants.
+	using Substitution = std::map<std::string, SkewTarget>;
+
 	void setTransform(const std::vector<std::string> &lines);
+	// One entry per statement, in scop order. Without it, the pass infers the
+	// iterators a statement lacks (see inferSubstitution) and warns.
+	void setSubstitutions(std::vector<Substitution> subs);
 
 	virtual pesto::Bundle apply(pesto::Bundle &&bundle) override;
 	virtual std::set<std::string> inputIR() const override;
@@ -30,9 +38,16 @@ class SkewPass : public pesto::pass::IPass {
   private:
 	SkewTransform transform_;
 	bool haveTransform_ = false;
+	std::vector<Substitution> substitutions_;
+	bool haveSubstitutions_ = false;
 
-	osl_relation_p skewStatementScattering(isl_ctx *ctx, osl_statement_p stmt,
-										   const std::vector<std::string> &paramNames);
+	osl_relation_p skewStatementScattering(osl_statement_p stmt, const std::vector<std::string> &paramNames,
+										   const Substitution &subs);
+	// Value of `iter` for statement `stmtIdx`, which lacks it: the first value
+	// of the sibling loop on `iter` when the statement runs before that loop,
+	// its exit value (last + 1) when it runs after. Throws when the loop cannot
+	// be found or its bound is not a single affine expression.
+	SkewTarget inferSubstitution(isl_ctx *ctx, osl_scop_p scop, int stmtIdx, const std::string &iter);
 	void checkCone(isl_ctx *ctx, osl_scop_p scop);
 };
 

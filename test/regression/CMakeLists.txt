@@ -46,6 +46,9 @@ foreach(fixture IN ITEMS pointwise triangle)
     pesto_regression(${fixture} algebraic)
 endforeach()
 pesto_regression(guarded_stride codegen)
+# The skew pass infers where trisolv's statements outside the j loop go (no
+# "substitute"), and trapezoidal tiling places them in the tiles.
+pesto_regression(trisolv_like skew-tpz)
 
 add_test(NAME regression-rejections
     COMMAND ${PESTO_TEST_PYTHON} ${PESTO_TEST_HARNESS_DIR}/reject.py --pesto $<TARGET_FILE:pesto-cli>

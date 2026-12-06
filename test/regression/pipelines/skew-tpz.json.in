@@ -1,0 +1,28 @@
+{
+    "passes": [
+        {
+            "uuid": "pluto",
+            "options": {
+                "identity": true,
+                "tile": false,
+                "parallel": false,
+                "intratileopt": false
+            }
+        },
+        {
+            "uuid": "skew",
+            "transform": [
+                "x = i + j",
+                "y = j"
+            ]
+        },
+        {
+            "uuid": "isl-tpz-tiling",
+            "maxcut": "trahrhe"
+        },
+        {
+            "uuid": "codegen-cloog",
+            "optFirstLevel": 8
+        }
+    ]
+}

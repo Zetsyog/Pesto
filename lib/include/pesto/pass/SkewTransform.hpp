@@ -37,6 +37,13 @@ class SkewTransform {
 		return targets_;
 	}
 
+	// Replace every name of `t` that `subs` maps by its expression (whose own
+	// name is ignored). Zero coefficients are dropped.
+	static SkewTarget substitute(const SkewTarget &t, const std::map<std::string, SkewTarget> &subs);
+
+	// "c*a + b - 3": the right-hand side of `t`, for messages.
+	static std::string exprToString(const SkewTarget &t);
+
 	// The ordered list of original iterators referenced anywhere.
 	std::vector<std::string> originalIterators() const;
 
