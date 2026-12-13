@@ -102,8 +102,8 @@ std::unique_ptr<pesto::pass::IPass> ClastParamTilingPB::build(PassManagerBuilder
 			for (auto &[k, v] : val.items()) {
 				if (k == "strategy") {
 					std::string vStr = getEnum(uuid, "volumeCheck.strategy", v,
-											   {"no-check", "check-and-die", "check-and-warn", "no-tile-until-threshold",
-												"dynamic-tile-until-threshold"});
+											   {"no-check", "check-and-die", "check-and-warn",
+												"no-tile-until-threshold", "dynamic-tile-until-threshold"});
 					if (vStr == "no-check") {
 						pass->setVolumeCheckStrategy(ptile::codegen::VolumeCheckStrategy::NO_CHECK);
 					} else if (vStr == "check-and-die") {
@@ -148,7 +148,6 @@ std::unique_ptr<pesto::pass::IPass> ClastParamTilingPB::build(PassManagerBuilder
 			static_cast<GenClastPB &>(clastPB->get()).configure(pass->getGenClastPass(), val);
 			continue;
 		}
-
 	}
 
 	return pass;

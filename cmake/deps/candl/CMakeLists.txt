@@ -18,8 +18,8 @@ configure_file(${src}/include/candl/piplib.h.in ${bin}/include/candl/piplib.h @O
 
 # cmake-format: off
 pesto_dep_sources(sources ${src}/source
-    ddv.c dependence.c isl-wrapper.c label_mapping.c matrix.c options.c piplib-wrapper.c
-    pruning.c scop.c statement.c util.c violation.c
+	ddv.c dependence.c isl-wrapper.c label_mapping.c matrix.c options.c piplib-wrapper.c
+	pruning.c scop.c statement.c util.c violation.c
 )
 # cmake-format: on
 pesto_dep_library(candl ${sources})

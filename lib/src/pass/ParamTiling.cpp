@@ -170,9 +170,10 @@ Bundle pesto::pass::ClastParamTilingPass::apply(Bundle &&bundle) {
 		// legal. That scheduled tiling is an abandoned experiment (barely tested, no
 		// speedup measured): it must be asked for explicitly.
 		if (this->skewedTilesPolicy == SkewedTilesPolicy::ERROR) {
-			std::string msg = "Parameter tiling: the tile loops are skewed. param-tiling only supports this with the "
-							  "experimental run-time scheduled tiling, which is disabled by default. Use isl-tpz-tiling "
-							  "for this kernel, or set \"skewed-tiles\": \"scheduled\" to force it.";
+			std::string msg =
+				"Parameter tiling: the tile loops are skewed. param-tiling only supports this with the "
+				"experimental run-time scheduled tiling, which is disabled by default. Use isl-tpz-tiling "
+				"for this kernel, or set \"skewed-tiles\": \"scheduled\" to force it.";
 			this->logger->error(msg);
 			throw std::runtime_error(msg);
 		}

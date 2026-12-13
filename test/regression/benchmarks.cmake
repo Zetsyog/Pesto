@@ -1,10 +1,10 @@
 # PolyBench/C and NPDP kernels as differential regression tests.
 #
-# * benchmarks.txt lists every kernel and the pipelines tested by ctest (labels
-#   "regression;bench", part of check-regressions).
+# * benchmarks.txt lists every kernel and the pipelines tested by ctest (labels "regression;bench",
+#   part of check-regressions).
 # * check-bench-probe runs every kernel through every pipeline (outside the normal ctest run) and
-#   writes bench-probe/probe-report.md: use it to grow the tested pipelines and to spot tested
-#   pairs that broke.
+#   writes bench-probe/probe-report.md: use it to grow the tested pipelines and to spot tested pairs
+#   that broke.
 # * PESTO_BENCH_DATASET sets the problem sizes of both.
 option(PESTO_ENABLE_BENCH_REGRESSIONS "Run PolyBench and NPDP kernels as regression tests" ON)
 if(NOT PESTO_ENABLE_BENCH_REGRESSIONS)
@@ -17,15 +17,13 @@ FetchContent_Declare(
 	pesto_polybench
 	URL https://downloads.sourceforge.net/project/polybench/polybench-c-4.2.1-beta.tar.gz
 	URL_HASH SHA256=426519ee8443a5f2175de6a3e9328cda8917a5e33053d0e8f59855ab56d689a4
-	SOURCE_SUBDIR do-not-build
-	DOWNLOAD_EXTRACT_TIMESTAMP true
+	SOURCE_SUBDIR do-not-build DOWNLOAD_EXTRACT_TIMESTAMP true
 )
 FetchContent_Declare(
 	pesto_npdp
 	GIT_REPOSITORY https://github.com/Zetsyog/NPDP_Bench.git
 	GIT_TAG f9c9f608532295606b0d322e984581fdd72c5a66
-	SOURCE_SUBDIR do-not-build
-	DOWNLOAD_EXTRACT_TIMESTAMP true
+	SOURCE_SUBDIR do-not-build DOWNLOAD_EXTRACT_TIMESTAMP true
 )
 FetchContent_MakeAvailable(pesto_polybench pesto_npdp)
 if(NOT EXISTS "${pesto_polybench_SOURCE_DIR}/utilities/polybench.c"
@@ -47,7 +45,11 @@ set(PESTO_BENCH_HANDTUNED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/pipelines/handtuned")
 set(PESTO_BENCH_TABLE_FILE "${CMAKE_CURRENT_SOURCE_DIR}/benchmarks.txt")
 file(READ "${PESTO_BENCH_TABLE_FILE}" PESTO_BENCH_TABLE)
 # Re-configure when the table changes.
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${PESTO_BENCH_TABLE_FILE}")
+set_property(
+	DIRECTORY
+	APPEND
+	PROPERTY CMAKE_CONFIGURE_DEPENDS "${PESTO_BENCH_TABLE_FILE}"
+)
 
 # Pipelines probed for every kernel, before handtuned/pluto are added.
 set(PESTO_BENCH_PIPELINES default pluto-like algebraic hybrid tpz)
@@ -60,7 +62,8 @@ set(PESTO_BENCH_DATASET
 set_property(CACHE PESTO_BENCH_DATASET PROPERTY STRINGS ${PESTO_BENCH_DATASETS})
 if(NOT PESTO_BENCH_DATASET IN_LIST PESTO_BENCH_DATASETS)
 	message(FATAL_ERROR "PESTO_BENCH_DATASET='${PESTO_BENCH_DATASET}' is not one of: "
-						"${PESTO_BENCH_DATASETS}")
+						"${PESTO_BENCH_DATASETS}"
+	)
 endif()
 
 set(PESTO_BENCH_POLYCC
@@ -140,8 +143,8 @@ endfunction()
 # "suite|kernel|probed,pipelines|tested,pipelines" strings.
 function(_pesto_bench_rows var)
 	set(rows)
-	# Drop comments before splitting into lines: they may hold ';' or '[', which
-	# CMake lists would take as separators or brackets.
+	# Drop comments before splitting into lines: they may hold ';' or '[', which CMake lists would
+	# take as separators or brackets.
 	string(REGEX REPLACE "#[^\n]*" "" table "${PESTO_BENCH_TABLE}")
 	string(REPLACE "\n" ";" lines "${table}")
 	foreach(line IN LISTS lines)
@@ -153,7 +156,8 @@ function(_pesto_bench_rows var)
 		list(LENGTH fields nfields)
 		if(nfields LESS 3)
 			message(FATAL_ERROR "benchmarks.txt: malformed row '${line}' "
-								"(expected: <suite> <kernel> <tested pipelines...> or -)")
+								"(expected: <suite> <kernel> <tested pipelines...> or -)"
+			)
 		endif()
 		list(POP_FRONT fields suite kernel)
 		if(NOT suite MATCHES "^(polybench|npdp)$")
@@ -172,7 +176,8 @@ function(_pesto_bench_rows var)
 			foreach(pipeline IN LISTS fields)
 				if(NOT pipeline IN_LIST probed)
 					message(FATAL_ERROR "benchmarks.txt: ${suite}/${name}: '${pipeline}' is not "
-										"probed for this kernel (probed: ${probed})")
+										"probed for this kernel (probed: ${probed})"
+					)
 				endif()
 				list(APPEND tested ${pipeline})
 			endforeach()
@@ -186,7 +191,10 @@ function(_pesto_bench_rows var)
 		list(JOIN tested "," tested)
 		list(APPEND rows "${suite}|${kernel}|${probed}|${tested}")
 	endforeach()
-	set(${var} "${rows}" PARENT_SCOPE)
+	set(${var}
+		"${rows}"
+		PARENT_SCOPE
+	)
 endfunction()
 
 # The probe lives in its own ctest directory, so plain `ctest` never runs it.
@@ -236,7 +244,8 @@ add_custom_target(
 		${CMAKE_CTEST_COMMAND} --probe-dir ${PESTO_BENCH_PROBE_DIR} --jobs ${PESTO_BENCH_PROBE_JOBS}
 	DEPENDS pesto-cli
 	USES_TERMINAL
-	COMMENT "Probing every PolyBench/NPDP kernel through every pipeline (${PESTO_BENCH_DATASET} dataset)"
+	COMMENT
+		"Probing every PolyBench/NPDP kernel through every pipeline (${PESTO_BENCH_DATASET} dataset)"
 )
 
 # Register the tested pipelines of every row.

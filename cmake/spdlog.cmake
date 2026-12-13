@@ -9,9 +9,6 @@
 include(FetchContent)
 
 pesto_dep_source_args(spdlog _spdlog_src)
-fetchcontent_declare(
-    spdlog
-    ${_spdlog_src}
-)
+FetchContent_Declare(spdlog ${_spdlog_src})
 
-fetchcontent_makeavailable(spdlog)
+FetchContent_MakeAvailable(spdlog)

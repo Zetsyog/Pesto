@@ -19,13 +19,13 @@ configure_file(${src}/include/polylib/polylib.h.in ${bin}/include/polylib/polyli
 
 # cmake-format: off
 pesto_dep_sources(sources ${src}/source
-    arith/errors.c
-    kernel/errormsg.c kernel/vector.c kernel/matrix.c kernel/polyhedron.c kernel/polyparam.c
-    kernel/param.c kernel/alpha.c
-    ehrhart/ehrhart.c ehrhart/ext_ehrhart.c ehrhart/eval_ehrhart.c ehrhart/homogenization.c
-    ehrhart/ranking.c
-    kernel/matrix_addon.c kernel/matrix_permutations.c kernel/compress_parms.c kernel/SolveDio.c
-    kernel/Lattice.c kernel/Matop.c kernel/NormalForms.c kernel/Zpolyhedron.c
+	arith/errors.c
+	kernel/errormsg.c kernel/vector.c kernel/matrix.c kernel/polyhedron.c kernel/polyparam.c
+	kernel/param.c kernel/alpha.c
+	ehrhart/ehrhart.c ehrhart/ext_ehrhart.c ehrhart/eval_ehrhart.c ehrhart/homogenization.c
+	ehrhart/ranking.c
+	kernel/matrix_addon.c kernel/matrix_permutations.c kernel/compress_parms.c kernel/SolveDio.c
+	kernel/Lattice.c kernel/Matop.c kernel/NormalForms.c kernel/Zpolyhedron.c
 )
 # cmake-format: on
 pesto_dep_library(polylib-gmp ${sources})

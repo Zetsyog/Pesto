@@ -15,12 +15,16 @@ file(CONFIGURE OUTPUT ${bin}/version.h CONTENT "#define PLUTO_VERSION \"${PLUTO_
 
 # cmake-format: off
 pesto_dep_sources(sources ${src}/lib
-    constraints.c constraints_isl.c ddg.c framework.cpp framework-dfp.c gurobi-plugin.c
-    isl_support.c iss.c libpluto_dummy.c math_support.c osl_pluto.c pluto.c plutolib.c
-    polyloop.c post_transform.c program.cpp tile.c tile_size_selection_model.cpp transforms.c
+	constraints.c constraints_isl.c ddg.c framework.cpp framework-dfp.c gurobi-plugin.c
+	isl_support.c iss.c libpluto_dummy.c math_support.c osl_pluto.c pluto.c plutolib.c
+	polyloop.c post_transform.c program.cpp tile.c tile_size_selection_model.cpp transforms.c
 )
 # cmake-format: on
 pesto_dep_library(pluto ${sources})
 target_compile_definitions(pluto PRIVATE LIB_PLUTO SCOPLIB_INT_T_IS_LONGLONG CLOOG_INT_GMP)
-target_include_directories(pluto PUBLIC ${src}/include PRIVATE ${bin} ${src}/lib)
+target_include_directories(
+	pluto
+	PUBLIC ${src}/include
+	PRIVATE ${bin} ${src}/lib
+)
 target_link_libraries(pluto PUBLIC isl osl candl piplib_dp m)

@@ -14,7 +14,8 @@
 
 using namespace pesto;
 
-Options::Options() : configPath_(std::nullopt), readScop_(0), debug_(0), quiet_(0), printUsage_(0), printVersion_(0), indent_(0) {}
+Options::Options()
+	: configPath_(std::nullopt), readScop_(0), debug_(0), quiet_(0), printUsage_(0), printVersion_(0), indent_(0) {}
 
 bool Options::readScop() {
 	return this->readScop_ != 0;

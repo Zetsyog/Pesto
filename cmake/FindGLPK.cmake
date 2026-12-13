@@ -6,7 +6,6 @@
 # Copyright (c) 2024 Clément Rossetti
 #
 
-
 # Find GLPK header and library.
 #
 
@@ -17,31 +16,31 @@
 find_path(GLPK_INCLUDE_DIR glpk.h PATHS /usr/local/include /usr/include)
 
 if(GLPK_INCLUDE_DIR)
-    find_library(
-        GLPK_LIBRARY
-        NAMES libglpk.so libglpk.a
-        PATHS /usr/lib64 /usr/local/lib /usr/lib
-    )
-    if(GLPK_LIBRARY)
-        set(GLPK_LIBRARY_DIR "")
-        get_filename_component(GLPK_LIBRARY_DIRS ${GLPK_LIBRARY} PATH)
-        # Set uncached variables as per standard.
-        set(GLPK_FOUND ON)
-        set(GLPK_INCLUDE_DIRS ${GLPK_INCLUDE_DIR})
-        set(GLPK_LIBRARIES ${GLPK_LIBRARY})
-    endif(GLPK_LIBRARY)
+	find_library(
+		GLPK_LIBRARY
+		NAMES libglpk.so libglpk.a
+		PATHS /usr/lib64 /usr/local/lib /usr/lib
+	)
+	if(GLPK_LIBRARY)
+		set(GLPK_LIBRARY_DIR "")
+		get_filename_component(GLPK_LIBRARY_DIRS ${GLPK_LIBRARY} PATH)
+		# Set uncached variables as per standard.
+		set(GLPK_FOUND ON)
+		set(GLPK_INCLUDE_DIRS ${GLPK_INCLUDE_DIR})
+		set(GLPK_LIBRARIES ${GLPK_LIBRARY})
+	endif(GLPK_LIBRARY)
 else()
-    message(WARNING "FindGLPK: Could not find glpk.h")
-    set(GLPK_LIBRIARIES "")
-    set(GLPK_INCLUDE_DIRS "")
+	message(WARNING "FindGLPK: Could not find glpk.h")
+	set(GLPK_LIBRIARIES "")
+	set(GLPK_INCLUDE_DIRS "")
 endif(GLPK_INCLUDE_DIR)
 
 if(GLPK_FOUND)
-    if(NOT GLPK_FIND_QUIETLY)
-        message(STATUS "FindGLPK: Found both glpk.h and libglpk.a")
-    endif(NOT GLPK_FIND_QUIETLY)
+	if(NOT GLPK_FIND_QUIETLY)
+		message(STATUS "FindGLPK: Found both glpk.h and libglpk.a")
+	endif(NOT GLPK_FIND_QUIETLY)
 else()
-    if(GLPK_FIND_REQUIRED)
-        message(FATAL_ERROR "FindGLPK: Could not find glpk.h and/or libglpk.a")
-    endif(GLPK_FIND_REQUIRED)
+	if(GLPK_FIND_REQUIRED)
+		message(FATAL_ERROR "FindGLPK: Could not find glpk.h and/or libglpk.a")
+	endif(GLPK_FIND_REQUIRED)
 endif(GLPK_FOUND)

@@ -7,8 +7,8 @@
 
 #include <algorithm>
 #include <fstream>
-#include <vector>
 #include <iostream>
+#include <vector>
 
 #include <pesto/PassBuilder.hpp>
 #include <pesto/passbuilder/ClastCustomVecPragmaPB.hpp>
@@ -84,7 +84,8 @@ std::unique_ptr<pesto::PassManager> PassManagerBuilder::build(std::string path) 
 		for (auto &[key, val] : j.items()) {
 			(void)val;
 			if (key != "passes") {
-				throw std::invalid_argument("Unknown top-level configuration key '" + key + "' (only 'passes' is allowed)");
+				throw std::invalid_argument("Unknown top-level configuration key '" + key +
+											"' (only 'passes' is allowed)");
 			}
 		}
 		if (!j.at("passes").is_array()) {

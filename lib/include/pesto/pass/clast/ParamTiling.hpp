@@ -28,7 +28,7 @@ enum class ParamTilingType { RECTANGULAR, ALGEBRAIC, SCHEDULED, LAST_DIM_RECT };
 
 /** What param-tiling does when Pluto skewed the tile loops. */
 enum class SkewedTilesPolicy {
-	ERROR,     /**< reject the scop (default) */
+	ERROR,	   /**< reject the scop (default) */
 	SCHEDULED, /**< experimental run-time scheduled tiling of the two outermost tiled levels */
 };
 
