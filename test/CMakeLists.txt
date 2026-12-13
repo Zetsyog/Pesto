@@ -33,6 +33,9 @@ add_custom_target(
 	COMMENT "Checking transform, compile, and result comparison workflows"
 )
 
+# The examples/ projects, built as other projects would use pesto (ctest -L consumer).
+add_subdirectory(consumer)
+
 # Performance benchmark repository (pesto-bench). Correctness on PolyBench and NPDP is covered by
 # test/regression/benchmarks.cmake, which fetches its own pinned sources; this checkout only serves
 # the performance scripts.
