@@ -27,10 +27,16 @@ set(_common_args -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER} -DCMAKE_CXX_COMPILER=${C
 				 -DCMAKE_BUILD_TYPE=Release
 )
 # A sanitized libpesto (PESTO_ENABLE_SANITIZERS) needs the sanitizer runtimes in the programs that
-# link the installed package.
+# link the installed package. They are static, as in cmake/compiler_checks.cmake: a dynamic libasan
+# must be the first library loaded, which an LD_PRELOAD in the environment breaks.
 set(_installed_args "")
 if(PESTO_ENABLE_SANITIZERS)
-	set(_installed_args "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address,undefined")
+	if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+		set(_static_runtimes "-static-libsan")
+	else()
+		set(_static_runtimes "-static-libasan -static-libubsan")
+	endif()
+	set(_installed_args "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address,undefined ${_static_runtimes}")
 endif()
 
 # consumer_test(<name> <example> RUN <program> [ARGS <configure args>...] [CHECK <code>]): <code> is
