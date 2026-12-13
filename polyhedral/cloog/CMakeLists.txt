@@ -35,10 +35,7 @@ pesto_dep_sources(sources ${src}/source
 )
 # cmake-format: on
 pesto_dep_library(cloog ${sources} ${bin}/source/version.c)
-target_compile_definitions(cloog PRIVATE OSL_SUPPORT ISL_USING_GMP_VAL=1)
-target_include_directories(
-	cloog
-	PUBLIC ${bin}/include ${src}/include
-	PRIVATE ${bin}
-)
-target_link_libraries(cloog PUBLIC isl osl PkgConfig::GMP)
+target_compile_definitions(pesto_cloog PRIVATE OSL_SUPPORT ISL_USING_GMP_VAL=1)
+pesto_dep_public_headers(cloog ${bin}/include ${src}/include)
+target_include_directories(pesto_cloog PRIVATE ${bin})
+target_link_libraries(pesto_cloog PUBLIC pesto::isl pesto::osl PkgConfig::GMP)

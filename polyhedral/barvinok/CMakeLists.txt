@@ -6,7 +6,7 @@
 # Copyright (c) 2024 Clément Rossetti
 #
 # barvinok library and its iscc calculator, with NTL, zsolve and (when found) cddlib, without GLPK,
-# TOPCOM and pet. iscc is written to ${CMAKE_BINARY_DIR}/bin.
+# TOPCOM and pet. iscc (PESTO_BUILD_ISCC) is written to ${PESTO_ISCC_OUTPUT_DIRECTORY}.
 
 set(src ${PESTO_DEP_SOURCE_DIR})
 set(bin ${CMAKE_CURRENT_BINARY_DIR})
@@ -15,9 +15,6 @@ include(CheckCXXSourceCompiles)
 include(CMakePushCheckState)
 
 find_package(NTL REQUIRED)
-if(NOT NTL_FOUND)
-	message(FATAL_ERROR "NTL library not found. Please install NTL.")
-endif()
 
 # cddlib is optional: barvinok then uses its own basis reduction and sign checks.
 pkg_search_module(CDDLIB IMPORTED_TARGET cddgmp cddlib)
@@ -36,6 +33,8 @@ if(CDDLIB_FOUND)
 	cmake_pop_check_state()
 	set(BARVINOK_HAVE_CDDLIB ${PESTO_BARVINOK_HAVE_CDDLIB})
 endif()
+# The installed package looks for cddlib again when barvinok uses it.
+set_property(GLOBAL PROPERTY PESTO_BARVINOK_HAVE_CDDLIB ${BARVINOK_HAVE_CDDLIB})
 message(STATUS "barvinok: cddlib support ${BARVINOK_HAVE_CDDLIB}")
 
 # barvinok/set.h and barvinok/NTL.h: "broken" variants for C++ libraries whose <set> declares a
@@ -83,8 +82,8 @@ pesto_dep_sources(zsolve_sources ${src}/zsolve
 	varproperties.c vector.c vectorarray.c
 )
 # cmake-format: on
-pesto_dep_library(barvinok-zsolve ${zsolve_sources})
-target_compile_options(barvinok-zsolve PRIVATE -DNDEBUG)
+pesto_dep_library(barvinok_zsolve ${zsolve_sources})
+target_compile_options(pesto_barvinok_zsolve PRIVATE -DNDEBUG)
 
 # cmake-format: off
 pesto_dep_sources(sources ${src}
@@ -105,27 +104,33 @@ if(BARVINOK_HAVE_CDDLIB)
 endif()
 pesto_dep_library(barvinok ${sources})
 # the name trahrhe's own CMake project links to
-add_library(barvinok::barvinok ALIAS barvinok)
-target_include_directories(
-	barvinok
-	PUBLIC ${bin}/include ${NTL_INCLUDE_DIRS}
-	PRIVATE ${bin} ${src}
-)
+add_library(barvinok::barvinok ALIAS pesto_barvinok)
+pesto_dep_public_headers(barvinok ${bin}/include)
+target_include_directories(pesto_barvinok PRIVATE ${bin} ${src})
 target_link_libraries(
-	barvinok
-	PUBLIC isl polylib-gmp ${NTL_LIBRARIES} PkgConfig::GMP
-	PRIVATE barvinok-zsolve
+	pesto_barvinok
+	PUBLIC pesto::isl pesto::polylib NTL::NTL PkgConfig::GMP
+	PRIVATE pesto::barvinok_zsolve
 )
 if(BARVINOK_HAVE_CDDLIB)
-	target_link_libraries(barvinok PUBLIC PkgConfig::CDDLIB)
+	target_link_libraries(pesto_barvinok PUBLIC PkgConfig::CDDLIB)
 endif()
 
-# iscc, used by utilities/gen_maxcut.py and the TPZ benchmark regressions.
+# iscc (target pesto::iscc), used by utilities/gen_maxcut.py and the TPZ benchmark regressions.
+if(NOT PESTO_BUILD_ISCC)
+	return()
+endif()
 pesto_dep_sources(iscc_sources ${src} iscc.c isl_obj_list.c isl_obj_str.c)
-add_executable(iscc ${iscc_sources})
-pesto_dep_settings(iscc)
-target_include_directories(iscc PRIVATE ${bin} ${src})
-target_link_libraries(iscc PRIVATE barvinok)
+add_executable(pesto_iscc ${iscc_sources})
+add_executable(pesto::iscc ALIAS pesto_iscc)
+pesto_dep_settings(pesto_iscc)
+target_include_directories(pesto_iscc PRIVATE ${bin} ${src})
+target_link_libraries(pesto_iscc PRIVATE pesto::barvinok)
 set_target_properties(
-	iscc PROPERTIES LINKER_LANGUAGE CXX RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+	pesto_iscc
+	PROPERTIES OUTPUT_NAME iscc
+			   EXPORT_NAME iscc
+			   LINKER_LANGUAGE CXX
+			   RUNTIME_OUTPUT_DIRECTORY ${PESTO_ISCC_OUTPUT_DIRECTORY}
 )
+set_property(GLOBAL APPEND PROPERTY PESTO_POLYHEDRAL_TARGETS pesto_iscc)

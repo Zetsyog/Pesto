@@ -21,10 +21,7 @@ pesto_dep_sources(sources ${src}/lib
 )
 # cmake-format: on
 pesto_dep_library(pluto ${sources})
-target_compile_definitions(pluto PRIVATE LIB_PLUTO SCOPLIB_INT_T_IS_LONGLONG CLOOG_INT_GMP)
-target_include_directories(
-	pluto
-	PUBLIC ${src}/include
-	PRIVATE ${bin} ${src}/lib
-)
-target_link_libraries(pluto PUBLIC isl osl candl piplib_dp m)
+target_compile_definitions(pesto_pluto PRIVATE LIB_PLUTO SCOPLIB_INT_T_IS_LONGLONG CLOOG_INT_GMP)
+pesto_dep_public_headers(pluto ${src}/include)
+target_include_directories(pesto_pluto PRIVATE ${bin} ${src}/lib)
+target_link_libraries(pesto_pluto PUBLIC pesto::isl pesto::osl pesto::candl pesto::piplib m)

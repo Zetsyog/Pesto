@@ -23,6 +23,6 @@ pesto_dep_sources(sources ${src}/source
 )
 # cmake-format: on
 pesto_dep_library(candl ${sources})
-target_compile_definitions(candl PRIVATE CANDL_LINEAR_VALUE_IS_LONGLONG)
-target_include_directories(candl PUBLIC ${bin}/include ${src}/include)
-target_link_libraries(candl PUBLIC osl piplib_dp)
+target_compile_definitions(pesto_candl PRIVATE CANDL_LINEAR_VALUE_IS_LONGLONG)
+pesto_dep_public_headers(candl ${bin}/include ${src}/include)
+target_link_libraries(pesto_candl PUBLIC pesto::osl pesto::piplib)

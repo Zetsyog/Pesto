@@ -6,8 +6,10 @@ option(PESTO_ENABLE_SANITIZERS
 
 foreach(pesto_checked_target IN ITEMS pesto pesto-cli pesto_gtest)
 	if(NOT TARGET ${pesto_checked_target})
-		continue() # pesto_gtest without PESTO_BUILD_TESTS
+		continue() # not built (PESTO_BUILD_LIB, PESTO_BUILD_CLI, PESTO_BUILD_TESTS)
 	endif()
+	# Warnings for pesto's own code only (not the fetched dependencies, nor a parent project).
+	target_compile_options(${pesto_checked_target} PRIVATE -Wall -Wextra)
 	target_compile_definitions(
 		${pesto_checked_target} PRIVATE $<$<CONFIG:Debug>:_GLIBCXX_ASSERTIONS>
 	)

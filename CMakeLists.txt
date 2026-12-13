@@ -7,17 +7,6 @@
 #
 
 cmake_minimum_required(VERSION 3.28...3.30)
-project(pestoProject LANGUAGES C CXX)
-
-function(dump_cmake_variables)
-	get_cmake_property(_variableNames VARIABLES)
-	list(SORT _variableNames)
-	foreach(_variableName ${_variableNames})
-		if((NOT DEFINED ARGV0) OR _variableName MATCHES ${ARGV0})
-			message(STATUS "${_variableName}=${${_variableName}}")
-		endif()
-	endforeach()
-endfunction()
 
 # Pesto version. It comes from the VERSION file: X.Y.Z, plus a suffix such as -dev between releases.
 # flake.nix and utilities/release/release.sh read the same file.
@@ -40,29 +29,52 @@ set_property(
 	PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION"
 )
 
+project(
+	pesto
+	VERSION ${PESTO_VERSION_MAJOR}.${PESTO_VERSION_MINOR}.${PESTO_VERSION_PATCH}
+	DESCRIPTION "Polyhedral Extensible loop-neST Optimizer"
+	LANGUAGES C CXX
+)
+
 set(PESTO_SOURCE_HEADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/lib/include)
 set(PESTO_BINARY_HEADER_DIR ${CMAKE_CURRENT_BINARY_DIR}/include)
 
-list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake")
+list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
+
+# ##################################################################################################
+# Options (see doc/cmake.md). As a subproject, pesto builds only libpesto and what it needs.
+# ##################################################################################################
+option(PESTO_BUILD_LIB "Build libpesto (OFF: only the polyhedral libraries of polyhedral/)" ON)
+option(PESTO_BUILD_CLI "Build the pesto command" ${PROJECT_IS_TOP_LEVEL})
+option(PESTO_BUILD_TESTS "Configure the test suite (fetches googletest and the benchmark sources)"
+	   ${PROJECT_IS_TOP_LEVEL}
+)
+option(PESTO_INSTALL
+	   "Generate the install rules (pesto command, libraries, headers, CMake packages)"
+	   ${PROJECT_IS_TOP_LEVEL}
+)
+if(PESTO_BUILD_CLI AND NOT PESTO_BUILD_LIB)
+	message(FATAL_ERROR "PESTO_BUILD_CLI needs PESTO_BUILD_LIB")
+endif()
+if(PESTO_BUILD_TESTS AND NOT PESTO_BUILD_CLI)
+	message(FATAL_ERROR "PESTO_BUILD_TESTS needs PESTO_BUILD_CLI")
+endif()
 
 # Default to Release build type
-if(NOT CMAKE_BUILD_TYPE)
+if(PROJECT_IS_TOP_LEVEL
+   AND NOT CMAKE_BUILD_TYPE
+   AND NOT CMAKE_CONFIGURATION_TYPES
+)
 	set(CMAKE_BUILD_TYPE Release)
 endif()
 
-# Set the C standard
+# Language standards of pesto's own code (normal variables: they do not reach a parent project).
 set(CMAKE_C_STANDARD 23)
 set(CMAKE_C_STANDARD_REQUIRED ON)
-set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wall -Wextra")
-
-# Set the C++ standard
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra")
-
-option(PESTO_BUILD_TESTS "Configure the test suite (fetches googletest and the benchmark sources)"
-	   ON
-)
+# Everything built here can go into a consumer's shared library.
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 # Pinned dependency sources (and vendored-archive switch)
 include(cmake/deps.cmake)
@@ -70,62 +82,68 @@ include(cmake/deps.cmake)
 # ##################################################################################################
 # Dependencies
 # ##################################################################################################
-find_package(Git REQUIRED)
 find_package(Doxygen)
 
-# Miscellaneous dependencies
-
-# json
-include(cmake/json.cmake)
-
-# muparser
-include(cmake/muparser.cmake)
-
-# gtest
+if(PESTO_BUILD_LIB)
+	include(cmake/muparser.cmake)
+	include(cmake/spdlog.cmake)
+endif()
+if(PESTO_BUILD_CLI)
+	include(cmake/json.cmake)
+endif()
 if(PESTO_BUILD_TESTS)
 	include(cmake/gtest.cmake)
 endif()
 
-# spdlog
-include(cmake/spdlog.cmake)
-
-# Polyhedral libraries, built from their pinned sources by cmake/deps/<name>/ (in dependency order)
-foreach(
-	dep IN
-	ITEMS piplib
-		  osl
-		  isl
-		  polylib
-		  candl
-		  clan
-		  cloog
-		  pluto
-		  barvinok
-)
-	pesto_add_dep(${dep})
-endforeach()
-
-# trahrhe is built by its own CMake project: the library only, against the barvinok above
-# (barvinok::barvinok), and without its install rules.
-set(BUILD_CLI OFF)
-set(TRAHRHE_BUILD_TESTS OFF)
-set(TRAHRHE_INSTALL OFF)
-pesto_add_cmake_dep(trahrhe)
+# Polyhedral libraries (polyhedral/, the pesto-polyhedral project): what libpesto and the CLI need,
+# plus PESTO_POLYHEDRAL_LIBS (everything when pesto is the top-level project).
+set(PESTO_POLYHEDRAL_REQUIRED "")
+if(PESTO_BUILD_LIB)
+	list(
+		APPEND
+		PESTO_POLYHEDRAL_REQUIRED
+		isl
+		osl
+		cloog
+		pluto
+		polylib
+		trahrhe
+	)
+endif()
+if(PESTO_BUILD_CLI)
+	list(APPEND PESTO_POLYHEDRAL_REQUIRED clan)
+endif()
+if(PROJECT_IS_TOP_LEVEL)
+	set(PESTO_POLYHEDRAL_LIBS_DEFAULT all)
+else()
+	set(PESTO_POLYHEDRAL_LIBS_DEFAULT "")
+endif()
+# iscc is not linked in, but the TPZ tooling and the tests use it (build/bin/iscc).
+set(PESTO_BUILD_ISCC_DEFAULT ${PESTO_BUILD_CLI})
+set(PESTO_ISCC_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
+add_subdirectory(polyhedral)
 
 # ##################################################################################################
 # libpesto
 # ##################################################################################################
-add_subdirectory(lib)
+if(PESTO_BUILD_LIB)
+	add_subdirectory(lib)
+endif()
 
 # ##################################################################################################
 # pesto-cli
 # ##################################################################################################
-add_subdirectory(cli)
+if(PESTO_BUILD_CLI)
+	add_subdirectory(cli)
+endif()
 
 # ##################################################################################################
 # Tests
 # ##################################################################################################
 if(PESTO_BUILD_TESTS)
+	if(NOT TARGET pesto::iscc)
+		message(FATAL_ERROR "PESTO_BUILD_TESTS needs iscc: turn PESTO_BUILD_ISCC on")
+	endif()
 	enable_testing()
 	add_subdirectory(test EXCLUDE_FROM_ALL)
 endif()
@@ -137,10 +155,16 @@ include(cmake/compiler_checks.cmake)
 # "Generating API documentation with Doxygen" VERBATIM ) endif()
 
 # ##################################################################################################
-# Installation: the pesto command only (libpesto and its dependencies are build-internal)
+# Installation: the pesto command, libpesto and its headers, the CMake package pesto (the polyhedral
+# libraries install themselves, as the package pesto-polyhedral)
 # ##################################################################################################
-include(GNUInstallDirs)
-install(TARGETS pesto-cli RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+if(PESTO_INSTALL)
+	include(cmake/install.cmake)
+endif()
+
+if(NOT PROJECT_IS_TOP_LEVEL)
+	return()
+endif()
 
 # Print configuration summary
 message(STATUS "Build type: ${CMAKE_BUILD_TYPE}")

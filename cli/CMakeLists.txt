@@ -33,12 +33,14 @@ set(PESTOBIN_SOURCES
 # Add executable
 add_executable(pesto-cli ${PESTOBIN_SOURCES})
 # iscc (build/bin/iscc) is not linked in, but the TPZ tooling and tests use it.
-add_dependencies(pesto-cli iscc)
+if(TARGET pesto::iscc)
+	add_dependencies(pesto-cli pesto_iscc)
+endif()
 
 # Add include directories
 target_include_directories(pesto-cli PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 # libpesto dependency
-target_link_libraries(pesto-cli clan pesto nlohmann_json)
+target_link_libraries(pesto-cli pesto::clan pesto::pesto nlohmann_json)
 
 set_target_properties(pesto-cli PROPERTIES OUTPUT_NAME "pesto")

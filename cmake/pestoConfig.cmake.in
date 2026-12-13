@@ -1,0 +1,33 @@
+#
+# pesto: libpesto (pesto::pesto) and the polyhedral libraries it was built with (pesto::<lib>).
+#
+# ~~~
+# find_package(pesto REQUIRED)
+# target_link_libraries(app PRIVATE pesto::pesto)
+# ~~~
+#
+# Components are polyhedral library names: find_package(pesto REQUIRED COMPONENTS isl polylib) fails
+# unless pesto::isl and pesto::polylib exist. The C++ API of libpesto is experimental (see
+# doc/stability.md); the target names and the components are stable.
+
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+
+# The polyhedral libraries, installed next to this package by the same build.
+find_dependency(
+	pesto-polyhedral @PROJECT_VERSION@ EXACT PATHS "${CMAKE_CURRENT_LIST_DIR}/.." NO_DEFAULT_PATH
+)
+find_dependency(spdlog)
+find_dependency(muparser)
+
+include(${CMAKE_CURRENT_LIST_DIR}/pestoTargets.cmake)
+
+foreach(_pesto_component IN LISTS pesto_FIND_COMPONENTS)
+	if(TARGET pesto::${_pesto_component})
+		set(pesto_${_pesto_component}_FOUND TRUE)
+	else()
+		set(pesto_${_pesto_component}_FOUND FALSE)
+	endif()
+endforeach()
+check_required_components(pesto)

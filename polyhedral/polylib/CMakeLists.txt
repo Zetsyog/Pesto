@@ -28,7 +28,7 @@ pesto_dep_sources(sources ${src}/source
 	kernel/Lattice.c kernel/Matop.c kernel/NormalForms.c kernel/Zpolyhedron.c
 )
 # cmake-format: on
-pesto_dep_library(polylib-gmp ${sources})
-target_compile_definitions(polylib-gmp PRIVATE GNUMP THREAD_SAFE_POLYLIB)
-target_include_directories(polylib-gmp PUBLIC ${bin}/include ${src}/include)
-target_link_libraries(polylib-gmp PUBLIC PkgConfig::GMP Threads::Threads)
+pesto_dep_library(polylib ${sources})
+target_compile_definitions(pesto_polylib PRIVATE GNUMP THREAD_SAFE_POLYLIB)
+pesto_dep_public_headers(polylib ${bin}/include ${src}/include)
+target_link_libraries(pesto_polylib PUBLIC PkgConfig::GMP Threads::Threads)

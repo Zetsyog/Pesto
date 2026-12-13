@@ -1,0 +1,44 @@
+#
+# pesto-polyhedral: the polyhedral libraries built from pesto's pinned sources.
+#
+# ~~~
+# find_package(pesto-polyhedral REQUIRED COMPONENTS isl osl)
+# target_link_libraries(app PRIVATE pesto::isl pesto::osl)
+# ~~~
+#
+# Components are library names; PESTO_POLYHEDRAL_LIBS lists the libraries this package holds.
+
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+
+find_dependency(PkgConfig)
+if(NOT TARGET PkgConfig::GMP)
+	pkg_check_modules(GMP REQUIRED IMPORTED_TARGET gmp)
+endif()
+if(@PESTO_POLYHEDRAL_NEEDS_THREADS@)
+	find_dependency(Threads)
+endif()
+if(@PESTO_POLYHEDRAL_NEEDS_NTL@)
+	list(PREPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_LIST_DIR})
+	find_dependency(NTL)
+	list(POP_FRONT CMAKE_MODULE_PATH)
+endif()
+if(@PESTO_POLYHEDRAL_NEEDS_CDDLIB@ AND NOT TARGET PkgConfig::CDDLIB)
+	pkg_search_module(CDDLIB REQUIRED IMPORTED_TARGET cddgmp cddlib)
+endif()
+
+include(${CMAKE_CURRENT_LIST_DIR}/pesto-polyhedral-system.cmake)
+# No targets file when every library is a system copy.
+include(${CMAKE_CURRENT_LIST_DIR}/pesto-polyhedralTargets.cmake OPTIONAL)
+
+set(PESTO_POLYHEDRAL_LIBS "@PESTO_POLYHEDRAL_BUILT_LIBS@")
+
+foreach(_pesto_component IN LISTS ${CMAKE_FIND_PACKAGE_NAME}_FIND_COMPONENTS)
+	if(TARGET pesto::${_pesto_component})
+		set(${CMAKE_FIND_PACKAGE_NAME}_${_pesto_component}_FOUND TRUE)
+	else()
+		set(${CMAKE_FIND_PACKAGE_NAME}_${_pesto_component}_FOUND FALSE)
+	endif()
+endforeach()
+check_required_components(${CMAKE_FIND_PACKAGE_NAME})

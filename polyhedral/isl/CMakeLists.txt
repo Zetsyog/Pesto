@@ -35,9 +35,6 @@ pesto_dep_sources(sources ${src}
 )
 # cmake-format: on
 pesto_dep_library(isl ${sources})
-target_include_directories(
-	isl
-	PUBLIC ${bin}/include ${src}/include
-	PRIVATE ${bin} ${src}
-)
-target_link_libraries(isl PUBLIC PkgConfig::GMP)
+pesto_dep_public_headers(isl ${bin}/include ${src}/include)
+target_include_directories(pesto_isl PRIVATE ${bin} ${src})
+target_link_libraries(pesto_isl PUBLIC PkgConfig::GMP)

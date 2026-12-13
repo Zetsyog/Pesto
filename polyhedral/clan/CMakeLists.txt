@@ -32,9 +32,6 @@ pesto_dep_sources(sources ${src}/source
 )
 # cmake-format: on
 pesto_dep_library(clan ${sources} ${BISON_clan_parser_OUTPUTS} ${FLEX_clan_scanner_OUTPUTS})
-target_include_directories(
-	clan
-	PUBLIC ${bin}/include ${src}/include
-	PRIVATE ${bin} ${src} ${src}/source
-)
-target_link_libraries(clan PUBLIC osl)
+pesto_dep_public_headers(clan ${bin}/include ${src}/include)
+target_include_directories(pesto_clan PRIVATE ${bin} ${src} ${src}/source)
+target_link_libraries(pesto_clan PUBLIC pesto::osl)

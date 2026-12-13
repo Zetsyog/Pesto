@@ -18,10 +18,7 @@ pesto_dep_sources(
 	tab.c
 	traiter.c
 )
-pesto_dep_library(piplib_dp ${sources})
-target_compile_definitions(piplib_dp PRIVATE PIPLIB_INT_DP)
-target_include_directories(
-	piplib_dp
-	PUBLIC ${src}/include
-	PRIVATE ${src}/source
-)
+pesto_dep_library(piplib ${sources})
+target_compile_definitions(pesto_piplib PRIVATE PIPLIB_INT_DP)
+pesto_dep_public_headers(piplib ${src}/include)
+target_include_directories(pesto_piplib PRIVATE ${src}/source)

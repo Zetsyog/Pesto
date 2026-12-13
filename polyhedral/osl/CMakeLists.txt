@@ -27,6 +27,6 @@ pesto_dep_sources(sources ${src}/source
 pesto_dep_library(osl ${sources})
 # Only osl's own sources see the GMP member of osl_int_t (it is a pointer either way), as in the
 # upstream build.
-target_compile_definitions(osl PRIVATE OSL_GMP_IS_HERE)
-target_include_directories(osl PUBLIC ${bin}/include ${src}/include)
-target_link_libraries(osl PUBLIC PkgConfig::GMP)
+target_compile_definitions(pesto_osl PRIVATE OSL_GMP_IS_HERE)
+pesto_dep_public_headers(osl ${bin}/include ${src}/include)
+target_link_libraries(pesto_osl PUBLIC PkgConfig::GMP)

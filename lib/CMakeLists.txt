@@ -42,6 +42,7 @@ set(PESTO_SOURCES
 )
 
 add_library(pesto STATIC ${PESTO_SOURCES})
+add_library(pesto::pesto ALIAS pesto)
 
 configure_file(
 	${CMAKE_CURRENT_SOURCE_DIR}/src/config.h.in # input template file
@@ -66,17 +67,23 @@ set_property(
 )
 
 target_include_directories(
-	pesto PUBLIC $<BUILD_INTERFACE:${PESTO_SOURCE_HEADER_DIR}>
-				 $<BUILD_INTERFACE:${PESTO_BINARY_HEADER_DIR}>
+	pesto
+	PUBLIC $<BUILD_INTERFACE:${PESTO_SOURCE_HEADER_DIR}>
+		   $<BUILD_INTERFACE:${PESTO_BINARY_HEADER_DIR}>
+		   $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 target_include_directories(pesto PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+# PolyLib is not used by libpesto's code yet: it is linked so that every pesto user (passes,
+# consumers of the package) can rely on it (see doc/polyhedral.md).
 target_link_libraries(
 	pesto
-	PUBLIC muparser
-		   spdlog
-		   pluto
-		   cloog
-		   osl
-		   trahrhe
+	PUBLIC muparser::muparser
+		   spdlog::spdlog
+		   pesto::isl
+		   pesto::osl
+		   pesto::pluto
+		   pesto::cloog
+		   pesto::trahrhe
+		   pesto::polylib
 		   PkgConfig::GMP
 )

@@ -55,6 +55,7 @@
               ./CMakeLists.txt
               ./VERSION
               ./cmake
+              ./polyhedral
               ./lib
               ./cli
               ./LICENSE
@@ -84,7 +85,10 @@
 
           # pesto runs a C preprocessor (gcc) and clang-format at runtime. They are appended so that
           # ones already on PATH take precedence.
+          # muparser's pkg-config file joins its prefix with an absolute libdir (an upstream bug):
+          # drop it, the CMake packages (lib/cmake/) are what pesto's library users need.
           postInstall = ''
+            rm -f $out/lib/pkgconfig/muparser.pc
             wrapProgram $out/bin/pesto \
               --suffix PATH : ${
                 lib.makeBinPath [
