@@ -197,13 +197,15 @@ edit. Each entry is either a git source or an archive:
    For an archive (`url`), edit the URL in `deps.json`, then run
    `utilities/update_dep.sh <name>` to recompute its hash.
 2. For a polyhedral library, check pesto's own build files against the new version. They are in
-   `cmake/deps/<name>/CMakeLists.txt` and were written from the upstream `Makefile.am` /
+   `polyhedral/<name>/CMakeLists.txt` and were written from the upstream `Makefile.am` /
    `configure.ac`. Check the source list, the generated headers (version numbers, `config.h`
-   values) and the compile definitions. Git submodules of the dependencies are never fetched.
+   values), the compile definitions and the installed headers. Git submodules of the
+   dependencies are never fetched. Adding a library is described in
+   [polyhedral.md](polyhedral.md#adding-a-library).
 
-   trahrhe is the exception. It is a CMake project, added as a subproject with its own build
-   (library only, no install rules, linked to pesto's `barvinok::barvinok`), so a new trahrhe
-   version needs no change to pesto's CMake files. Its new requirements can still change the
+   trahrhe is the exception. It is a CMake project, added by `polyhedral/` as a subproject with
+   its own build (library only, no install rules of its own, linked to pesto's
+   `barvinok::barvinok`), so a new trahrhe version needs no change to pesto's CMake files. Its new requirements can still change the
    system packages, though: keep the README dependency list, `flake.nix` (build inputs and the
    `pesto` wrapper) and `docker/debian.dockerfile` in line with them.
 3. Build and test. Editing `deps.json` triggers a reconfigure, so `cmake --build build` fetches

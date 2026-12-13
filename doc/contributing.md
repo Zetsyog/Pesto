@@ -46,7 +46,7 @@ left out of [CHANGELOG.md](../CHANGELOG.md), as are the release commits (`chore(
 [utilities/release/release.sh](../utilities/release/release.sh) (see [releasing.md](releasing.md)).
 
 Scopes are optional, lowercase and kebab-case. Reuse an existing one when it fits:
-`tpz-tiling`, `param-tiling`, `skew`, `codegen`, `clast`, `cli`, `cmake`, `tests`, `benchmarks`,
+`tpz-tiling`, `param-tiling`, `skew`, `codegen`, `clast`, `cli`, `cmake`, `polyhedral`, `tests`, `benchmarks`,
 `docker`, `ci`, `release`. Write `tpz-tiling`, not `TpzTiling`.
 
 ### Setup

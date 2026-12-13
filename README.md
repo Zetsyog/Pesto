@@ -81,12 +81,16 @@ The supported CMake options are the following:
 - `PESTO_BENCH_DATASET` (default `medium`): problem sizes of the benchmark regressions and probe (`small`, `medium`, `large`)
 - `PESTO_ENABLE_BENCHMARKS` (default `ON`): fetch the pesto-bench performance repository
 
+What is built and installed (the library, the command line, the tests, which polyhedral libraries,
+system copies of them) is chosen with the options of [doc/cmake.md](doc/cmake.md#options).
+
 ```bash
 cmake -B build
 cmake --build build -j
 # now you can call the cli with
 ./build/cli/pesto [args]
-# optional: install the pesto command (bin/pesto) under <prefix>
+# optional: install under <prefix> the pesto command (bin/pesto), libpesto, the polyhedral
+# libraries, their headers and CMake packages (see "Use pesto as a library")
 cmake --install build --prefix <prefix>
 ```
 
@@ -137,6 +141,26 @@ nix profile install .  # or add the flake's packages.<system>.default to your co
 The flake reads the same pins as CMake, from `cmake/deps.json`, including the Nix hash of each
 source: bump a pin with `utilities/update_dep.sh <name> <rev>`, which also updates the hash
 (see [Updating a dependency](doc/releasing.md#updating-a-dependency)).
+
+## Use pesto as a library
+
+Other CMake projects can use libpesto and the polyhedral libraries pesto builds (isl, OpenScop,
+PipLib, candl, clan, CLooG, Pluto, PolyLib, barvinok, trahrhe), as `pesto::<name>` targets:
+
+```cmake
+include(FetchContent)
+FetchContent_Declare(pesto GIT_REPOSITORY https://gitlab.inria.fr/crossett/pesto.git GIT_TAG v1.0.0)
+FetchContent_MakeAvailable(pesto)
+target_link_libraries(my_tool PRIVATE pesto::pesto)
+```
+
+or `find_package(pesto)` after `cmake --install`. The polyhedral libraries can also be used
+alone, without libpesto and its requirements.
+
+- [doc/cmake.md](doc/cmake.md): FetchContent, `find_package`, the options and the targets.
+- [doc/polyhedral.md](doc/polyhedral.md): the polyhedral libraries, alone or from the system.
+- [doc/library.md](doc/library.md): the C++ API (experimental), and writing a pass.
+- [examples/](examples): complete projects, also built by the `consumer` tests.
 
 ## CLI interface
 

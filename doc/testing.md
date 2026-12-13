@@ -19,6 +19,7 @@ standard library only; `gen_maxcut.py` additionally needs `sympy`).
 | [Fixture regressions](#fixture-regressions) | `regression` | small synthetic kernels, `test/regression/fixtures/` | under a minute |
 | [Benchmark regressions](#benchmark-regression-cases) | `regression;bench` | the tested PolyBench/NPDP (kernel, pipeline) pairs of `benchmarks.txt` | minutes |
 | [Benchmark probe](#benchmark-probe) | (own directory) | every PolyBench/NPDP kernel through every pipeline | longer than the regressions; scales with the dataset |
+| [Consumer tests](#consumer-tests) | `consumer` | the `examples/` projects: pesto used from other CMake projects | minutes (each builds pesto again) |
 
 `check-regressions` runs the unit, workflow, fixture, and benchmark suites; it is
 the CI merge gate. CI builds pesto once, inside the Docker image (Debug + sanitizers),
@@ -137,6 +138,29 @@ cmake --build build --target check-bench-probe
 
 See [The probe](#the-probe) for the report it writes and how to rerun a subset.
 
+### Consumer tests
+
+```bash
+ctest --test-dir build --output-on-failure -L consumer --parallel 4
+```
+
+Each project of [examples/](../examples) is configured, built and run in
+`build/test/consumer/<name>/`, against this source tree, the way another project
+uses pesto ([cmake.md](cmake.md)):
+
+| Case | Checks |
+| --- | --- |
+| `consumer-fetchcontent` | FetchContent: pesto builds as a subproject, without its CLI, and leaves the parent's `BUILD_SHARED_LIBS` alone |
+| `consumer-polyhedral-only` | `SOURCE_SUBDIR polyhedral` builds only isl, OpenScop and PolyLib |
+| `consumer-custom-pass` | a pass written outside pesto, in a shared library (the static libraries are position independent) |
+| `consumer-install`, `consumer-find_package` | `cmake --install` of this build, then `find_package(pesto)` on it |
+
+They reuse the sources this build fetched (`FETCHCONTENT_SOURCE_DIR_<NAME>`), so
+they need no network, but each FetchContent case builds pesto and the polyhedral
+libraries again. `consumer-find_package` needs a complete build of pesto (`cmake
+--build build`). They are not part of `check-regressions`: CI runs them in their
+own job, `test:consumer`.
+
 ### Options that change what runs
 
 | CMake option | Effect |
@@ -173,6 +197,9 @@ test/regression/       which cases exist (CMake)
   pipelines/handtuned/ hand-tuned per-kernel configurations, <suite>/<kernel>.json
   polycc-docker.sh     polycc from docker/pluto.dockerfile (Pluto reference)
   fixtures/            synthetic kernels for run_fixture.py
+test/consumer/         the examples/ projects as consumer tests
+  CMakeLists.txt       the cases and what each one checks
+  run_example.cmake    configure, build and run one example
 ```
 
 Every script takes its inputs as command-line options (`--help` lists them);

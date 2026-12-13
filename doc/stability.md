@@ -82,16 +82,33 @@ OpenMP and needs `-fopenmp`.
 The exact text of the generated code (loop shapes, helper names) is not part
 of the promise. Only its behavior and the interface above are.
 
+### CMake interface
+
+How other CMake projects use pesto, described in [cmake.md](cmake.md) and
+[polyhedral.md](polyhedral.md):
+
+- the targets `pesto::pesto`, `pesto::<library>` for each polyhedral library
+  (`isl`, `osl`, `piplib`, `candl`, `clan`, `cloog`, `pluto`, `polylib`,
+  `barvinok`, `trahrhe`) and `pesto::iscc`;
+- the CMake packages `pesto` and `pesto-polyhedral`, with polyhedral library
+  names as components, and the `polyhedral/` project (`SOURCE_SUBDIR polyhedral`);
+- the options of [cmake.md](cmake.md#options), with their defaults.
+
+A target only links what its library needs: new dependencies may appear. Which
+fork or revision of a polyhedral library is pinned, and so its API, follows
+that library, not pesto's version.
+
 ## Not stable
 
-- **The C++ library** (`lib/`, headers in `lib/include/pesto/`). It is not
-  installed by `cmake --install`, and its API can change in any release.
+- **The C++ API of libpesto** (headers in `lib/include/pesto/`, see
+  [library.md](library.md)). The library is installed and its CMake target is
+  stable, but its classes and functions can change in any release.
 - **Log messages**: their wording, levels and format. Use the exit status
   instead of parsing stderr.
 - **The test harness and the scripts in `utilities/`** (except the
   `gen_maxcut.py` command line printed in generated code).
-- **Build options** of the CMake project, other than the ones listed in the
-  README.
+- **Build options** of the CMake project, other than the ones listed in
+  [cmake.md](cmake.md#options) and the README.
 
 ## Known limitations of 1.0
 
