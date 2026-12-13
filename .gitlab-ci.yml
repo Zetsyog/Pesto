@@ -107,6 +107,16 @@ test:compiler-regressions:
     paths:
       - compiler-regressions/
     expire_in: 1 week
+
+# The examples/ projects, built as other projects use pesto: FetchContent, the
+# polyhedral libraries alone, a pass in a shared library, and find_package on an
+# install of the image's build (see doc/cmake.md). They reuse the sources the
+# image's build fetched: no network.
+test:consumer:
+  extends: .test
+  script:
+    - docker run --rm "$DOCKER_IMAGE" sh -c 'ctest --test-dir build --output-on-failure -L consumer'
+
 # Every PolyBench/NPDP kernel through every pipeline, always on the medium dataset
 # to keep it fast, whatever PESTO_BENCH_DATASET says (only the dataset is
 # reconfigured: pesto is not rebuilt); report only, never a merge gate
