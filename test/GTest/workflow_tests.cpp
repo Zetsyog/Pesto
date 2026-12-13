@@ -27,6 +27,27 @@ std::unique_ptr<pesto::Options> parse(std::vector<std::string> args) {
 	return pesto::Options::build(static_cast<int>(args.size()), argv.data());
 }
 
+TEST(Logging, SetLevelAppliesToExistingAndFutureLoggers) {
+	pesto::log::set_level(spdlog::level::warn);
+	EXPECT_EQ(pesto::log::get_logger("test/logging-level")->level(), spdlog::level::warn);
+	for (const auto &sink : pesto::log::sinks()) {
+		EXPECT_EQ(sink->level(), spdlog::level::warn);
+	}
+	pesto::log::set_level(spdlog::level::info);
+	EXPECT_EQ(pesto::log::get_logger("test/logging-level")->level(), spdlog::level::info);
+}
+
+TEST(Logging, SetPatternFormatsEveryLine) {
+	auto logger = pesto::log::get_logger("test/logging-pattern");
+	pesto::log::set_pattern("<%n|%v>");
+	testing::internal::CaptureStderr();
+	logger->warn("hello");
+	logger->flush();
+	const std::string out = testing::internal::GetCapturedStderr();
+	pesto::log::set_pattern("[%T] [%^%l%$] [%n] %v");
+	EXPECT_NE(out.find("<test/logging-pattern|hello>"), std::string::npos) << out;
+}
+
 TEST(Options, HelpAndVersionDoNotRequireAnInput) {
 	EXPECT_TRUE(parse({"pesto", "--help"})->printUsage());
 	EXPECT_TRUE(parse({"pesto", "--version"})->printVersion());

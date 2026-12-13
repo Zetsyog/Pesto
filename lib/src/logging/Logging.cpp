@@ -48,8 +48,17 @@ std::shared_ptr<spdlog::logger> get_logger(const std::string &name) {
 }
 
 void set_level(spdlog::level::level_enum lvl) {
-	for (auto &sink : g_sinks) {
+	// sinks(), not g_sinks: a call before the first logger exists must not be lost.
+	for (auto &sink : sinks()) {
 		sink->set_level(lvl);
+	}
+	// The existing loggers and those get_logger() creates later.
+	spdlog::set_level(lvl);
+}
+
+void set_pattern(const std::string &pattern) {
+	for (auto &sink : sinks()) {
+		sink->set_pattern(pattern);
 	}
 }
 

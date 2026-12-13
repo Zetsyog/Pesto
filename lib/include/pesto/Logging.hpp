@@ -22,6 +22,8 @@ const std::vector<spdlog::sink_ptr> &sinks();
 std::shared_ptr<spdlog::logger> get_logger(const std::string &name);
 
 // Optional helpers to change global configuration at runtime.
+// set_level applies to every pesto logger, existing or future; it can be called first thing.
 void set_level(spdlog::level::level_enum lvl);
+// set_pattern sets the format of every pesto log line (spdlog pattern syntax).
 void set_pattern(const std::string &pattern);
 } // namespace pesto::log
