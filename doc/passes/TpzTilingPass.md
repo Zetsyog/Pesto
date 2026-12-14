@@ -19,6 +19,59 @@ Trapezoidal tiling (`isl-tpz-tiling`).
 }
 ```
 
+### Tiled levels
+
+The pass tiles up to three loops of the nest:
+
+- the **gap** `t1`, outermost and sequential, cut into bands (`zt1`, `DIV0`);
+- the **point** loop `t2`, the parallel front, cut into trapezoids (`zt2`,
+  `DIV1` slices of equal volume);
+- a third loop `t3`, cut into rectangles (`zt3`, `DIV2`).
+
+A pure stencil (jacobi, heat-3d, seidel-2d) stacks the three tile loops above
+the point loops: `zt1 → zt2 → zt3 → t1 → t2 → t3`. A tile is then a 3-D block,
+which keeps its data in cache across the gap steps.
+
+### Reductions
+
+A kernel has a reduction when its deepest loop accumulates into one memory
+cell: the same cell is written again along `t3` while `t1` and `t2` stay fixed,
+as in NPDP's `c[i][j] = max(c[i][j], ...)` or lu's update over `k`. An in-place
+recurrence that moves from cell to cell along `t3`, such as seidel-2d's
+`A[i][j-1] → A[i][j]`, is not a reduction.
+
+The reduction tile loop `zt3` has two possible places:
+
+- **above the gap**, as for a stencil;
+- **under the gap**: `zt1 → zt2 → t1 → zt3 → t2 → t3`. `zt3` wraps only the
+  reduction nest, inside each gap step. The statements around the reduction
+  (initialization, finalization such as cholesky's divide) are split out of it,
+  so they run once per point instead of once per `zt3` tile. Because of the
+  split, the reduction tiles are aligned on the point.
+
+#### `tileReduction`
+
+`true` (default) tiles the reduction. `false` leaves `t3` untiled. The point
+loop body is then not split, so its accumulators can stay in registers. On nw
+and sw, the split costs more than the tiling brings.
+
+#### `reductionTileAboveGap`
+
+Where the reduction tile goes. Left out (the default), the pass chooses: under
+the gap when tiling `t3` above it would reorder dependences that also move
+along `t1` or `t2`, or when the point loop body has statements beside the
+reduction. Otherwise above the gap. If the under-gap split is not legal, the
+reduction is not tiled.
+
+- `true` forces above the gap. When the point loop body needs a split, the pass
+  warns and does not tile the reduction instead: above the gap, the
+  finalization would run once per tile.
+- `false` forces under the gap, with a warning when the legality test says
+  otherwise.
+
+A reduction that writes a scalar is never tiled. The option has no effect on a
+kernel without a reduction.
+
 ### `maxcut`
 
 Where `max_cut_volume()` comes from. The generated code calls it once per band to

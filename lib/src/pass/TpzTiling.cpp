@@ -2533,6 +2533,71 @@ static bool hasScalarWrite(osl_statement_p stmt) {
 	return false;
 }
 
+// Distances, in schedule space, of a relation between statement instances: both
+// ends are mapped through the named schedules, then the tuple names are dropped
+// so that the deltas of different statement pairs can be taken together.
+static __isl_give isl_union_set *scheduleDeltas(__isl_take isl_union_map *rel,
+												__isl_keep isl_union_map *namedSchedules) {
+	rel = isl_union_map_apply_range(rel, isl_union_map_copy(namedSchedules));
+	rel = isl_union_map_apply_domain(rel, isl_union_map_copy(namedSchedules));
+
+	isl_union_map *sanitized = isl_union_map_empty(isl_union_map_get_space(rel));
+	isl_map_list *list = isl_union_map_get_map_list(rel);
+	for (int i = 0; i < isl_map_list_n_map(list); ++i) {
+		isl_map *map = isl_map_list_get_map(list, i);
+		map = isl_map_set_tuple_name(map, isl_dim_in, nullptr);
+		map = isl_map_set_tuple_name(map, isl_dim_out, nullptr);
+		sanitized = isl_union_map_add_map(sanitized, map);
+	}
+	isl_map_list_free(list);
+	isl_union_map_free(rel);
+
+	return isl_union_map_deltas(sanitized);
+}
+
+// The (x, y, z) components of schedule deltas: the gap, point and reduction axes.
+// With the canonical layout of the skew pass ([0,x,0,y,0,z,0]) they are at 1, 3
+// and 5; on a raw Pluto schedule they are the first three dimensions. Deltas
+// with fewer dimensions are dropped. Null when nothing is left.
+static __isl_give isl_set *projectDeltasXYZ(__isl_take isl_union_set *deltas, bool canonical) {
+	struct P {
+		isl_set *acc;
+		bool canonical;
+	} p{nullptr, canonical};
+	isl_union_set_foreach_set(
+		deltas,
+		+[](__isl_take isl_set *d, void *user) -> isl_stat {
+			auto *p = static_cast<P *>(user);
+			int nd = isl_set_dim(d, isl_dim_set);
+			if (p->canonical) {
+				if (nd < 6) {
+					isl_set_free(d);
+					return isl_stat_ok;
+				}
+				d = isl_set_project_out(d, isl_dim_set, 6, nd - 6);
+				d = isl_set_project_out(d, isl_dim_set, 4, 1);
+				d = isl_set_project_out(d, isl_dim_set, 2, 1);
+				d = isl_set_project_out(d, isl_dim_set, 0, 1);
+			} else {
+				if (nd < 3) {
+					isl_set_free(d);
+					return isl_stat_ok;
+				}
+				if (nd > 3)
+					d = isl_set_project_out(d, isl_dim_set, 3, nd - 3);
+			}
+			d = isl_set_set_tuple_name(d, nullptr);
+			if (!p->acc)
+				p->acc = d;
+			else
+				p->acc = isl_set_union(p->acc, d);
+			return isl_stat_ok;
+		},
+		&p);
+	isl_union_set_free(deltas);
+	return p.acc;
+}
+
 bool TpzTilingPass::isReductionTileable(osl_scop_p scop) {
 
 	for (osl_statement_p s = scop->statement; s; s = s->next) {
@@ -2577,72 +2642,16 @@ bool TpzTilingPass::isReductionTileable(osl_scop_p scop) {
 	isl_union_map *dep_flow = isl_union_flow_get_must_dependence(flow);
 	isl_union_flow_free(flow);
 
-	dep_flow = isl_union_map_apply_range(dep_flow, isl_union_map_copy(named_schedules));
-	dep_flow = isl_union_map_apply_domain(dep_flow, isl_union_map_copy(named_schedules));
-
-	// sanitize tuple names
-	isl_union_map *sanitized = nullptr;
-	isl_map_list *list = isl_union_map_get_map_list(dep_flow);
-	for (int i = 0; i < isl_map_list_n_map(list); ++i) {
-		isl_map *map = isl_map_list_get_map(list, i);
-		map = isl_map_set_tuple_name(map, isl_dim_in, nullptr);
-		map = isl_map_set_tuple_name(map, isl_dim_out, nullptr);
-		if (!sanitized)
-			sanitized = isl_union_map_from_map(isl_map_copy(map));
-		else
-			sanitized = isl_union_map_add_map(sanitized, isl_map_copy(map));
-		isl_map_free(map);
-	}
-	isl_map_list_free(list);
-	isl_union_map_free(dep_flow);
-
-	isl_union_set *deltas = isl_union_map_deltas(sanitized);
+	isl_union_set *deltas = scheduleDeltas(dep_flow, named_schedules);
 
 	bool canonical = isCanonicalLayout(deltas, schedules);
-	struct P {
-		isl_ctx *ctx;
-		isl_set *acc;
-		bool canonical;
-	} p{this->ctx, nullptr, canonical};
-	isl_union_set_foreach_set(
-		deltas,
-		+[](__isl_take isl_set *d, void *user) -> isl_stat {
-			auto *p = static_cast<P *>(user);
-			int nd = isl_set_dim(d, isl_dim_set);
-			if (p->canonical) {
-				// [0,x,0,y,0,z,0] from the skew pass: loop axes at 1, 3, 5.
-				if (nd < 6) {
-					isl_set_free(d);
-					return isl_stat_ok;
-				}
-				d = isl_set_project_out(d, isl_dim_set, 6, nd - 6);
-				d = isl_set_project_out(d, isl_dim_set, 4, 1);
-				d = isl_set_project_out(d, isl_dim_set, 2, 1);
-				d = isl_set_project_out(d, isl_dim_set, 0, 1);
-			} else {
-				// Raw Pluto schedule: gap at 0, then the space dims.
-				if (nd < 3) {
-					isl_set_free(d);
-					return isl_stat_ok;
-				}
-				if (nd > 3)
-					d = isl_set_project_out(d, isl_dim_set, 3, nd - 3);
-			}
-			// now dims are (x, y, z)
-			d = isl_set_set_tuple_name(d, nullptr);
-			if (!p->acc)
-				p->acc = d;
-			else
-				p->acc = isl_set_union(p->acc, d);
-			return isl_stat_ok;
-		},
-		&p);
+	isl_set *acc = projectDeltasXYZ(isl_union_set_copy(deltas), canonical);
 
 	// No exploitable deltas means no analysis, which is not an authorisation.
 	bool tileable = false;
-	logger->debug("isReductionTileable: p.acc={}", p.acc ? "set" : "null");
-	if (p.acc) {
-		isl_set *set = isl_set_coalesce(p.acc);
+	logger->debug("isReductionTileable: acc={}", acc ? "set" : "null");
+	if (acc) {
+		isl_set *set = isl_set_coalesce(acc);
 		// Project the parameters out instead of dropping the constraints that
 		// mention them: dropping is an over-approximation that loses the sign
 		// constraints when a dependence distance is bounded by a parameter
@@ -2690,24 +2699,36 @@ bool TpzTilingPass::isReductionTileable(osl_scop_p scop) {
 		badTileable = isl_set_intersect(badTileable, isl_set_copy(set));
 		tileable = isl_set_is_empty(badTileable);
 
-		// A reduction is an accumulation in place: a dependence carried by z alone,
-		// with no component along the gap or the front. Unequal statement depths are
-		// only a proxy and fail both ways — triang2 fuses its initialization into the
-		// reduction with a ternary and has a single depth, while fdtd-2d has unequal
-		// depths and no reduction at all.
+		// A reduction is an accumulation in place: the same cell is written again
+		// along z, with no move along the gap or the front. Unequal statement depths
+		// are only a proxy and fail both ways — triang2 fuses its initialization into
+		// the reduction with a ternary and has a single depth, while fdtd-2d has
+		// unequal depths and no reduction at all. A flow dependence carried by z
+		// alone is not enough either: seidel-2d's A[i][j-1] -> A[i][j] is one, but
+		// it links two cells of a permutable band, whose z tile belongs above the gap.
 		{
-			isl_space *sp = isl_set_get_space(set);
-			isl_local_space *ls = isl_local_space_from_space(isl_space_copy(sp));
-			isl_constraint *ex = isl_constraint_alloc_equality(isl_local_space_copy(ls));
-			ex = isl_constraint_set_coefficient_si(ex, isl_dim_set, 0, 1); /* dx = 0 */
-			isl_constraint *ey = isl_constraint_alloc_equality(ls);
-			ey = isl_constraint_set_coefficient_si(ey, isl_dim_set, 1, 1); /* dy = 0 */
-			isl_space_free(sp);
-			isl_set *pure = isl_set_add_constraint(isl_set_copy(set), ex);
-			pure = isl_set_add_constraint(pure, ey);
-			pure = isl_set_intersect(pure, nz(2)); /* dz != 0 */
-			this->hasReduction_ = (isl_set_is_empty(pure) == isl_bool_false);
-			isl_set_free(pure);
+			isl_union_map *w = isl_union_map_union(isl_union_map_copy(writes), isl_union_map_copy(mayWrites));
+			w = isl_union_map_intersect_domain(w, isl_union_set_copy(domains));
+			// Two statements: the evaluation order of the arguments is unspecified.
+			isl_union_map *wInv = isl_union_map_reverse(isl_union_map_copy(w));
+			isl_union_map *sameCell = isl_union_map_apply_range(w, wInv);
+			isl_set *cells = projectDeltasXYZ(scheduleDeltas(sameCell, named_schedules), canonical);
+			this->hasReduction_ = false;
+			if (cells) {
+				cells = isl_set_project_out(cells, isl_dim_param, 0, isl_set_dim(cells, isl_dim_param));
+				isl_space *sp = isl_set_get_space(cells);
+				isl_local_space *ls = isl_local_space_from_space(isl_space_copy(sp));
+				isl_constraint *ex = isl_constraint_alloc_equality(isl_local_space_copy(ls));
+				ex = isl_constraint_set_coefficient_si(ex, isl_dim_set, 0, 1); /* dx = 0 */
+				isl_constraint *ey = isl_constraint_alloc_equality(ls);
+				ey = isl_constraint_set_coefficient_si(ey, isl_dim_set, 1, 1); /* dy = 0 */
+				isl_space_free(sp);
+				isl_set *pure = isl_set_add_constraint(cells, ex);
+				pure = isl_set_add_constraint(pure, ey);
+				pure = isl_set_intersect(pure, nz(2)); /* dz != 0 */
+				this->hasReduction_ = (isl_set_is_empty(pure) == isl_bool_false);
+				isl_set_free(pure);
+			}
 			logger->debug("has reduction (pure accumulation on z): {}", this->hasReduction_);
 		}
 
