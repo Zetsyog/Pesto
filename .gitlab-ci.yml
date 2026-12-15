@@ -77,7 +77,7 @@ test:compiler-regressions:
   extends: .test
   # The medium dataset takes about 30 minutes. A large run takes more than 3 h on
   # the 4-core runners: raise this timeout on a branch to run it.
-  timeout: 1h30m
+  timeout: 4h30m
   script:
     - |
       mkdir -p compiler-regressions
