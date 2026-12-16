@@ -15,15 +15,15 @@ namespace builder {
 
 class SkewPB : public IPassBuilder {
   public:
-	static const std::string &getID() {
-		static const std::string uuid = "skew";
-		return uuid;
+	static const std::string &get_id() {
+		static const std::string kUuid = "skew";
+		return kUuid;
 	};
 
 	SkewPB();
 	virtual ~SkewPB();
 
-	virtual std::unique_ptr<pesto::pass::IPass> build(PassManagerBuilder &builder, const json &j);
+	virtual std::unique_ptr<pesto::pass::IPass> build(PassManagerBuilder &builder, const Json &j);
 };
 
 } // namespace builder

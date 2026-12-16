@@ -16,21 +16,21 @@ class LoopStatsPass : public pesto::pass::IPass {
 	pesto::Bundle apply(pesto::Bundle &&bundle) override;
 
 	// The IRs this pass accepts and produces (the PassManager checks the chain).
-	std::set<std::string> inputIR() const override {
-		return {pesto::ir::OpenScopIR::getID()};
+	std::set<std::string> input_ir() const override {
+		return {pesto::ir::OpenScopIR::get_id()};
 	}
-	std::string outputIR() const override {
-		return pesto::ir::OpenScopIR::getID();
+	std::string output_ir() const override {
+		return pesto::ir::OpenScopIR::get_id();
 	}
 
 	int statements() const {
 		return statements_;
 	}
-	int maxScheduleDepth() const {
-		return maxScheduleDepth_;
+	int max_schedule_depth() const {
+		return max_schedule_depth_;
 	}
 
   private:
 	int statements_ = 0;
-	int maxScheduleDepth_ = 0;
+	int max_schedule_depth_ = 0;
 };

@@ -11,10 +11,10 @@ class TpzMaxCut {
 	TpzMaxCut();
 	~TpzMaxCut();
 
-	void setDomain(__isl_take isl_set *domain);
-	void setTileSize(int t);
+	void set_domain(__isl_take isl_set *domain);
+	void set_tile_size(int t);
 
-	void emitC(std::ostream &os);
+	void emit_c(std::ostream &os);
 
   private:
 	/* The original domain */

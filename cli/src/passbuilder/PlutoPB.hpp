@@ -18,15 +18,15 @@ namespace builder {
 
 class PlutoPB : public IPassBuilder {
   public:
-	static const std::string &getID() {
-		static const std::string uuid = "pluto";
-		return uuid;
+	static const std::string &get_id() {
+		static const std::string kUuid = "pluto";
+		return kUuid;
 	};
 
 	PlutoPB();
 	virtual ~PlutoPB();
 
-	virtual std::unique_ptr<pesto::pass::IPass> build(PassManagerBuilder &builder, const json &j);
+	virtual std::unique_ptr<pesto::pass::IPass> build(PassManagerBuilder &builder, const Json &j);
 };
 
 } // namespace builder

@@ -13,32 +13,32 @@ using namespace pesto::builder;
 using pesto::pass::MatchCriteriaPass;
 
 MatchCriteriaPB::MatchCriteriaPB() {
-	logger = log::get_logger("pb/match-criteria");
+	logger_ = log::get_logger("pb/match-criteria");
 }
 
 MatchCriteriaPB::~MatchCriteriaPB() {}
 
-std::unique_ptr<pesto::pass::IPass> MatchCriteriaPB::build(PassManagerBuilder &builder, const json &j) {
+std::unique_ptr<pesto::pass::IPass> MatchCriteriaPB::build(PassManagerBuilder &builder, const Json &j) {
 	auto pass = std::make_unique<MatchCriteriaPass>();
 
-	checkKeys(getID(), j, {"criteria", "then", "else"});
+	check_keys(get_id(), j, {"criteria", "then", "else"});
 	if (!j.contains("criteria")) {
-		configError(getID(), "option 'criteria' is required");
+		config_error(get_id(), "option 'criteria' is required");
 	}
 	for (const char *branch : {"then", "else"}) {
 		if (j.contains(branch) && !j[branch].is_array()) {
-			configError(getID(), "option '" + std::string(branch) + "' must be an array of passes");
+			config_error(get_id(), "option '" + std::string(branch) + "' must be an array of passes");
 		}
 	}
-	pass->setCriteria(getString(getID(), "criteria", j["criteria"]));
+	pass->set_criteria(get_string(get_id(), "criteria", j["criteria"]));
 	if (j.contains("then")) {
-		for (auto &thenPass : j["then"]) {
-			pass->addThenPass(builder.buildPass(thenPass));
+		for (auto &then_pass : j["then"]) {
+			pass->add_then_pass(builder.build_pass(then_pass));
 		}
 	}
 	if (j.contains("else")) {
-		for (auto &elsePass : j["else"]) {
-			pass->addElsePass(builder.buildPass(elsePass));
+		for (auto &else_pass : j["else"]) {
+			pass->add_else_pass(builder.build_pass(else_pass));
 		}
 	}
 

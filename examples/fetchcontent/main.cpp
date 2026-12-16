@@ -16,7 +16,7 @@
 #include <pesto/log/logging.hpp>
 #include <pesto/pass/PlutoPass.hpp>
 
-static const char kernel[] = R"(
+static const char kKernel[] = R"(
 #pragma scop
 for (i = 1; i < N - 1; i++)
   for (j = 1; j < N - 1; j++)
@@ -40,7 +40,7 @@ static osl_scop_p extract_scop(const char *code) {
 int main() {
 	pesto::log::set_level(spdlog::level::warn);
 
-	osl_scop_p scop = extract_scop(kernel);
+	osl_scop_p scop = extract_scop(kKernel);
 	if (scop == nullptr) {
 		std::fprintf(stderr, "clan could not extract a SCoP\n");
 		return 1;
@@ -50,7 +50,7 @@ int main() {
 	pesto::Bundle bundle(std::make_unique<pesto::ir::OpenScopIR>(scop));
 
 	pesto::PassManager passes;
-	passes.addPass(std::make_unique<pesto::pass::PlutoPass>());
+	passes.add_pass(std::make_unique<pesto::pass::PlutoPass>());
 	bundle = passes.run(std::move(bundle));
 
 	auto *ir = dynamic_cast<pesto::ir::OpenScopIR *>(bundle.get_ir());

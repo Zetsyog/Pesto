@@ -25,7 +25,7 @@ osl_scop_p scop = ...; // from clan_scop_extract(), osl_scop_read(), ...
 pesto::Bundle bundle(std::make_unique<pesto::ir::OpenScopIR>(scop)); // owns the scop
 
 pesto::PassManager passes;
-passes.addPass(std::make_unique<pesto::pass::PlutoPass>());
+passes.add_pass(std::make_unique<pesto::pass::PlutoPass>());
 bundle = passes.run(std::move(bundle));
 
 auto *ir = dynamic_cast<pesto::ir::OpenScopIR *>(bundle.get_ir());
@@ -67,23 +67,23 @@ class LoopStatsPass : public pesto::pass::IPass {
 	pesto::Bundle apply(pesto::Bundle &&bundle) override {
 		auto *ir = dynamic_cast<pesto::ir::OpenScopIR *>(bundle.get_ir());
 		// ... read or change ir->c_scop(), or bundle.set_ir() another IR ...
-		logger->info("done");
+		logger_->info("done");
 		return std::move(bundle);
 	}
 
 	// Required: the default accepts no IR, and the PassManager would reject the pass.
-	std::set<std::string> inputIR() const override {
-		return {pesto::ir::OpenScopIR::getID()};
+	std::set<std::string> input_ir() const override {
+		return {pesto::ir::OpenScopIR::get_id()};
 	}
-	std::string outputIR() const override {
-		return pesto::ir::OpenScopIR::getID();
+	std::string output_ir() const override {
+		return pesto::ir::OpenScopIR::get_id();
 	}
 };
 ```
 
 `apply` takes the bundle and returns it, changed or not. A pass that changes the IR's kind (as
 `GenClastPass` turns OpenScop into a clast) replaces it with `bundle.set_ir()` and says so in
-`outputIR()`.
+`output_ir()`.
 
 [examples/custom-pass](../examples/custom-pass) builds such a pass outside the pesto tree, into
 a shared library, and runs it after Pluto. To make a pass part of pesto itself (with a JSON

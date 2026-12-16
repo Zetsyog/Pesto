@@ -59,7 +59,7 @@ struct clast_stmt *pesto_clast_get_stmt_before(struct clast_stmt *root, struct c
  */
 struct clast_stmt **pesto_clast_get_next_ptr(struct clast_stmt *stmt);
 
-struct clast_user_stmt *pesto_clast_create_stmt(CloogOptions *cloogOptions, CloogDomain *domain, unsigned int id);
+struct clast_user_stmt *pesto_clast_create_stmt(CloogOptions *cloog_options, CloogDomain *domain, unsigned int id);
 
 /**
  * For a given clast, traverse the syntax tree and return all the user

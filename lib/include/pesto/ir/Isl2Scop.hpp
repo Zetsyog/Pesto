@@ -21,7 +21,7 @@ class Isl2Scop {
 	Isl2Scop();
 	virtual ~Isl2Scop();
 
-	void applySchedule(osl_scop_p scop, isl_schedule *schedule);
+	void apply_schedule(osl_scop_p scop, isl_schedule *schedule);
 };
 
 } // namespace ir

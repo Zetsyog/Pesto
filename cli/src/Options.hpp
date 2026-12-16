@@ -20,28 +20,28 @@ class Options {
 
 	Options();
 
-	std::filesystem::path inputPath();
-	std::filesystem::path outputPath();
+	std::filesystem::path input_path();
+	std::filesystem::path output_path();
 
-	std::optional<std::string> configPath();
-	bool readScop();
+	std::optional<std::string> config_path();
+	bool read_scop();
 	bool debug();
 	bool quiet();
-	bool printUsage();
-	bool printVersion();
+	bool print_usage();
+	bool print_version();
 	bool indent();
 
-	bool isValid();
+	bool is_valid();
 
   private:
 	std::optional<std::filesystem::path> input_;
 	std::optional<std::filesystem::path> output_;
-	std::optional<std::string> configPath_;
-	int readScop_;
+	std::optional<std::string> config_path_;
+	int read_scop_;
 	int debug_;
 	int quiet_;
-	int printUsage_;
-	int printVersion_;
+	int print_usage_;
+	int print_version_;
 	int indent_;
 };
 

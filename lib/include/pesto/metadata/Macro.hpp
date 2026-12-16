@@ -18,16 +18,16 @@ namespace pesto::metadata {
  * the generated C code
  */
 struct Macro {
-	std::vector<std::string> preprocessedList; // macro that will be resolved by the preprocessor
+	std::vector<std::string> preprocessed_list; // macro that will be resolved by the preprocessor
 	std::vector<std::string>
-		nonProcessedList; // list of macros that should be included as is without any processing (e.g. for trahrhe)
+		non_processed_list; // list of macros that should be included as is without any processing (e.g. for trahrhe)
 
 	void define(std::string name, std::string value) {
-		this->preprocessedList.push_back("#define " + name + " " + value);
+		this->preprocessed_list.push_back("#define " + name + " " + value);
 	}
 
-	void defineFunc(std::string name, std::string args, std::string value) {
-		this->preprocessedList.push_back("#define " + name + "(" + args + ") " + value);
+	void define_func(std::string name, std::string args, std::string value) {
+		this->preprocessed_list.push_back("#define " + name + "(" + args + ") " + value);
 	}
 };
 } // namespace pesto::metadata

@@ -15,7 +15,7 @@ TpzMaxCut::~TpzMaxCut() {
 	}
 }
 
-void TpzMaxCut::setDomain(__isl_take isl_set *domain) {
+void TpzMaxCut::set_domain(__isl_take isl_set *domain) {
 	if (domain_) {
 		isl_set_free(domain_);
 	}
@@ -23,7 +23,7 @@ void TpzMaxCut::setDomain(__isl_take isl_set *domain) {
 	isl_set_free(domain);
 }
 
-void TpzMaxCut::setTileSize(int t) {
+void TpzMaxCut::set_tile_size(int t) {
 	tile_size_ = t;
 }
 
@@ -43,7 +43,7 @@ __isl_give isl_pw_multi_aff *TpzMaxCut::compute_min_x1(__isl_take isl_set *domai
 	return isl_set_lexmin_pw_multi_aff(domain);
 }
 
-void TpzMaxCut::emitC(std::ostream & /*os*/) {
+void TpzMaxCut::emit_c(std::ostream & /*os*/) {
 	isl_pw_multi_aff *min_x1 = compute_min_x1(isl_set_copy(domain_));
 
 	isl_pw_multi_aff_dump(min_x1);

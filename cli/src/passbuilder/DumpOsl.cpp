@@ -11,13 +11,13 @@
 using namespace pesto::builder;
 
 OslDumpPB::OslDumpPB() {
-	logger = log::get_logger("pb/dump-osl");
+	logger_ = log::get_logger("pb/dump-osl");
 }
 
 OslDumpPB::~OslDumpPB() {}
 
-std::unique_ptr<pesto::pass::IPass> OslDumpPB::build(PassManagerBuilder &builder, const json &j) {
+std::unique_ptr<pesto::pass::IPass> OslDumpPB::build(PassManagerBuilder &builder, const Json &j) {
 	(void)builder;
-	checkKeys(getID(), j, {});
+	check_keys(get_id(), j, {});
 	return std::make_unique<pesto::pass::DumpOslPass>("dump.osl");
 }

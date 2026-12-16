@@ -39,8 +39,10 @@
 #include <pesto/pass/PlutoPass.hpp>
 #include <pesto/support/isl.h>
 
-#define PLUTO_DEBUG 0
-#define PLUTO_QUIET 0
+namespace {
+// Turns on Pluto's own debug output (to stdout), for debugging pesto.
+constexpr bool kIsPlutoDebugOn = false;
+} // namespace
 
 using namespace pesto::pass;
 
@@ -51,7 +53,7 @@ struct DimCollector {
 	std::map<std::string, std::vector<std::string>> names;
 };
 
-isl_stat collectDim(__isl_take isl_set *set, void *user) {
+isl_stat collect_dim(__isl_take isl_set *set, void *user) {
 	auto *c = static_cast<DimCollector *>(user);
 	const char *tuple = isl_set_get_tuple_name(set);
 	if (tuple != nullptr) {
@@ -68,39 +70,39 @@ isl_stat collectDim(__isl_take isl_set *set, void *user) {
 }
 
 struct ProjBuilder {
-	const std::map<std::string, std::vector<std::string>> *origNames;
+	const std::map<std::string, std::vector<std::string>> *orig_names;
 	isl_union_map *proj;
-	bool ok = true;
+	bool is_ok = true;
 };
 
 /* pi : S_i[post-pluto dims] -> S_i[original dims], matched BY NAME.
  * Pluto inserts its tile iterators (zT*) at the position of the tiled loop,
  * not at the end — so we cannot project by position. */
-isl_stat buildProj(__isl_take isl_set *newSet, void *user) {
+isl_stat build_proj(__isl_take isl_set *new_set, void *user) {
 	auto *b = static_cast<ProjBuilder *>(user);
-	const char *tuple = isl_set_get_tuple_name(newSet);
+	const char *tuple = isl_set_get_tuple_name(new_set);
 	if (tuple == nullptr) {
-		isl_set_free(newSet);
+		isl_set_free(new_set);
 		return isl_stat_ok;
 	}
-	auto it = b->origNames->find(tuple);
-	if (it == b->origNames->end()) {
+	auto it = b->orig_names->find(tuple);
+	if (it == b->orig_names->end()) {
 		spdlog::warn("legality check: statement '{}' has no pre-pluto counterpart", tuple);
-		b->ok = false;
-		isl_set_free(newSet);
+		b->is_ok = false;
+		isl_set_free(new_set);
 		return isl_stat_ok;
 	}
 	const std::vector<std::string> &want = it->second;
-	std::set<std::string> wantSet(want.begin(), want.end());
+	std::set<std::string> want_set(want.begin(), want.end());
 
-	isl_map *pi = isl_set_identity(isl_set_copy(newSet)); /* S_i[new] -> S_i[new] */
+	isl_map *pi = isl_set_identity(isl_set_copy(new_set)); /* S_i[new] -> S_i[new] */
 
 	/* drop every output dim that is not an original iterator; iterate backwards
 	 * so the surviving indices stay valid */
 	int n_new = isl_map_dim(pi, isl_dim_out);
 	for (int d = n_new - 1; d >= 0; --d) {
 		const char *dn = isl_map_get_dim_name(pi, isl_dim_out, d);
-		if (dn == nullptr || wantSet.count(dn) == 0) {
+		if (dn == nullptr || want_set.count(dn) == 0) {
 			pi = isl_map_project_out(pi, isl_dim_out, d, 1);
 		}
 	}
@@ -108,42 +110,42 @@ isl_stat buildProj(__isl_take isl_set *newSet, void *user) {
 	if ((size_t)isl_map_dim(pi, isl_dim_out) != want.size()) {
 		spdlog::warn("legality check: '{}' kept {} of {} original iterators", tuple, isl_map_dim(pi, isl_dim_out),
 					 want.size());
-		b->ok = false;
+		b->is_ok = false;
 	}
 
 	pi = isl_map_set_tuple_name(pi, isl_dim_out, tuple);
 	b->proj = isl_union_map_add_map(b->proj, pi);
-	isl_set_free(newSet);
+	isl_set_free(new_set);
 	return isl_stat_ok;
 }
 
 } // namespace
 
-PlutoPass::PlutoPass() : IPass("pluto"), pluto() {
-	this->pluto = this->pluto.silent(!PLUTO_DEBUG)
-					  .quiet(!PLUTO_DEBUG)
-					  .debug(PLUTO_DEBUG)
-					  .moreDebug(PLUTO_DEBUG)
-					  .identity(false)
-					  .islDep(true)
-					  .tile(false)
-					  .diamondTile(false)
-					  .parallel(false)
-					  .prevector(false)
-					  .unrollJam(false);
+PlutoPass::PlutoPass() : IPass("pluto"), pluto_() {
+	this->pluto_ = this->pluto_.silent(!kIsPlutoDebugOn)
+					   .quiet(!kIsPlutoDebugOn)
+					   .debug(kIsPlutoDebugOn)
+					   .more_debug(kIsPlutoDebugOn)
+					   .identity(false)
+					   .isl_dep(true)
+					   .tile(false)
+					   .diamond_tile(false)
+					   .parallel(false)
+					   .prevector(false)
+					   .unroll_jam(false);
 }
 
 PlutoPass::~PlutoPass() {
 	// nothing to do
 }
 
-__isl_give isl_union_map *PlutoPass::computeDeps(isl_ctx *ctx, osl_scop_p scop) {
+__isl_give isl_union_map *PlutoPass::compute_deps(isl_ctx *ctx, osl_scop_p scop) {
 	pesto::ir::Scop2Isl conv(ctx);
 	conv.convert(scop);
 
-	isl_union_map *sched = conv.getSchedules();
-	isl_union_map *reads = conv.getReads();
-	isl_union_map *writes = isl_union_map_union(conv.getWrites(), conv.getMayWrites());
+	isl_union_map *sched = conv.get_schedules();
+	isl_union_map *reads = conv.get_reads();
+	isl_union_map *writes = isl_union_map_union(conv.get_writes(), conv.get_may_writes());
 
 	/* pairs of accesses hitting the same array element, at least one a write */
 	isl_union_map *wr =
@@ -166,87 +168,87 @@ __isl_give isl_union_map *PlutoPass::computeDeps(isl_ctx *ctx, osl_scop_p scop) 
 	return deps;
 }
 
-__isl_give isl_union_map *PlutoPass::projectedSchedule(isl_ctx *ctx, osl_scop_p scop,
-													   __isl_keep isl_union_set *origDomains, bool *reliable) {
+__isl_give isl_union_map *PlutoPass::projected_schedule(isl_ctx *ctx, osl_scop_p scop,
+														__isl_keep isl_union_set *orig_domains, bool *reliable) {
 	*reliable = true;
 
 	pesto::ir::Scop2Isl conv(ctx);
 	conv.convert(scop);
 
-	isl_union_set *newDomains = conv.getDomains();
-	isl_union_map *sched = conv.getSchedules();
+	isl_union_set *new_domains = conv.get_domains();
+	isl_union_map *sched = conv.get_schedules();
 
 	DimCollector c;
-	isl_union_set_foreach_set(origDomains, &collectDim, &c);
+	isl_union_set_foreach_set(orig_domains, &collect_dim, &c);
 
-	ProjBuilder b{&c.names, isl_union_map_empty(isl_union_set_get_space(newDomains)), true};
-	isl_union_set_foreach_set(newDomains, &buildProj, &b);
-	if (!b.ok) {
+	ProjBuilder b{&c.names, isl_union_map_empty(isl_union_set_get_space(new_domains)), true};
+	isl_union_set_foreach_set(new_domains, &build_proj, &b);
+	if (!b.is_ok) {
 		*reliable = false;
 	}
 
-	isl_union_map *schedProj = isl_union_map_apply_domain(isl_union_map_copy(sched), b.proj);
+	isl_union_map *sched_proj = isl_union_map_apply_domain(isl_union_map_copy(sched), b.proj);
 
-	isl_union_set *covered = isl_union_map_domain(isl_union_map_copy(schedProj));
-	if (isl_union_set_is_equal(covered, origDomains) != isl_bool_true) {
-		logger->warn("legality check: projected schedule does not cover all original domains");
+	isl_union_set *covered = isl_union_map_domain(isl_union_map_copy(sched_proj));
+	if (isl_union_set_is_equal(covered, orig_domains) != isl_bool_true) {
+		logger_->warn("legality check: projected schedule does not cover all original domains");
 		*reliable = false;
 	}
 	isl_union_set_free(covered);
 
 	isl_union_map_free(sched);
-	isl_union_set_free(newDomains);
-	return schedProj;
+	isl_union_set_free(new_domains);
+	return sched_proj;
 }
 
-__isl_give isl_union_map *PlutoPass::violatedDeps(isl_ctx *ctx, osl_scop_p scop, __isl_keep isl_union_map *deps,
-												  __isl_keep isl_union_set *origDomains, bool *reliable) {
-	isl_union_map *schedProj = this->projectedSchedule(ctx, scop, origDomains, reliable);
+__isl_give isl_union_map *PlutoPass::violated_deps(isl_ctx *ctx, osl_scop_p scop, __isl_keep isl_union_map *deps,
+												   __isl_keep isl_union_set *orig_domains, bool *reliable) {
+	isl_union_map *sched_proj = this->projected_schedule(ctx, scop, orig_domains, reliable);
 
 	isl_union_map *before =
-		isl_union_map_lex_lt_union_map(isl_union_map_copy(schedProj), isl_union_map_copy(schedProj));
+		isl_union_map_lex_lt_union_map(isl_union_map_copy(sched_proj), isl_union_map_copy(sched_proj));
 	isl_union_map *violated = isl_union_map_subtract(isl_union_map_copy(deps), before);
 	violated = isl_union_map_coalesce(violated);
 
-	isl_union_map_free(schedProj);
+	isl_union_map_free(sched_proj);
 	return violated;
 }
 
-int PlutoPass::findParallelDim(isl_ctx *ctx, osl_scop_p scop, __isl_keep isl_union_map *deps,
-							   __isl_keep isl_union_set *origDomains) {
-	bool reliable = false;
-	isl_union_map *schedProj = this->projectedSchedule(ctx, scop, origDomains, &reliable);
-	if (!reliable) {
-		logger->warn("parallelism detection: unreliable schedule projection, giving up");
-		isl_union_map_free(schedProj);
+int PlutoPass::find_parallel_dim(isl_ctx *ctx, osl_scop_p scop, __isl_keep isl_union_map *deps,
+								 __isl_keep isl_union_set *orig_domains) {
+	bool is_reliable = false;
+	isl_union_map *sched_proj = this->projected_schedule(ctx, scop, orig_domains, &is_reliable);
+	if (!is_reliable) {
+		logger_->warn("parallelism detection: unreliable schedule projection, giving up");
+		isl_union_map_free(sched_proj);
 		return -1;
 	}
 
 	/* Dependences in the SCATTERING space. schedProj maps original iterations to
 	 * scattering points, so this is exact for the pairs — but the RANGE must come
 	 * from the post-pluto schedule, whose tile dims (zT) are not projected out. */
-	isl_union_map *sdeps = isl_union_map_apply_domain(isl_union_map_copy(deps), isl_union_map_copy(schedProj));
-	sdeps = isl_union_map_apply_range(sdeps, isl_union_map_copy(schedProj));
+	isl_union_map *sdeps = isl_union_map_apply_domain(isl_union_map_copy(deps), isl_union_map_copy(sched_proj));
+	sdeps = isl_union_map_apply_range(sdeps, isl_union_map_copy(sched_proj));
 	sdeps = isl_union_map_coalesce(sdeps);
 
 	/* range of the PROJECTED schedule: expressed over the original iterators,
 	 * where a scalar dim like pluto's "0/42" really is a single point.
 	 * fullSched keeps the zT tile iterators, and isl cannot see that the dim
 	 * collapses — it reports an interval, and the scalar test fails. */
-	isl_union_set *rangeSet = isl_union_map_range(isl_union_map_copy(schedProj));
-	isl_set *range = isl_set_from_union_set(rangeSet);
+	isl_union_set *range_set = isl_union_map_range(isl_union_map_copy(sched_proj));
+	isl_set *range = isl_set_from_union_set(range_set);
 	int ndim = isl_set_dim(range, isl_dim_set);
 
-	isl_map *D = (isl_union_map_n_map(sdeps) > 0) ? isl_map_from_union_map(isl_union_map_copy(sdeps)) : nullptr;
+	isl_map *deps_map = (isl_union_map_n_map(sdeps) > 0) ? isl_map_from_union_map(isl_union_map_copy(sdeps)) : nullptr;
 
 	int found = -1;
 
-	if (D != nullptr) {
+	if (deps_map != nullptr) {
 		isl_printer *p = isl_printer_to_str(ctx);
 		p = isl_printer_set_output_format(p, ISL_FORMAT_ISL);
-		p = isl_printer_print_map(p, D);
+		p = isl_printer_print_map(p, deps_map);
 		char *s = isl_printer_get_str(p);
-		logger->debug("scattering deps:\n{}", s);
+		logger_->debug("scattering deps:\n{}", s);
 		free(s);
 		isl_printer_free(p);
 	}
@@ -259,10 +261,10 @@ int PlutoPass::findParallelDim(isl_ctx *ctx, osl_scop_p scop, __isl_keep isl_uni
 		 * no dependence is carried "at" it, and the whole scop was run in parallel. */
 		struct LoopProbe {
 			int d;
-			bool loop;
+			bool is_loop;
 		} lp{d, false};
 		isl_union_map_foreach_map(
-			schedProj,
+			sched_proj,
 			+[](__isl_take isl_map *m, void *user) -> isl_stat {
 				auto *lp = static_cast<LoopProbe *>(user);
 				isl_set *r = isl_map_range(m);
@@ -275,57 +277,57 @@ int PlutoPass::findParallelDim(isl_ctx *ctx, osl_scop_p scop, __isl_keep isl_uni
 						r = isl_set_project_out(r, isl_dim_set, 0, lp->d);
 					}
 					if (isl_set_is_singleton(r) == isl_bool_false) {
-						lp->loop = true;
+						lp->is_loop = true;
 					}
 				}
 				isl_set_free(r);
 				return isl_stat_ok;
 			},
 			&lp);
-		if (!lp.loop) {
-			logger->debug("  dim {} (t{}): scalar, skipped", d, d + 1);
+		if (!lp.is_loop) {
+			logger_->debug("  dim {} (t{}): scalar, skipped", d, d + 1);
 			continue;
 		}
 
 		/* (b) carried at d? */
-		bool parallel = true;
-		if (D != nullptr) {
-			isl_map *carried = isl_map_copy(D);
+		bool is_parallel = true;
+		if (deps_map != nullptr) {
+			isl_map *carried = isl_map_copy(deps_map);
 			for (int e = 0; e < d; e++) {
 				carried = isl_map_equate(carried, isl_dim_in, e, isl_dim_out, e);
 			}
 			carried = isl_map_order_lt(carried, isl_dim_in, d, isl_dim_out, d);
 
-			parallel = (isl_map_is_empty(carried) == isl_bool_true);
+			is_parallel = (isl_map_is_empty(carried) == isl_bool_true);
 			isl_map_free(carried);
 		}
 
-		logger->debug("  dim {} (t{}): loop, {}", d, d + 1, parallel ? "PARALLEL" : "carries dependences");
-		if (parallel) {
+		logger_->debug("  dim {} (t{}): loop, {}", d, d + 1, is_parallel ? "PARALLEL" : "carries dependences");
+		if (is_parallel) {
 			found = d;
 		}
 	}
 
-	if (D != nullptr) {
-		isl_map_free(D);
+	if (deps_map != nullptr) {
+		isl_map_free(deps_map);
 	}
 	isl_set_free(range);
 	// isl_union_map_free(fullSched);
 	isl_union_map_free(sdeps);
-	isl_union_map_free(schedProj);
+	isl_union_map_free(sched_proj);
 	return found;
 }
 
-std::set<std::string> PlutoPass::inputIR() const {
-	return {pesto::ir::OpenScopIR::getID()};
+std::set<std::string> PlutoPass::input_ir() const {
+	return {pesto::ir::OpenScopIR::get_id()};
 }
-std::string PlutoPass::outputIR() const {
-	return pesto::ir::OpenScopIR::getID();
+std::string PlutoPass::output_ir() const {
+	return pesto::ir::OpenScopIR::get_id();
 }
 
 pesto::Bundle PlutoPass::apply(pesto::Bundle &&bundle) {
-	ir::OpenScopIR *scopIR = dynamic_cast<ir::OpenScopIR *>(bundle.get_ir());
-	osl_scop_p c_scop = scopIR->c_scop();
+	ir::OpenScopIR *scop_ir = dynamic_cast<ir::OpenScopIR *>(bundle.get_ir());
+	osl_scop_p c_scop = scop_ir->c_scop();
 
 	if (osl_generic_lookup(c_scop->extension, OSL_URI_LOOP) != nullptr) {
 		osl_generic_remove(&c_scop->extension, OSL_URI_LOOP);
@@ -337,40 +339,40 @@ pesto::Bundle PlutoPass::apply(pesto::Bundle &&bundle) {
 	/* ---- snapshot BEFORE pluto: the original schedule is still in the scop ---- */
 	isl_ctx *ctx = isl_ctx_alloc();
 	isl_union_map *deps = nullptr;
-	isl_union_set *origDomains = nullptr;
-	if (this->checkLegality) {
+	isl_union_set *orig_domains = nullptr;
+	if (this->should_check_legality_) {
 		{
 			pesto::ir::Scop2Isl conv(ctx);
 			conv.convert(c_scop);
-			origDomains = conv.getDomains();
+			orig_domains = conv.get_domains();
 		}
-		deps = this->computeDeps(ctx, c_scop);
+		deps = this->compute_deps(ctx, c_scop);
 	}
 
 	// --quiet (info logging off) wins over the pipeline's "silent": false.
-	if (!logger->should_log(spdlog::level::info)) {
-		this->pluto.getOptions().silent = 1;
-		this->pluto.getOptions().quiet = 1;
+	if (!logger_->should_log(spdlog::level::info)) {
+		this->pluto_.get_options().silent = 1;
+		this->pluto_.get_options().quiet = 1;
 	}
-	this->pluto.run(c_scop);
+	this->pluto_.run(c_scop);
 
 	osl_loop_p ll = (osl_loop_p)osl_generic_lookup(c_scop->extension, OSL_URI_LOOP);
 	if (ll == nullptr) {
-		logger->info("pluto: no loop extension — no parallel loop was recorded");
+		logger_->info("pluto: no loop extension — no parallel loop was recorded");
 	} else {
 		for (osl_loop_p l = ll; l != NULL; l = l->next) {
-			logger->info("pluto: loop iter='{}' directive={} nb_stmts={}", l->iter, l->directive, l->nb_stmts);
+			logger_->info("pluto: loop iter='{}' directive={} nb_stmts={}", l->iter, l->directive, l->nb_stmts);
 		}
 	}
 
 	/* ---- verify AFTER pluto ---- */
 	if (deps != nullptr) {
-		bool reliable = false;
-		isl_union_map *violated = this->violatedDeps(ctx, c_scop, deps, origDomains, &reliable);
-		bool illegal = (isl_union_map_is_empty(violated) == isl_bool_false);
+		bool is_reliable = false;
+		isl_union_map *violated = this->violated_deps(ctx, c_scop, deps, orig_domains, &is_reliable);
+		bool is_illegal = (isl_union_map_is_empty(violated) == isl_bool_false);
 
 		std::string report;
-		if (illegal) {
+		if (is_illegal) {
 			isl_printer *p = isl_printer_to_str(ctx);
 			p = isl_printer_set_output_format(p, ISL_FORMAT_ISL);
 			p = isl_printer_print_union_map(p, violated);
@@ -380,7 +382,7 @@ pesto::Bundle PlutoPass::apply(pesto::Bundle &&bundle) {
 			isl_printer_free(p);
 		}
 
-		int pd = this->findParallelDim(ctx, c_scop, deps, origDomains);
+		int pd = this->find_parallel_dim(ctx, c_scop, deps, orig_domains);
 		osl_loop_p ll = (osl_loop_p)osl_generic_lookup(c_scop->extension, OSL_URI_LOOP);
 
 		if (pd >= 0) {
@@ -391,11 +393,11 @@ pesto::Bundle PlutoPass::apply(pesto::Bundle &&bundle) {
 					// dimensions; this analysis is global and cannot arbitrate
 					// per entry. Leave the names alone — pesto_clast_annotate_loops
 					// matches by name and falls back on the statement ids.
-					logger->debug("pluto named '{}' parallel, global analysis says '{}'; keeping pluto's", ll->iter,
-								  iter);
+					logger_->debug("pluto named '{}' parallel, global analysis says '{}'; keeping pluto's", ll->iter,
+								   iter);
 				}
 			} else {
-				logger->info("pluto found no parallel loop; '{}' is parallel — build an osl_loop entry", iter);
+				logger_->info("pluto found no parallel loop; '{}' is parallel — build an osl_loop entry", iter);
 				osl_loop_p nl = osl_loop_malloc();
 				nl->iter = strdup(iter.c_str());
 				// Every statement deep enough to carry that dimension.
@@ -416,43 +418,43 @@ pesto::Bundle PlutoPass::apply(pesto::Bundle &&bundle) {
 				osl_generic_add(&c_scop->extension, osl_generic_shell(nl, osl_loop_interface()));
 			}
 		} else if (ll != nullptr) {
-			logger->warn("pluto named '{}' parallel, but no dim is; dropping the extension", ll->iter);
+			logger_->warn("pluto named '{}' parallel, but no dim is; dropping the extension", ll->iter);
 			osl_generic_remove(&c_scop->extension, OSL_URI_LOOP);
 		}
 
 		/* free EVERYTHING before any throw: the ctx must outlive no isl object */
 		isl_union_map_free(violated);
 		isl_union_map_free(deps);
-		isl_union_set_free(origDomains);
+		isl_union_set_free(orig_domains);
 
-		if (!reliable) {
-			logger->error("legality check could not run (schedule/domain mismatch). "
-						  "This is a bug in the checker, NOT a Pluto bug — the schedule was not verified.");
+		if (!is_reliable) {
+			logger_->error("legality check could not run (schedule/domain mismatch). "
+						   "This is a bug in the checker, NOT a Pluto bug — the schedule was not verified.");
 			throw std::runtime_error("pesto: legality check failed to run");
 		}
-		if (illegal) {
-			logger->error("Pluto produced an ILLEGAL schedule. Violated dependences:\n{}", report);
+		if (is_illegal) {
+			logger_->error("Pluto produced an ILLEGAL schedule. Violated dependences:\n{}", report);
 			throw std::runtime_error("pluto: illegal schedule");
 		}
-		logger->info("Schedule legality check passed");
+		logger_->info("Schedule legality check passed");
 	}
 	isl_ctx_free(ctx);
 
 	/* ---- unchanged: scatnames -> varDecl ---- */
-	auto &varDecl = bundle.metadata.get<pesto::metadata::VarDecl>();
+	auto &var_decl = bundle.metadata.get<pesto::metadata::VarDecl>();
 	osl_scatnames_p scatnames = (osl_scatnames_p)osl_generic_lookup(c_scop->extension, OSL_URI_SCATNAMES);
 	if (scatnames != nullptr) {
 		for (size_t i = 0; i < osl_strings_size(scatnames->names); i++) {
-			varDecl.addVar(scatnames->names->string[i]);
+			var_decl.add_var(scatnames->names->string[i]);
 		}
 	}
-	varDecl.addVar("lbp, ubp");
-	varDecl.addVar("lbv, ubv");
-	varDecl.addVar("lb, ub");
+	var_decl.add_var("lbp, ubp");
+	var_decl.add_var("lbv, ubv");
+	var_decl.add_var("lb, ub");
 
 	return std::move(bundle);
 }
 
-pesto::PlutoWrapper &PlutoPass::getPluto() {
-	return this->pluto;
+pesto::PlutoWrapper &PlutoPass::get_pluto() {
+	return this->pluto_;
 }

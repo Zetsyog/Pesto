@@ -17,15 +17,15 @@ namespace builder {
 
 class CloogCodegenPB : public IPassBuilder {
   public:
-	static const std::string &getID() {
-		static const std::string uuid = "codegen-cloog";
-		return uuid;
+	static const std::string &get_id() {
+		static const std::string kUuid = "codegen-cloog";
+		return kUuid;
 	};
 
 	CloogCodegenPB();
 	virtual ~CloogCodegenPB();
 
-	virtual std::unique_ptr<pesto::pass::IPass> build(PassManagerBuilder &builder, const json &j);
+	virtual std::unique_ptr<pesto::pass::IPass> build(PassManagerBuilder &builder, const Json &j);
 };
 
 } // namespace builder

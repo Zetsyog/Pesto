@@ -26,24 +26,24 @@ class MatchCriteriaPass : public IPass {
 	virtual ~MatchCriteriaPass();
 
 	virtual Bundle apply(Bundle &&bundle) override;
-	virtual std::set<std::string> inputIR() const override {
-		return {pesto::ir::OpenScopIR::getID()};
+	virtual std::set<std::string> input_ir() const override {
+		return {pesto::ir::OpenScopIR::get_id()};
 	};
-	virtual std::string outputIR() const override {
-		return {pesto::ir::OpenScopIR::getID()};
+	virtual std::string output_ir() const override {
+		return {pesto::ir::OpenScopIR::get_id()};
 	};
 
-	void setCriteria(std::string criteria);
-	void addThenPass(std::unique_ptr<IPass> pass);
-	void addElsePass(std::unique_ptr<IPass> pass);
+	void set_criteria(std::string criteria);
+	void add_then_pass(std::unique_ptr<IPass> pass);
+	void add_else_pass(std::unique_ptr<IPass> pass);
 
   private:
-	std::string criteria;
-	pesto::PassManager thenPassManager;
-	pesto::PassManager elsePassManager;
+	std::string criteria_;
+	pesto::PassManager then_pass_manager_;
+	pesto::PassManager else_pass_manager_;
 
-	std::unordered_map<std::string, double> variables;
-	mu::Parser parser;
+	std::unordered_map<std::string, double> variables_;
+	mu::Parser parser_;
 };
 
 } // namespace pass

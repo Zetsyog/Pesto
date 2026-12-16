@@ -12,12 +12,12 @@
 using namespace pesto::builder;
 
 TpzTilingPB::TpzTilingPB() {
-	logger = log::get_logger("pb/tpz-tiling");
+	logger_ = log::get_logger("pb/tpz-tiling");
 }
 
 TpzTilingPB::~TpzTilingPB() {}
 
-std::unique_ptr<pesto::pass::IPass> TpzTilingPB::build(PassManagerBuilder &builder, const json &j) {
+std::unique_ptr<pesto::pass::IPass> TpzTilingPB::build(PassManagerBuilder &builder, const Json &j) {
 	using pesto::pass::TpzTilingPass;
 
 	std::unique_ptr<TpzTilingPass> pass = std::make_unique<TpzTilingPass>();
@@ -27,38 +27,39 @@ std::unique_ptr<pesto::pass::IPass> TpzTilingPB::build(PassManagerBuilder &build
 		if (key == "uuid") {
 			continue;
 		} else if (key == "useMinVolume") {
-			pass->setUseMinVolume(getBool(getID(), key, val));
+			pass->set_use_min_volume(get_bool(get_id(), key, val));
 		} else if (key == "reductionTileAboveGap") {
-			pass->setReductionAboveGap(getBool(getID(), key, val));
+			pass->set_reduction_above_gap(get_bool(get_id(), key, val));
 		} else if (key == "tileReduction") {
-			pass->setTileReduction(getBool(getID(), key, val));
+			pass->set_tile_reduction(get_bool(get_id(), key, val));
 		} else if (key == "reductionExtent") {
-			const std::string v = getEnum(getID(), key, val, {"tight", "auto", "wide"});
+			const std::string v = get_enum(get_id(), key, val, {"tight", "auto", "wide"});
 			if (v == "tight") {
-				pass->setReductionExtent(TpzTilingPass::ReductionExtent::Tight);
+				pass->set_reduction_extent(TpzTilingPass::ReductionExtent::kTight);
 			} else if (v == "auto") {
-				pass->setReductionExtent(TpzTilingPass::ReductionExtent::Auto);
+				pass->set_reduction_extent(TpzTilingPass::ReductionExtent::kAuto);
 			} else {
-				pass->setReductionExtent(TpzTilingPass::ReductionExtent::Wide);
+				pass->set_reduction_extent(TpzTilingPass::ReductionExtent::kWide);
 			}
 		} else if (key == "maxcut") {
-			const std::string v = getEnum(getID(), key, val, {"script", "trahrhe"});
-			pass->setMaxcutSource(v == "trahrhe" ? TpzTilingPass::MaxcutSource::Trahrhe
-												 : TpzTilingPass::MaxcutSource::Script);
+			const std::string v = get_enum(get_id(), key, val, {"script", "trahrhe"});
+			pass->set_maxcut_source(v == "trahrhe" ? TpzTilingPass::MaxcutSource::kTrahrhe
+												   : TpzTilingPass::MaxcutSource::kScript);
 		} else if (key == "clast") {
 			if (!val.is_object()) {
-				configError(getID(), "option 'clast' must be a JSON object");
+				config_error(get_id(), "option 'clast' must be a JSON object");
 			}
-			auto clastPB = builder.getPassBuilder(GenClastPB::getID());
-			if (!clastPB.has_value()) {
-				logger->error("'{}' pass builder not found. 'clast' attribute requires it.", GenClastPB::getID());
-				throw std::runtime_error("'" + GenClastPB::getID() + "' pass builder not found");
+			auto clast_pb = builder.get_pass_builder(GenClastPB::get_id());
+			if (!clast_pb.has_value()) {
+				logger_->error("'{}' pass builder not found. 'clast' attribute requires it.", GenClastPB::get_id());
+				throw std::runtime_error("'" + GenClastPB::get_id() + "' pass builder not found");
 			}
 			// Apply on the preset pass so defaults not given in 'clast' are kept.
-			static_cast<GenClastPB &>(clastPB->get()).configure(pass->getGenClastPass(), val);
+			static_cast<GenClastPB &>(clast_pb->get()).configure(pass->get_gen_clast_pass(), val);
 		} else {
-			checkKeys(getID(), j,
-					  {"useMinVolume", "reductionTileAboveGap", "tileReduction", "reductionExtent", "maxcut", "clast"});
+			check_keys(
+				get_id(), j,
+				{"useMinVolume", "reductionTileAboveGap", "tileReduction", "reductionExtent", "maxcut", "clast"});
 		}
 	}
 

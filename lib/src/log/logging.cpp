@@ -21,11 +21,11 @@ static void init_sinks() {
 
 const std::vector<spdlog::sink_ptr> &sinks() {
 	// Lazy initialisation – safe in C++11+ (static local init is thread‑safe)
-	static const bool initialized = [] {
+	static const bool kInitialized = [] {
 		init_sinks();
 		return true;
 	}();
-	(void)initialized; // silence unused‑variable warning
+	(void)kInitialized; // silence unused‑variable warning
 	return g_sinks;
 }
 

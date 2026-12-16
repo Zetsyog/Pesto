@@ -15,9 +15,9 @@ namespace pesto::metadata {
 
 class VarDecl {
   public:
-	std::string typeName = "long int";
+	std::string type_name = "long int";
 
-	void addVar(const std::string &var) {
+	void add_var(const std::string &var) {
 		this->vars_.insert(var);
 	}
 

@@ -67,8 +67,8 @@ how a bundle is built from a C file, how passes are created and run through a
 
 ## Write your own pass
 
-A pass derives from `pesto::pass::IPass` and implements `apply`, `inputIR` and
-`outputIR`. To make it available in configurations, write a pass builder
+A pass derives from `pesto::pass::IPass` and implements `apply`, `input_ir` and
+`output_ir`. To make it available in configurations, write a pass builder
 (derive from `pesto::builder::IPassBuilder`, validate the options with its
-`checkKeys` / `getBool` / `getEnum` helpers) and register it in
-`PassManagerBuilder::createDefault` ([PMBuilder.cpp](../cli/src/passbuilder/PMBuilder.cpp)).
+`check_keys` / `get_bool` / `get_enum` helpers) and register it in
+`PassManagerBuilder::create_default` ([PMBuilder.cpp](../cli/src/passbuilder/PMBuilder.cpp)).

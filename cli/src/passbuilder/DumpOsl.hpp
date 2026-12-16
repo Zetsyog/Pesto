@@ -17,15 +17,15 @@ namespace builder {
 
 class OslDumpPB : public IPassBuilder {
   public:
-	static const std::string &getID() {
-		static const std::string uuid = "dump-osl";
-		return uuid;
+	static const std::string &get_id() {
+		static const std::string kUuid = "dump-osl";
+		return kUuid;
 	};
 
 	OslDumpPB();
 	virtual ~OslDumpPB();
 
-	virtual std::unique_ptr<pesto::pass::IPass> build(PassManagerBuilder &builder, const json &j);
+	virtual std::unique_ptr<pesto::pass::IPass> build(PassManagerBuilder &builder, const Json &j);
 };
 
 } // namespace builder

@@ -30,16 +30,16 @@ class DumpOslPass : public IPass {
 	virtual ~DumpOslPass();
 
 	virtual Bundle apply(Bundle &&bundle) override;
-	virtual std::set<std::string> inputIR() const override {
-		return {pesto::ir::OpenScopIR::getID()};
+	virtual std::set<std::string> input_ir() const override {
+		return {pesto::ir::OpenScopIR::get_id()};
 	};
-	virtual std::string outputIR() const override {
-		return pesto::ir::OpenScopIR::getID();
+	virtual std::string output_ir() const override {
+		return pesto::ir::OpenScopIR::get_id();
 	};
 
   private:
-	std::string path_prefix;
-	int dumpCount = 0;
+	std::string path_prefix_;
+	int dump_count_ = 0;
 };
 
 } // namespace pass

@@ -16,45 +16,45 @@ using pesto::pass::IPass;
 using pesto::pass::MatchCriteriaPass;
 
 MatchCriteriaPass::MatchCriteriaPass() : pesto::pass::IPass("if") {
-	this->variables = {{"scop_max_it", 0}, {"stmt_nb", 0}};
+	this->variables_ = {{"scop_max_it", 0}, {"stmt_nb", 0}};
 
 	// Add the variables to the parser
 	try {
-		for (const auto &[name, value] : this->variables) {
-			this->parser.DefineVar(name, const_cast<double *>(&value));
+		for (const auto &[name, value] : this->variables_) {
+			this->parser_.DefineVar(name, const_cast<double *>(&value));
 		}
 	} catch (mu::Parser::exception_type &e) {
-		logger->error("Error defining variables: {}", e.GetMsg().c_str());
+		logger_->error("Error defining variables: {}", e.GetMsg().c_str());
 	}
 }
 
 MatchCriteriaPass::~MatchCriteriaPass() {}
 
-void MatchCriteriaPass::addThenPass(std::unique_ptr<IPass> pass) {
-	this->thenPassManager.addPass(std::move(pass));
+void MatchCriteriaPass::add_then_pass(std::unique_ptr<IPass> pass) {
+	this->then_pass_manager_.add_pass(std::move(pass));
 }
 
-void MatchCriteriaPass::addElsePass(std::unique_ptr<IPass> pass) {
-	this->elsePassManager.addPass(std::move(pass));
+void MatchCriteriaPass::add_else_pass(std::unique_ptr<IPass> pass) {
+	this->else_pass_manager_.add_pass(std::move(pass));
 }
 
-void MatchCriteriaPass::setCriteria(std::string criteria) {
-	this->criteria = criteria;
+void MatchCriteriaPass::set_criteria(std::string criteria) {
+	this->criteria_ = criteria;
 
 	try {
-		parser.SetExpr(this->criteria);
+		parser_.SetExpr(this->criteria_);
 	} catch (mu::Parser::exception_type &e) {
-		logger->error("Error parsing criteria: {}", e.GetMsg().c_str());
+		logger_->error("Error parsing criteria: {}", e.GetMsg().c_str());
 	}
 
-	logger->debug("criteria: {}", this->criteria.c_str());
+	logger_->debug("criteria: {}", this->criteria_.c_str());
 }
 
 Bundle MatchCriteriaPass::apply(Bundle &&bundle) {
-	auto *scopIR = dynamic_cast<pesto::ir::OpenScopIR *>(bundle.get_ir());
-	osl_scop_p scop = scopIR->c_scop();
+	auto *scop_ir = dynamic_cast<pesto::ir::OpenScopIR *>(bundle.get_ir());
+	osl_scop_p scop = scop_ir->c_scop();
 
-	this->variables["stmt_nb"] = osl_statement_number(scop->statement);
+	this->variables_["stmt_nb"] = osl_statement_number(scop->statement);
 
 	int max_it = 0;
 	// count max number of iterator
@@ -62,22 +62,22 @@ Bundle MatchCriteriaPass::apply(Bundle &&bundle) {
 	for (; stmt != NULL; stmt = stmt->next) {
 		max_it = stmt->domain->nb_output_dims > max_it ? stmt->domain->nb_output_dims : max_it;
 	}
-	this->variables["scop_max_it"] = max_it;
+	this->variables_["scop_max_it"] = max_it;
 
-	bool result;
+	bool is_match;
 
 	try {
-		result = this->parser.Eval() != 0;
+		is_match = this->parser_.Eval() != 0;
 	} catch (mu::Parser::exception_type &e) {
-		logger->error("Error evaluating criteria: {}", e.GetMsg().c_str());
+		logger_->error("Error evaluating criteria: {}", e.GetMsg().c_str());
 		throw std::runtime_error("Error evaluating criteria");
 	}
 
-	if (result) {
-		logger->info("Criteria matched. Applying then passes");
-		return this->thenPassManager.run(std::move(bundle));
+	if (is_match) {
+		logger_->info("Criteria matched. Applying then passes");
+		return this->then_pass_manager_.run(std::move(bundle));
 	} else {
-		logger->info("Criteria not matched. Applying else passes");
-		return this->elsePassManager.run(std::move(bundle));
+		logger_->info("Criteria not matched. Applying else passes");
+		return this->else_pass_manager_.run(std::move(bundle));
 	}
 }

@@ -19,52 +19,52 @@ namespace ir {
 
 class ClastIR : public IR {
   public:
-	static const std::string &getID() {
-		const static std::string ID = "clast";
-		return ID;
+	static const std::string &get_id() {
+		const static std::string kId = "clast";
+		return kId;
 	}
 
 	std::vector<std::shared_ptr<std::string>> names;
 
-	ClastIR(CloogState *cloogState, CloogOptions *cloogOptions, CloogProgram *cloogProgram, struct clast_stmt *root,
-			unsigned int stmtsNb)
+	ClastIR(CloogState *cloog_state, CloogOptions *cloog_options, CloogProgram *cloog_program, struct clast_stmt *root,
+			unsigned int stmts_nb)
 		: names()
-		, cloogState_(cloogState)
-		, cloogOptions_(cloogOptions)
-		, cloogProgram_(cloogProgram)
+		, cloog_state_(cloog_state)
+		, cloog_options_(cloog_options)
+		, cloog_program_(cloog_program)
 		, root_(root)
-		, stmtsNb_(stmtsNb) {}
+		, stmts_nb_(stmts_nb) {}
 	virtual ~ClastIR();
 
 	const std::string &id() const override {
-		return ClastIR::getID();
+		return ClastIR::get_id();
 	}
 
-	CloogState *getCloogState() const {
-		return cloogState_;
+	CloogState *get_cloog_state() const {
+		return cloog_state_;
 	}
-	CloogOptions *getCloogOptions() const {
-		return cloogOptions_;
+	CloogOptions *get_cloog_options() const {
+		return cloog_options_;
 	}
-	CloogProgram *getCloogProgram() const {
-		return cloogProgram_;
+	CloogProgram *get_cloog_program() const {
+		return cloog_program_;
 	}
 	struct clast_stmt *get() const {
 		return root_;
 	}
 
-	unsigned int getStmtsNb() const {
-		return stmtsNb_;
+	unsigned int get_stmts_nb() const {
+		return stmts_nb_;
 	}
 
   private:
-	CloogState *cloogState_;
-	CloogOptions *cloogOptions_;
-	CloogProgram *cloogProgram_;
+	CloogState *cloog_state_;
+	CloogOptions *cloog_options_;
+	CloogProgram *cloog_program_;
 
 	struct clast_stmt *root_;
 
-	unsigned int stmtsNb_;
+	unsigned int stmts_nb_;
 };
 
 } // namespace ir

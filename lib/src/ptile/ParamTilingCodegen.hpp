@@ -23,95 +23,95 @@ struct StmtGroup;
 
 class NameHelper {
   public:
-	NameHelper(int depth, std::string outerForIt, std::string innerForIt);
+	NameHelper(int depth, std::string outer_for_it, std::string inner_for_it);
 	virtual ~NameHelper();
 
-	void setSeparator(std::string sep);
-	void setPrefix(std::string prefix);
-	std::string getPrefixStr();
+	void set_separator(std::string sep);
+	void set_prefix(std::string prefix);
+	std::string get_prefix_str();
 
-	std::string &getSeparator();
-	std::string &getPrefix();
+	std::string &get_separator();
+	std::string &get_prefix();
 
-	std::string outerForLBName();
-	std::string outerForUBName();
-	std::string innerForLBName();
-	std::string innerForUBName();
-	std::string divName();
-	std::string targetVolName();
-	std::string pcMaxName();
-	std::string ehrhartFnName();
-	std::string ehrhartMaxFnName();
-	std::string trahrheFnName();
-	std::string trahrheIteratorName();
-	std::string tileArrayName();
-	std::string scheduleName();
+	std::string outer_for_lb_name();
+	std::string outer_for_ub_name();
+	std::string inner_for_lb_name();
+	std::string inner_for_ub_name();
+	std::string div_name();
+	std::string target_vol_name();
+	std::string pc_max_name();
+	std::string ehrhart_fn_name();
+	std::string ehrhart_max_fn_name();
+	std::string trahrhe_fn_name();
+	std::string trahrhe_iterator_name();
+	std::string tile_array_name();
+	std::string schedule_name();
 
-	std::string innerForIteratorName();
+	std::string inner_for_iterator_name();
 
   private:
-	int depth;
+	int depth_;
 	std::string sep_;
 	std::string prefix_;
-	std::string outerForIt_;
-	std::string innerForIt_;
+	std::string outer_for_it_;
+	std::string inner_for_it_;
 };
 
 enum class StmtType {
-	HEAD,
-	BODY,
+	kHead,
+	kBody,
 };
 
 class ParamTilingCodegen {
   public:
-	ParamTilingCodegen(StmtGroup &group, TilingData &data, int nestId, __isl_take isl_set *innerDomain);
+	ParamTilingCodegen(StmtGroup &group, TilingData &data, int nest_id, __isl_take isl_set *inner_domain);
 	~ParamTilingCodegen();
 
-	void genStmt(std::ostream &os, StmtType type);
+	void gen_stmt(std::ostream &os, StmtType type);
 
-	void setEndline(std::string endline);
+	void set_endline(std::string endline);
 
-	void setTilingType(pass::ParamTilingType type);
-	void setBoundComputeMethod(pass::BoundComputeMethod method);
-	void setBoundCorrectionStrategy(pass::BoundCorrectionStrategy strategy);
-	void setVolumeCheckStrategy(pass::VolumeCheckStrategy strategy);
-	void setVolumeCheckThreshold(std::string threshold);
+	void set_tiling_type(pass::ParamTilingType type);
+	void set_bound_compute_method(pass::BoundComputeMethod method);
+	void set_bound_correction_strategy(pass::BoundCorrectionStrategy strategy);
+	void set_volume_check_strategy(pass::VolumeCheckStrategy strategy);
+	void set_volume_check_threshold(std::string threshold);
 
-	void genScheduleHeaderFile(std::ostream &os);
+	void gen_schedule_header_file(std::ostream &os);
 
   private:
-	std::shared_ptr<spdlog::logger> logger;
+	std::shared_ptr<spdlog::logger> logger_;
 
-	StmtGroup &group;
-	TilingData &data;
-	pass::ParamTilingType tilingType;
-	struct clast_for &outerFor;
-	std::size_t tilingDepth;
-	isl_set *innerDomain;
+	StmtGroup &group_;
+	TilingData &data_;
+	pass::ParamTilingType tiling_type_;
+	struct clast_for &outer_for_;
+	std::size_t tiling_depth_;
+	isl_set *inner_domain_;
 
-	pass::BoundComputeMethod boundComputeMethod;
-	std::string endline;
-	pass::BoundCorrectionStrategy boundCorrectionStrategy;
-	pass::VolumeCheckStrategy volumeCheckStrategy;
-	std::string volumeCheckThreshold;
+	pass::BoundComputeMethod bound_compute_method_;
+	std::string endline_;
+	pass::BoundCorrectionStrategy bound_correction_strategy_;
+	pass::VolumeCheckStrategy volume_check_strategy_;
+	std::string volume_check_threshold_;
 
-	NameHelper &nameHelper;
-	NameHelper &trahrheNameHelper;
+	NameHelper &name_helper_;
+	NameHelper &trahrhe_name_helper_;
 
 	/** Tiling data (owned or borrowed) enclosing this group at the given depth, or nullptr. */
-	TilingData *findTilingDataAtDepth(std::size_t depth) const;
+	TilingData *find_tiling_data_at_depth(std::size_t depth) const;
 
-	void genStmtRectangular(std::ostream &os, StmtType type);
-	void genStmtAlgebraic(std::ostream &os, StmtType type);
-	void genStmtScheduled(std::ostream &os, StmtType type);
+	void gen_stmt_rectangular(std::ostream &os, StmtType type);
+	void gen_stmt_algebraic(std::ostream &os, StmtType type);
+	void gen_stmt_scheduled(std::ostream &os, StmtType type);
 
-	void genHeaderStmtAlgebraic(std::ostream &os);
-	void genBodyStmtAlgebraic(std::ostream &os);
+	void gen_header_stmt_algebraic(std::ostream &os);
+	void gen_body_stmt_algebraic(std::ostream &os);
 
-	void genHeaderStmtRectangular(std::ostream &os);
-	void genBodyStmtRectangular(std::ostream &os);
+	void gen_header_stmt_rectangular(std::ostream &os);
+	void gen_body_stmt_rectangular(std::ostream &os);
 
-	void genHeaderStmtScheduled(std::ostream &os);
-	void genBodyStmtScheduled(std::ostream &os);
+	void gen_header_stmt_scheduled(std::ostream &os);
+	void gen_body_stmt_scheduled(std::ostream &os);
 };
 } // namespace pesto::ptile

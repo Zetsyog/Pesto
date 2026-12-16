@@ -39,12 +39,12 @@ struct TilingData {
 	int tiling_depth;
 	unsigned int head_stmt_id;
 	unsigned int body_stmt_id;
-	std::string innerForLBExpr;
-	std::string innerForUBExpr;
+	std::string inner_for_lb_expr;
+	std::string inner_for_ub_expr;
 
 	// codegen helper
-	std::unique_ptr<ptile::NameHelper> nameHelper;
-	std::unique_ptr<ptile::NameHelper> trahrheNameHelper;
+	std::unique_ptr<ptile::NameHelper> name_helper;
+	std::unique_ptr<ptile::NameHelper> trahrhe_name_helper;
 };
 
 struct StmtGroup {
@@ -69,7 +69,7 @@ struct StmtGroup {
 	/**
 	 * The number of dimensions that have been moved to the tiling space
 	 */
-	size_t movedDimensionsCount = 0;
+	size_t moved_dimensions_count = 0;
 	/**
 	 * The domain representing the inner loop nest, without the tiling dimensions
 	 * This will be used to generate trahrhe expressions, and compute back original loop bounds
@@ -79,36 +79,36 @@ struct StmtGroup {
 	/**
 	 * A vector of TilingData
 	 */
-	std::vector<std::unique_ptr<TilingData>> tilingData;
+	std::vector<std::unique_ptr<TilingData>> tiling_data;
 
 	/** TilingData owned by another group but enclosing this group's statements.
 	 *  Their constraints must be dropped and their lb/ub added as parameters,
 	 *  exactly like our own — otherwise Trahrhe emits Pluto's raw tile index. */
-	std::vector<TilingData *> borrowedTilingData;
+	std::vector<TilingData *> borrowed_tiling_data;
 
 	/** This group's own point loop for each tiling dimension (owned or borrowed).
 	 *  A shared TilingData's inner_for is the OWNER's point loop; in a borrowing
 	 *  group the point loop of the same tile loop may sit on another scattering
 	 *  dimension (2mm: t7 in the owner, t9 in the borrower). */
-	std::map<const TilingData *, struct clast_for *> innerForOf;
+	std::map<const TilingData *, struct clast_for *> inner_for_of;
 
 	/** The point loop of `d` as seen from this group's statements. */
-	struct clast_for *innerFor(const TilingData *d) const {
-		auto it = innerForOf.find(d);
-		return it != innerForOf.end() ? it->second : d->inner_for;
+	struct clast_for *inner_for(const TilingData *d) const {
+		auto it = inner_for_of.find(d);
+		return it != inner_for_of.end() ? it->second : d->inner_for;
 	}
 
 	/** Owned + borrowed. Every tiling dimension that ENCLOSES this group's
 	 *  statements, regardless of which group owns its partition.
 	 *  Use this everywhere the tiling STRUCTURE is inspected. Use tilingData
 	 *  alone only where code is GENERATED (a group emits only its own). */
-	std::vector<TilingData *> allTilingData() const {
+	std::vector<TilingData *> all_tiling_data() const {
 		std::vector<TilingData *> all;
-		all.reserve(tilingData.size() + borrowedTilingData.size());
-		for (auto &d : tilingData) {
+		all.reserve(tiling_data.size() + borrowed_tiling_data.size());
+		for (auto &d : tiling_data) {
 			all.push_back(d.get());
 		}
-		for (auto *d : borrowedTilingData) {
+		for (auto *d : borrowed_tiling_data) {
 			all.push_back(d);
 		}
 		return all;
@@ -119,7 +119,7 @@ struct StmtGroup {
 	 * First element is the number of algebraically tiled dimensions
 	 * Second element is the domain in isl string format
 	 */
-	std::vector<std::pair<int, std::string>> trahrheDomains;
+	std::vector<std::pair<int, std::string>> trahrhe_domains;
 
 	~StmtGroup();
 };

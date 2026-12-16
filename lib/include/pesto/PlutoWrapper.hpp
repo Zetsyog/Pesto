@@ -23,22 +23,22 @@ class PlutoWrapper {
 	PlutoWrapper();
 	~PlutoWrapper();
 
-	PlutoWrapper &tile(bool tile);
-	PlutoWrapper &diamondTile(bool diamondTile);
-	PlutoWrapper &parallel(bool parallel);
-	PlutoWrapper &prevector(bool prevector);
-	PlutoWrapper &unrollJam(bool unrollJam);
-	PlutoWrapper &identity(bool identity);
-	PlutoWrapper &islDep(bool islDep);
-	PlutoWrapper &silent(bool silent);
-	PlutoWrapper &quiet(bool quiet);
-	PlutoWrapper &debug(bool debug);
-	PlutoWrapper &moreDebug(bool moreDebug);
+	PlutoWrapper &tile(bool should_tile);
+	PlutoWrapper &diamond_tile(bool should_diamond_tile);
+	PlutoWrapper &parallel(bool is_parallel);
+	PlutoWrapper &prevector(bool should_prevector);
+	PlutoWrapper &unroll_jam(bool should_unroll_jam);
+	PlutoWrapper &identity(bool should_use_identity);
+	PlutoWrapper &isl_dep(bool should_use_isl_dep);
+	PlutoWrapper &silent(bool is_silent);
+	PlutoWrapper &quiet(bool is_quiet);
+	PlutoWrapper &debug(bool is_debug_on);
+	PlutoWrapper &more_debug(bool is_more_debug_on);
 
 	/* Tile size utility */
-	PlutoWrapper &setTileSizes(std::initializer_list<int> sizes);
-	PlutoWrapper &setTileSizes(std::vector<int> sizes);
-	PlutoWrapper &pushTileSize(int size);
+	PlutoWrapper &set_tile_sizes(std::initializer_list<int> sizes);
+	PlutoWrapper &set_tile_sizes(std::vector<int> sizes);
+	PlutoWrapper &push_tile_size(int size);
 
 	/**
 	 * Run the Pluto polyhedral compiler on a given scop
@@ -51,16 +51,16 @@ class PlutoWrapper {
 	 * Let the user access the C Pluto context
 	 * @return PlutoContext
 	 */
-	PlutoContext &getContext();
+	PlutoContext &get_context();
 
 	/**
 	 * Let the user access the C Pluto options
 	 * @return PlutoOptions
 	 */
-	PlutoOptions &getOptions();
+	PlutoOptions &get_options();
 
   private:
-	PlutoContext *context;
+	PlutoContext *context_;
 };
 
 } // namespace pesto

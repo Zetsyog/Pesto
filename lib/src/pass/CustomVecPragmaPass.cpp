@@ -16,19 +16,19 @@ using pesto::Bundle;
 using pesto::ir::ClastIR;
 using pesto::pass::CustomVecPragmaPass;
 
-CustomVecPragmaPass::CustomVecPragmaPass() : pesto::pass::IPass("clast-vec-pragma"), pragma("GCC ivdep") {}
+CustomVecPragmaPass::CustomVecPragmaPass() : pesto::pass::IPass("clast-vec-pragma"), pragma_("GCC ivdep") {}
 
 CustomVecPragmaPass::~CustomVecPragmaPass() {}
 
-std::set<std::string> CustomVecPragmaPass::inputIR() const {
-	return {pesto::ir::ClastIR::getID()};
+std::set<std::string> CustomVecPragmaPass::input_ir() const {
+	return {pesto::ir::ClastIR::get_id()};
 }
 
-std::string CustomVecPragmaPass::outputIR() const {
-	return pesto::ir::ClastIR::getID();
+std::string CustomVecPragmaPass::output_ir() const {
+	return pesto::ir::ClastIR::get_id();
 }
 
-void FindVecLoopRecursive(std::function<void(clast_for *)> callback, clast_stmt *stmt) {
+void find_vec_loop_recursive(std::function<void(clast_for *)> callback, clast_stmt *stmt) {
 	if (stmt == nullptr) {
 		return;
 	}
@@ -41,30 +41,30 @@ void FindVecLoopRecursive(std::function<void(clast_for *)> callback, clast_stmt 
 	}
 
 	if (pesto_clast_stmt_is_branch(stmt)) {
-		FindVecLoopRecursive(callback, pesto_clast_branch_deeper_next(stmt));
+		find_vec_loop_recursive(callback, pesto_clast_branch_deeper_next(stmt));
 	}
 
-	FindVecLoopRecursive(callback, stmt->next);
+	find_vec_loop_recursive(callback, stmt->next);
 }
 
 Bundle CustomVecPragmaPass::apply(Bundle &&bundle) {
-	ClastIR *clastIR = dynamic_cast<ClastIR *>(bundle.get_ir());
+	ClastIR *clast_ir = dynamic_cast<ClastIR *>(bundle.get_ir());
 
-	clast_stmt *root = clastIR->get();
+	clast_stmt *root = clast_ir->get();
 
 	// we want to do a depth first traversal of the clast
-	FindVecLoopRecursive(
+	find_vec_loop_recursive(
 		[this](clast_for *for_stmt) {
 			for_stmt->parallel |= CLAST_PARALLEL_USER;
 			if (for_stmt->user_directive != nullptr) {
 				free(for_stmt->user_directive);
 			}
-			for_stmt->user_directive = strdup(pragma.c_str());
+			for_stmt->user_directive = strdup(pragma_.c_str());
 		},
 		root);
 	return std::move(bundle);
 }
 
-void CustomVecPragmaPass::setPragma(std::string pragma) {
-	this->pragma = pragma;
+void CustomVecPragmaPass::set_pragma(std::string pragma) {
+	this->pragma_ = pragma;
 }

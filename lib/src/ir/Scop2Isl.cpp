@@ -288,87 +288,87 @@ static void sanitize_stmt_access_relation(osl_relation_list_p list) {
 /* END  osl_pluto.c */
 
 Scop2Isl::Scop2Isl(isl_ctx *ctx)
-	: ctx(ctx)
-	, scop(nullptr)
-	, param_space(nullptr)
-	, context(nullptr)
-	, schedule(nullptr)
-	, reads(nullptr)
-	, writes(nullptr)
-	, may_writes(nullptr) {}
+	: ctx_(ctx)
+	, scop_(nullptr)
+	, param_space_(nullptr)
+	, context_(nullptr)
+	, schedule_(nullptr)
+	, reads_(nullptr)
+	, writes_(nullptr)
+	, may_writes_(nullptr) {}
 
 Scop2Isl::~Scop2Isl() {
-	if (this->domain != nullptr) {
-		isl_union_set_free(this->domain);
+	if (this->domain_ != nullptr) {
+		isl_union_set_free(this->domain_);
 	}
-	if (this->context != nullptr) {
-		isl_set_free(this->context);
+	if (this->context_ != nullptr) {
+		isl_set_free(this->context_);
 	}
-	if (this->param_space != nullptr) {
-		isl_space_free(this->param_space);
+	if (this->param_space_ != nullptr) {
+		isl_space_free(this->param_space_);
 	}
-	if (this->schedule != nullptr) {
-		isl_union_map_free(this->schedule);
+	if (this->schedule_ != nullptr) {
+		isl_union_map_free(this->schedule_);
 	}
-	if (this->reads != nullptr) {
-		isl_union_map_free(this->reads);
+	if (this->reads_ != nullptr) {
+		isl_union_map_free(this->reads_);
 	}
-	if (this->writes != nullptr) {
-		isl_union_map_free(this->writes);
+	if (this->writes_ != nullptr) {
+		isl_union_map_free(this->writes_);
 	}
-	if (this->may_writes != nullptr) {
-		isl_union_map_free(this->may_writes);
+	if (this->may_writes_ != nullptr) {
+		isl_union_map_free(this->may_writes_);
 	}
 }
 
 void Scop2Isl::convert(osl_scop_p scop) {
-	this->scop = scop;
+	this->scop_ = scop;
 
 	// TODO: move to a separate function
-	this->param_space = isl_space_params_alloc(ctx, this->scop->context->nb_parameters);
-	if (this->scop->context->nb_parameters > 0) {
-		osl_strings_p names = (osl_strings_p)this->scop->parameters->data;
-		for (int i = 0; i < this->scop->context->nb_parameters; i++) {
-			this->param_space = isl_space_set_dim_name(this->param_space, isl_dim_param, i, names->string[i]);
+	this->param_space_ = isl_space_params_alloc(ctx_, this->scop_->context->nb_parameters);
+	if (this->scop_->context->nb_parameters > 0) {
+		osl_strings_p names = (osl_strings_p)this->scop_->parameters->data;
+		for (int i = 0; i < this->scop_->context->nb_parameters; i++) {
+			this->param_space_ = isl_space_set_dim_name(this->param_space_, isl_dim_param, i, names->string[i]);
 		}
 	}
 
-	this->context = osl_relation_to_isl_set(this->scop->context, isl_space_copy(this->param_space));
+	this->context_ = osl_relation_to_isl_set(this->scop_->context, isl_space_copy(this->param_space_));
 
-	this->domain = isl_union_set_empty_space(isl_space_copy(this->param_space));
-	this->schedule = isl_union_map_empty_space(isl_space_copy(this->param_space));
-	this->reads = isl_union_map_empty_space(isl_space_copy(this->param_space));
-	this->writes = isl_union_map_empty_space(isl_space_copy(this->param_space));
-	this->may_writes = isl_union_map_empty_space(isl_space_copy(this->param_space));
+	this->domain_ = isl_union_set_empty_space(isl_space_copy(this->param_space_));
+	this->schedule_ = isl_union_map_empty_space(isl_space_copy(this->param_space_));
+	this->reads_ = isl_union_map_empty_space(isl_space_copy(this->param_space_));
+	this->writes_ = isl_union_map_empty_space(isl_space_copy(this->param_space_));
+	this->may_writes_ = isl_union_map_empty_space(isl_space_copy(this->param_space_));
 
-	osl_names_p names = get_scop_names(this->scop);
+	osl_names_p names = get_scop_names(this->scop_);
 
 	unsigned i;
 	osl_statement_p stmt;
-	for (stmt = this->scop->statement, i = 0; stmt != NULL; stmt = stmt->next, ++i) {
+	for (stmt = this->scop_->statement, i = 0; stmt != NULL; stmt = stmt->next, ++i) {
 		std::string stmt_name = "S_" + std::to_string(i);
 
 		// parse domain
-		isl_set *domain_i = this->islSetFromStatement(stmt);
+		isl_set *domain_i = this->isl_set_from_statement(stmt);
 		domain_i = isl_set_set_tuple_name(domain_i, stmt_name.c_str());
-		domain_i = isl_set_intersect_params(domain_i, isl_set_copy(this->context));
-		this->domain = isl_union_set_union(this->domain, isl_union_set_from_set(isl_set_copy(domain_i)));
+		domain_i = isl_set_intersect_params(domain_i, isl_set_copy(this->context_));
+		this->domain_ = isl_union_set_union(this->domain_, isl_union_set_from_set(isl_set_copy(domain_i)));
 
 		// parse scattering
-		isl_map *schedule_i = this->islScheduleFromStatement(stmt);
+		isl_map *schedule_i = this->isl_schedule_from_statement(stmt);
 		schedule_i = isl_map_set_tuple_name(schedule_i, isl_dim_in, stmt_name.c_str());
-		this->schedule = isl_union_map_union(this->schedule, isl_union_map_from_map(isl_map_copy(schedule_i)));
+		this->schedule_ = isl_union_map_union(this->schedule_, isl_union_map_from_map(isl_map_copy(schedule_i)));
 
 		// parse access
-		osl_relation_list_p sanitizedReadList = osl_relation_list_filter(stmt->access, OSL_TYPE_READ);
-		osl_relation_list_p sanitizedMayWriteList = osl_relation_list_filter(stmt->access, OSL_TYPE_MAY_WRITE);
-		osl_relation_list_p sanitizedWriteList = osl_relation_list_filter(stmt->access, OSL_TYPE_WRITE);
+		osl_relation_list_p sanitized_read_list = osl_relation_list_filter(stmt->access, OSL_TYPE_READ);
+		osl_relation_list_p sanitized_may_write_list = osl_relation_list_filter(stmt->access, OSL_TYPE_MAY_WRITE);
+		osl_relation_list_p sanitized_write_list = osl_relation_list_filter(stmt->access, OSL_TYPE_WRITE);
 
-		sanitize_stmt_access_relation(sanitizedReadList);
-		sanitize_stmt_access_relation(sanitizedMayWriteList);
-		sanitize_stmt_access_relation(sanitizedWriteList);
+		sanitize_stmt_access_relation(sanitized_read_list);
+		sanitize_stmt_access_relation(sanitized_may_write_list);
+		sanitize_stmt_access_relation(sanitized_write_list);
 
-		osl_arrays_p arrays = (osl_arrays_p)osl_generic_lookup(this->scop->extension, OSL_URI_ARRAYS);
+		osl_arrays_p arrays = (osl_arrays_p)osl_generic_lookup(this->scop_->extension, OSL_URI_ARRAYS);
 		if (arrays) {
 			if (names->arrays != nullptr) {
 				osl_strings_free(names->arrays);
@@ -377,19 +377,19 @@ void Scop2Isl::convert(osl_scop_p scop) {
 		}
 
 		isl_union_map *read_i =
-			osl_access_list_to_isl_union_map(sanitizedReadList, isl_set_copy(domain_i), names->arrays->string);
+			osl_access_list_to_isl_union_map(sanitized_read_list, isl_set_copy(domain_i), names->arrays->string);
 		isl_union_map *write_i =
-			osl_access_list_to_isl_union_map(sanitizedWriteList, isl_set_copy(domain_i), names->arrays->string);
-		isl_union_map *mayWrite_i =
-			osl_access_list_to_isl_union_map(sanitizedMayWriteList, isl_set_copy(domain_i), names->arrays->string);
+			osl_access_list_to_isl_union_map(sanitized_write_list, isl_set_copy(domain_i), names->arrays->string);
+		isl_union_map *may_write_i =
+			osl_access_list_to_isl_union_map(sanitized_may_write_list, isl_set_copy(domain_i), names->arrays->string);
 
-		this->reads = isl_union_map_union(this->reads, read_i);
-		this->writes = isl_union_map_union(this->writes, write_i);
-		this->may_writes = isl_union_map_union(this->may_writes, mayWrite_i);
+		this->reads_ = isl_union_map_union(this->reads_, read_i);
+		this->writes_ = isl_union_map_union(this->writes_, write_i);
+		this->may_writes_ = isl_union_map_union(this->may_writes_, may_write_i);
 
-		osl_relation_list_free(sanitizedReadList);
-		osl_relation_list_free(sanitizedMayWriteList);
-		osl_relation_list_free(sanitizedWriteList);
+		osl_relation_list_free(sanitized_read_list);
+		osl_relation_list_free(sanitized_may_write_list);
+		osl_relation_list_free(sanitized_write_list);
 
 		isl_set_free(domain_i);
 		isl_map_free(schedule_i);
@@ -398,12 +398,12 @@ void Scop2Isl::convert(osl_scop_p scop) {
 	osl_names_free(names);
 }
 
-__isl_give isl_space *Scop2Isl::islDomainSpaceFromStatement(osl_statement_p stmt) {
+__isl_give isl_space *Scop2Isl::isl_domain_space_from_statement(osl_statement_p stmt) {
 	int niter = osl_statement_get_nb_iterators(stmt);
-	int nparam = osl_scop_get_nb_parameters(this->scop);
-	isl_space *space = isl_space_set_alloc(ctx, nparam, niter);
+	int nparam = osl_scop_get_nb_parameters(this->scop_);
+	isl_space *space = isl_space_set_alloc(ctx_, nparam, niter);
 	if (nparam > 0) {
-		osl_strings_p names = (osl_strings_p)this->scop->parameters->data;
+		osl_strings_p names = (osl_strings_p)this->scop_->parameters->data;
 		for (int i = 0; i < nparam; i++) {
 			space = isl_space_set_dim_name(space, isl_dim_param, i, names->string[i]);
 		}
@@ -420,19 +420,19 @@ __isl_give isl_space *Scop2Isl::islDomainSpaceFromStatement(osl_statement_p stmt
 	return space;
 }
 
-__isl_give isl_set *Scop2Isl::islSetFromStatement(osl_statement_p stmt) {
-	isl_space *space = this->islDomainSpaceFromStatement(stmt);
+__isl_give isl_set *Scop2Isl::isl_set_from_statement(osl_statement_p stmt) {
+	isl_space *space = this->isl_domain_space_from_statement(stmt);
 
 	return osl_relation_to_isl_set(stmt->domain, space);
 }
 
-__isl_give isl_map *Scop2Isl::islScheduleFromStatement(osl_statement_p stmt) {
+__isl_give isl_map *Scop2Isl::isl_schedule_from_statement(osl_statement_p stmt) {
 	int niter = osl_statement_get_nb_iterators(stmt);
-	int nparam = osl_scop_get_nb_parameters(this->scop);
+	int nparam = osl_scop_get_nb_parameters(this->scop_);
 	int nscat_dim = stmt->scattering->nb_output_dims;
-	isl_space *space = isl_space_alloc(this->ctx, nparam, niter, nscat_dim);
+	isl_space *space = isl_space_alloc(this->ctx_, nparam, niter, nscat_dim);
 	if (nparam > 0) {
-		osl_strings_p names = (osl_strings_p)this->scop->parameters->data;
+		osl_strings_p names = (osl_strings_p)this->scop_->parameters->data;
 		for (int i = 0; i < nparam; i++) {
 			space = isl_space_set_dim_name(space, isl_dim_param, i, names->string[i]);
 		}
@@ -452,30 +452,30 @@ __isl_give isl_map *Scop2Isl::islScheduleFromStatement(osl_statement_p stmt) {
 }
 
 /* Getters */
-__isl_give isl_space *Scop2Isl::getParamSpace() const {
-	return isl_space_copy(this->param_space);
+__isl_give isl_space *Scop2Isl::get_param_space() const {
+	return isl_space_copy(this->param_space_);
 }
 
-__isl_give isl_set *Scop2Isl::getContext() const {
-	return isl_set_copy(this->context);
+__isl_give isl_set *Scop2Isl::get_context() const {
+	return isl_set_copy(this->context_);
 }
 
-__isl_give isl_union_set *Scop2Isl::getDomains() const {
-	return isl_union_set_copy(this->domain);
+__isl_give isl_union_set *Scop2Isl::get_domains() const {
+	return isl_union_set_copy(this->domain_);
 }
 
-__isl_give isl_union_map *Scop2Isl::getSchedules() const {
-	return isl_union_map_copy(this->schedule);
+__isl_give isl_union_map *Scop2Isl::get_schedules() const {
+	return isl_union_map_copy(this->schedule_);
 }
 
-__isl_give isl_union_map *Scop2Isl::getReads() const {
-	return isl_union_map_copy(this->reads);
+__isl_give isl_union_map *Scop2Isl::get_reads() const {
+	return isl_union_map_copy(this->reads_);
 }
 
-__isl_give isl_union_map *Scop2Isl::getWrites() const {
-	return isl_union_map_copy(this->writes);
+__isl_give isl_union_map *Scop2Isl::get_writes() const {
+	return isl_union_map_copy(this->writes_);
 }
 
-__isl_give isl_union_map *Scop2Isl::getMayWrites() const {
-	return isl_union_map_copy(this->may_writes);
+__isl_give isl_union_map *Scop2Isl::get_may_writes() const {
+	return isl_union_map_copy(this->may_writes_);
 }

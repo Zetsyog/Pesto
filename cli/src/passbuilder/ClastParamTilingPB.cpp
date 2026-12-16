@@ -12,141 +12,141 @@
 using namespace pesto::builder;
 
 ClastParamTilingPB::ClastParamTilingPB() {
-	logger = log::get_logger("pb/param-tiling");
+	logger_ = log::get_logger("pb/param-tiling");
 }
 
 ClastParamTilingPB::~ClastParamTilingPB() {}
 
-std::unique_ptr<pesto::pass::IPass> ClastParamTilingPB::build(PassManagerBuilder &builder, const json &j) {
+std::unique_ptr<pesto::pass::IPass> ClastParamTilingPB::build(PassManagerBuilder &builder, const Json &j) {
 	using pesto::pass::ParamTilingPass;
 
 	(void)builder;
 
 	std::unique_ptr<ParamTilingPass> pass = std::make_unique<ParamTilingPass>();
 
-	const std::string &uuid = getID();
-	checkKeys(uuid, j,
-			  {"gen-trahrhe", "trahrhe-use-dichotomy", "bound-compute-method", "types", "boundCorrectionStrategy",
-			   "volumeCheck", "clast", "skewed-tiles"});
+	const std::string &uuid = get_id();
+	check_keys(uuid, j,
+			   {"gen-trahrhe", "trahrhe-use-dichotomy", "bound-compute-method", "types", "boundCorrectionStrategy",
+				"volumeCheck", "clast", "skewed-tiles"});
 	for (auto &[key, val] : j.items()) {
 		if (key == "uuid") {
 			continue;
 		}
 		if (key == "gen-trahrhe") {
-			pass->gen_trahrhe = getBool(uuid, key, val);
+			pass->should_gen_trahrhe = get_bool(uuid, key, val);
 			continue;
 		}
 		if (key == "trahrhe-use-dichotomy") {
-			pass->trahrhe_use_dichotomy = getBool(uuid, key, val);
+			pass->should_use_trahrhe_dichotomy = get_bool(uuid, key, val);
 			continue;
 		}
 		if (key == "bound-compute-method") {
-			std::string valStr = getEnum(uuid, key, val, {"fill-last", "default", "fill-first"});
-			if (valStr == "fill-first") {
-				pass->setBoundComputeMethod(pass::BoundComputeMethod::FILL_FIRST);
+			std::string val_str = get_enum(uuid, key, val, {"fill-last", "default", "fill-first"});
+			if (val_str == "fill-first") {
+				pass->set_bound_compute_method(pass::BoundComputeMethod::kFillFirst);
 			} else {
-				pass->setBoundComputeMethod(pass::BoundComputeMethod::FILL_LAST);
+				pass->set_bound_compute_method(pass::BoundComputeMethod::kFillLast);
 			}
 			continue;
 		}
 		if (key == "types") {
 			if (!val.is_array()) {
-				configError(uuid, "option 'types' must be an array of strings");
+				config_error(uuid, "option 'types' must be an array of strings");
 			}
-			bool warnedScheduled = false;
-			for (const auto &eltJson : val) {
+			bool has_warned_scheduled = false;
+			for (const auto &elt_json : val) {
 				std::string elt =
-					getEnum(uuid, "types", eltJson, {"algebraic", "rectangular", "scheduled", "last-dim-rect"});
+					get_enum(uuid, "types", elt_json, {"algebraic", "rectangular", "scheduled", "last-dim-rect"});
 				pass::ParamTilingType type;
 				if (elt == "algebraic") {
-					type = pass::ParamTilingType::ALGEBRAIC;
+					type = pass::ParamTilingType::kAlgebraic;
 				} else if (elt == "rectangular") {
-					type = pass::ParamTilingType::RECTANGULAR;
+					type = pass::ParamTilingType::kRectangular;
 				} else if (elt == "scheduled") {
-					type = pass::ParamTilingType::SCHEDULED;
-					if (!warnedScheduled) {
-						logger->warn("Tiling type 'scheduled' is EXPERIMENTAL, barely tested, and not expected to be "
-									 "faster. Prefer isl-tpz-tiling.");
-						warnedScheduled = true;
+					type = pass::ParamTilingType::kScheduled;
+					if (!has_warned_scheduled) {
+						logger_->warn("Tiling type 'scheduled' is EXPERIMENTAL, barely tested, and not expected to be "
+									  "faster. Prefer isl-tpz-tiling.");
+						has_warned_scheduled = true;
 					}
 				} else {
-					type = pass::ParamTilingType::LAST_DIM_RECT;
+					type = pass::ParamTilingType::kLastDimRect;
 				}
-				pass->pushTilingType(type);
+				pass->push_tiling_type(type);
 			}
 			continue;
 		}
 		if (key == "skewed-tiles") {
-			std::string valStr = getEnum(uuid, key, val, {"error", "scheduled"});
-			pass->setSkewedTilesPolicy(valStr == "scheduled" ? pass::SkewedTilesPolicy::SCHEDULED
-															 : pass::SkewedTilesPolicy::ERROR);
+			std::string val_str = get_enum(uuid, key, val, {"error", "scheduled"});
+			pass->set_skewed_tiles_policy(val_str == "scheduled" ? pass::SkewedTilesPolicy::kScheduled
+																 : pass::SkewedTilesPolicy::kError);
 			continue;
 		}
 		if (key == "boundCorrectionStrategy") {
-			std::string valStr =
-				getEnum(uuid, key, val, {"no-correction", "correct", "shout-and-continue", "shout-and-die"});
-			if (valStr == "no-correction") {
-				pass->setBoundCorrectionStrategy(pass::BoundCorrectionStrategy::NO_CORRECTION);
-			} else if (valStr == "correct") {
-				pass->setBoundCorrectionStrategy(pass::BoundCorrectionStrategy::CORRECT);
-			} else if (valStr == "shout-and-continue") {
-				pass->setBoundCorrectionStrategy(pass::BoundCorrectionStrategy::SHOUT_AND_CONTINUE);
+			std::string val_str =
+				get_enum(uuid, key, val, {"no-correction", "correct", "shout-and-continue", "shout-and-die"});
+			if (val_str == "no-correction") {
+				pass->set_bound_correction_strategy(pass::BoundCorrectionStrategy::kNoCorrection);
+			} else if (val_str == "correct") {
+				pass->set_bound_correction_strategy(pass::BoundCorrectionStrategy::kCorrect);
+			} else if (val_str == "shout-and-continue") {
+				pass->set_bound_correction_strategy(pass::BoundCorrectionStrategy::kShoutAndContinue);
 			} else {
-				pass->setBoundCorrectionStrategy(pass::BoundCorrectionStrategy::SHOUT_AND_DIE);
+				pass->set_bound_correction_strategy(pass::BoundCorrectionStrategy::kShoutAndDie);
 			}
 			continue;
 		}
 		if (key == "volumeCheck") {
 			if (!val.is_object()) {
-				configError(uuid, "option 'volumeCheck' must be a JSON object");
+				config_error(uuid, "option 'volumeCheck' must be a JSON object");
 			}
 			for (auto &[k, v] : val.items()) {
 				if (k == "strategy") {
-					std::string vStr = getEnum(uuid, "volumeCheck.strategy", v,
-											   {"no-check", "check-and-die", "check-and-warn",
-												"no-tile-until-threshold", "dynamic-tile-until-threshold"});
-					if (vStr == "no-check") {
-						pass->setVolumeCheckStrategy(pass::VolumeCheckStrategy::NO_CHECK);
-					} else if (vStr == "check-and-die") {
-						pass->setVolumeCheckStrategy(pass::VolumeCheckStrategy::CHECK_AND_DIE);
-					} else if (vStr == "check-and-warn") {
-						pass->setVolumeCheckStrategy(pass::VolumeCheckStrategy::CHECK_AND_WARN);
-					} else if (vStr == "no-tile-until-threshold") {
-						pass->setVolumeCheckStrategy(pass::VolumeCheckStrategy::NO_TILE_UNTIL_THRESHOLD);
+					std::string v_str = get_enum(uuid, "volumeCheck.strategy", v,
+												 {"no-check", "check-and-die", "check-and-warn",
+												  "no-tile-until-threshold", "dynamic-tile-until-threshold"});
+					if (v_str == "no-check") {
+						pass->set_volume_check_strategy(pass::VolumeCheckStrategy::kNoCheck);
+					} else if (v_str == "check-and-die") {
+						pass->set_volume_check_strategy(pass::VolumeCheckStrategy::kCheckAndDie);
+					} else if (v_str == "check-and-warn") {
+						pass->set_volume_check_strategy(pass::VolumeCheckStrategy::kCheckAndWarn);
+					} else if (v_str == "no-tile-until-threshold") {
+						pass->set_volume_check_strategy(pass::VolumeCheckStrategy::kNoTileUntilThreshold);
 					} else {
-						pass->setVolumeCheckStrategy(pass::VolumeCheckStrategy::DYNAMIC_TILE_UNTIL_THRESHOLD);
+						pass->set_volume_check_strategy(pass::VolumeCheckStrategy::kDynamicTileUntilThreshold);
 					}
 				} else if (k == "trigger") {
-					std::string vStr =
-						getEnum(uuid, "volumeCheck.trigger", v, {"never", "always", "first-outer-iterator-dependency"});
-					if (vStr == "never") {
-						pass->setVolumeCheckTrigger(pass::VolumeCheckTrigger::NEVER);
-					} else if (vStr == "always") {
-						pass->setVolumeCheckTrigger(pass::VolumeCheckTrigger::ALWAYS);
+					std::string v_str = get_enum(uuid, "volumeCheck.trigger", v,
+												 {"never", "always", "first-outer-iterator-dependency"});
+					if (v_str == "never") {
+						pass->set_volume_check_trigger(pass::VolumeCheckTrigger::kNever);
+					} else if (v_str == "always") {
+						pass->set_volume_check_trigger(pass::VolumeCheckTrigger::kAlways);
 					} else {
-						pass->setVolumeCheckTrigger(pass::VolumeCheckTrigger::FIRST_OUTER_ITERATOR_DEPENDENCY);
+						pass->set_volume_check_trigger(pass::VolumeCheckTrigger::kFirstOuterIteratorDependency);
 					}
 				} else if (k == "threshold") {
-					pass->setVolumeCheckThreshold(getString(uuid, "volumeCheck.threshold", v));
+					pass->set_volume_check_threshold(get_string(uuid, "volumeCheck.threshold", v));
 				} else {
-					configError(uuid, "unknown option 'volumeCheck." + k +
-										  "' (expected 'strategy', 'trigger' or 'threshold')");
+					config_error(uuid, "unknown option 'volumeCheck." + k +
+										   "' (expected 'strategy', 'trigger' or 'threshold')");
 				}
 			}
 			continue;
 		}
 		if (key == "clast") {
 			if (!val.is_object()) {
-				configError(uuid, "option 'clast' must be a JSON object");
+				config_error(uuid, "option 'clast' must be a JSON object");
 			}
-			auto clastPB = builder.getPassBuilder(GenClastPB::getID());
-			if (!clastPB.has_value()) {
-				logger->error("GenClastPB pass builder not found. 'clast' attribute require GenClastPass to be "
-							  "generated. Make sure to register the correct builder ");
-				throw std::runtime_error("'" + GenClastPB::getID() + "' pass builder not found");
+			auto clast_pb = builder.get_pass_builder(GenClastPB::get_id());
+			if (!clast_pb.has_value()) {
+				logger_->error("GenClastPB pass builder not found. 'clast' attribute require GenClastPass to be "
+							   "generated. Make sure to register the correct builder ");
+				throw std::runtime_error("'" + GenClastPB::get_id() + "' pass builder not found");
 			}
 			// Apply on the preset pass so defaults not given in 'clast' are kept.
-			static_cast<GenClastPB &>(clastPB->get()).configure(pass->getGenClastPass(), val);
+			static_cast<GenClastPB &>(clast_pb->get()).configure(pass->get_gen_clast_pass(), val);
 			continue;
 		}
 	}

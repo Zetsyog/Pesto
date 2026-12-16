@@ -29,34 +29,34 @@ namespace pass {
 class GenClastPass : public IPass {
   public:
 	// constraint added to the parameter context before code generation
-	ParamConstraint codegenContext; // default: every parameter >= 0
-	int cloogL;						// cloog last optimization level
-	int cloogF;						// cloog first optimization level
-	int cloogStop;					// level to stop code generation
-	int cloogSh;					// 1 for computing simple hulls
-	int cloogFirstUnroll;			// The first dimension to unroll
-	int cloogBacktrack;				// 1 to use backtrack
-	int cloogNoSimplify;			// 1 to not simplify the polyhedra
-	int cloogEsp;
+	ParamConstraint codegen_context; // default: every parameter >= 0
+	int cloog_l;					 // cloog last optimization level
+	int cloog_f;					 // cloog first optimization level
+	int cloog_stop;					 // level to stop code generation
+	int cloog_sh;					 // 1 for computing simple hulls
+	int cloog_first_unroll;			 // The first dimension to unroll
+	int cloog_backtrack;			 // 1 to use backtrack
+	int cloog_no_simplify;			 // 1 to not simplify the polyhedra
+	int cloog_esp;
 	/** isl convex hull algorithm used by CLooG: true = Fourier-Motzkin, false =
 	 *  wrapping (isl's default). Both are exact; wrapping blows up on the
 	 *  high-dimensional unions of tiled multi-statement schedules (3mm: 50 s
 	 *  vs 0.5 s, identical code). */
-	bool convexHullFM = true;
+	bool should_use_convex_hull_fm = true;
 	// last level to optimize, statement-wise.
-	std::vector<int> stmtLastOptLevel;
+	std::vector<int> stmt_last_opt_level;
 	// first level to optimize, statement-wise.
-	std::vector<int> stmtFirstOptLevel;
+	std::vector<int> stmt_first_opt_level;
 
 	GenClastPass();
 	virtual ~GenClastPass();
 
 	virtual Bundle apply(Bundle &&bundle) override;
-	virtual std::set<std::string> inputIR() const override {
-		return {pesto::ir::OpenScopIR::getID()};
+	virtual std::set<std::string> input_ir() const override {
+		return {pesto::ir::OpenScopIR::get_id()};
 	};
-	virtual std::string outputIR() const override {
-		return pesto::ir::ClastIR::getID();
+	virtual std::string output_ir() const override {
+		return pesto::ir::ClastIR::get_id();
 	}
 };
 

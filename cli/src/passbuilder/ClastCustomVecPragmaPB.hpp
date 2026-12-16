@@ -18,15 +18,15 @@ namespace builder {
 
 class ClastCustomVecPragmaPB : public IPassBuilder {
   public:
-	static const std::string &getID() {
-		static const std::string uuid = "clast-custom-vec-pragma";
-		return uuid;
+	static const std::string &get_id() {
+		static const std::string kUuid = "clast-custom-vec-pragma";
+		return kUuid;
 	};
 
 	ClastCustomVecPragmaPB();
 	virtual ~ClastCustomVecPragmaPB();
 
-	virtual std::unique_ptr<pesto::pass::IPass> build(PassManagerBuilder &builder, const json &j);
+	virtual std::unique_ptr<pesto::pass::IPass> build(PassManagerBuilder &builder, const Json &j);
 };
 
 } // namespace builder

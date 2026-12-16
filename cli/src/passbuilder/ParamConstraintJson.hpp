@@ -25,10 +25,10 @@ namespace pesto::builder {
  *   {"N": 11, ...}     -> per-parameter lower bounds (>= 0), others >= 0
  *   "N > 10 and M > N" -> affine constraint in isl syntax
  */
-inline ParamConstraint parseParamConstraint(const json &val, const std::string &key, spdlog::logger &logger) {
+inline ParamConstraint parse_param_constraint(const Json &val, const std::string &key, spdlog::logger &logger) {
 	// Parameters are sizes: a lower bound is a non-negative integer. This also
 	// rejects -1, which used to mean "no constraint" (now null).
-	auto toInt = [&](const json &v, const std::string &what) {
+	auto to_int = [&](const Json &v, const std::string &what) {
 		if (!v.is_number_integer()) {
 			logger.error("{}: {} must be an integer.", key, what);
 			throw std::invalid_argument(key + ": " + what + " must be an integer");
@@ -49,7 +49,7 @@ inline ParamConstraint parseParamConstraint(const json &val, const std::string &
 		return ParamConstraint::none();
 	}
 	if (val.is_number_integer()) {
-		return ParamConstraint(toInt(val, "value"));
+		return ParamConstraint(to_int(val, "value"));
 	}
 	// Build the alternatives in place: moving a temporary Spec trips a GCC
 	// -Wmaybe-uninitialized false positive on the variant storage.
@@ -57,7 +57,7 @@ inline ParamConstraint parseParamConstraint(const json &val, const std::string &
 		ParamConstraint result;
 		auto &bounds = result.spec.emplace<ParamConstraint::PerParam>();
 		for (auto &[name, v] : val.items()) {
-			bounds[name] = toInt(v, "bound of '" + name + "'");
+			bounds[name] = to_int(v, "bound of '" + name + "'");
 		}
 		return result;
 	}

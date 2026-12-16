@@ -203,13 +203,13 @@ bool pesto_osl_relation_is_tiling_dim(osl_relation_p relation, int dim) {
 	assert(relation->type == OSL_TYPE_DOMAIN);
 	assert(dim >= 0 && dim < relation->nb_output_dims);
 
-	int dimIdx = dim + 1;
+	int dim_idx = dim + 1;
 
 	for (int i = 0; i < relation->nb_rows; i += 1) {
 		if (pesto_osl_relation_is_row_equality(relation, i)) {
 			continue;
 		}
-		if (osl_int_zero(relation->precision, relation->m[i][dimIdx])) {
+		if (osl_int_zero(relation->precision, relation->m[i][dim_idx])) {
 			continue;
 		}
 		osl_vector_p ivec = pesto_osl_relation_row_as_vector(relation, i);
@@ -234,8 +234,8 @@ bool pesto_osl_relation_is_tiling_dim(osl_relation_p relation, int dim) {
 			osl_vector_p jvec = pesto_osl_relation_row_as_vector(relation, j);
 			osl_int_set_si(jvec->precision, &(jvec->v[0]), 0);
 			osl_vector_p sum = osl_vector_add(ivec, jvec);
-			osl_int_t sumCst;
-			osl_int_init_set(sum->precision, &sumCst, sum->v[sum->size - 1]);
+			osl_int_t sum_cst;
+			osl_int_init_set(sum->precision, &sum_cst, sum->v[sum->size - 1]);
 			// ignore scalar
 			osl_int_set_si(sum->precision, &(sum->v[sum->size - 1]), 0);
 			if (!osl_vector_is_scalar(sum)) {
@@ -243,18 +243,18 @@ bool pesto_osl_relation_is_tiling_dim(osl_relation_p relation, int dim) {
 				osl_vector_free(jvec);
 				continue;
 			}
-			osl_int_t tilingFactor;
-			osl_int_t paddedTilingFactor;
-			osl_int_init(relation->precision, &tilingFactor);
-			osl_int_init(relation->precision, &paddedTilingFactor);
+			osl_int_t tiling_factor;
+			osl_int_t padded_tiling_factor;
+			osl_int_init(relation->precision, &tiling_factor);
+			osl_int_init(relation->precision, &padded_tiling_factor);
 
-			osl_int_abs(relation->precision, &tilingFactor, ivec->v[dimIdx]);
-			osl_int_add_si(relation->precision, &paddedTilingFactor, tilingFactor, -1);
+			osl_int_abs(relation->precision, &tiling_factor, ivec->v[dim_idx]);
+			osl_int_add_si(relation->precision, &padded_tiling_factor, tiling_factor, -1);
 
-			if (!osl_int_zero(relation->precision, paddedTilingFactor)) {
-				if (osl_int_eq(relation->precision, paddedTilingFactor, sumCst)) {
-					osl_int_clear(relation->precision, &tilingFactor);
-					osl_int_clear(relation->precision, &paddedTilingFactor);
+			if (!osl_int_zero(relation->precision, padded_tiling_factor)) {
+				if (osl_int_eq(relation->precision, padded_tiling_factor, sum_cst)) {
+					osl_int_clear(relation->precision, &tiling_factor);
+					osl_int_clear(relation->precision, &padded_tiling_factor);
 					osl_vector_free(sum);
 					osl_vector_free(jvec);
 					osl_vector_free(ivec);
@@ -262,8 +262,8 @@ bool pesto_osl_relation_is_tiling_dim(osl_relation_p relation, int dim) {
 				}
 			}
 
-			osl_int_clear(relation->precision, &tilingFactor);
-			osl_int_clear(relation->precision, &paddedTilingFactor);
+			osl_int_clear(relation->precision, &tiling_factor);
+			osl_int_clear(relation->precision, &padded_tiling_factor);
 
 			osl_vector_free(sum);
 			osl_vector_free(jvec);

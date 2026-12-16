@@ -25,7 +25,7 @@ namespace pass {
  */
 class CustomVecPragmaPass : public IPass {
   private:
-	std::string pragma;
+	std::string pragma_;
 
   public:
 	CustomVecPragmaPass();
@@ -33,13 +33,13 @@ class CustomVecPragmaPass : public IPass {
 
 	virtual Bundle apply(Bundle &&bundle) override;
 
-	std::set<std::string> inputIR() const override;
-	std::string outputIR() const override;
+	std::set<std::string> input_ir() const override;
+	std::string output_ir() const override;
 
 	/**
 	 * @brief set the pragma to add to the clast
 	 */
-	void setPragma(std::string pragma);
+	void set_pragma(std::string pragma);
 };
 
 } // namespace pass

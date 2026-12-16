@@ -12,20 +12,20 @@
 using namespace pesto::builder;
 
 ParamContextPB::ParamContextPB() {
-	logger = log::get_logger("pb/param-context");
+	logger_ = log::get_logger("pb/param-context");
 }
 
 ParamContextPB::~ParamContextPB() {}
 
-std::unique_ptr<pesto::pass::IPass> ParamContextPB::build(PassManagerBuilder &builder, const json &j) {
+std::unique_ptr<pesto::pass::IPass> ParamContextPB::build(PassManagerBuilder &builder, const Json &j) {
 	(void)builder;
 
-	checkKeys(getID(), j, {"value"});
+	check_keys(get_id(), j, {"value"});
 	if (!j.contains("value")) {
-		configError(getID(), "option 'value' is required");
+		config_error(get_id(), "option 'value' is required");
 	}
 
-	auto pass = std::make_unique<pesto::pass::ParamContextPass>(parseParamConstraint(j["value"], "value", *logger));
+	auto pass = std::make_unique<pesto::pass::ParamContextPass>(parse_param_constraint(j["value"], "value", *logger_));
 
 	return pass;
 }

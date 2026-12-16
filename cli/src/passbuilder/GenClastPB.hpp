@@ -20,21 +20,21 @@ namespace builder {
 
 class GenClastPB : public IPassBuilder {
   public:
-	static const std::string &getID() {
-		static const std::string uuid = "codegen-clast";
-		return uuid;
+	static const std::string &get_id() {
+		static const std::string kUuid = "codegen-clast";
+		return kUuid;
 	};
 
 	GenClastPB();
 	virtual ~GenClastPB();
 
-	virtual std::unique_ptr<pesto::pass::IPass> build(PassManagerBuilder &builder, const json &j);
+	virtual std::unique_ptr<pesto::pass::IPass> build(PassManagerBuilder &builder, const Json &j);
 
 	/**
 	 * Applies the options of j on an existing pass. Options absent from j keep
 	 * their current value, so passes embedding a GenClastPass can preset it.
 	 */
-	void configure(pesto::pass::GenClastPass &pass, const json &j);
+	void configure(pesto::pass::GenClastPass &pass, const Json &j);
 };
 
 } // namespace builder

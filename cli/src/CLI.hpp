@@ -21,13 +21,13 @@ class CLI {
 
 	int start(int argc, char **argv);
 
-	void printUsage(std::ostream &out);
-	void printVersion(std::ostream &out);
+	void print_usage(std::ostream &out);
+	void print_version(std::ostream &out);
 
   private:
-	std::string ppCommand_;
-	std::string formatCommand_;
-	std::shared_ptr<spdlog::logger> logger;
+	std::string pp_command_;
+	std::string format_command_;
+	std::shared_ptr<spdlog::logger> logger_;
 
 	/**
 	 * @brief Parse command line options.
@@ -35,7 +35,7 @@ class CLI {
 	 * @param argv Command line arguments.
 	 * @return Unique pointer to parsed options.
 	 */
-	std::unique_ptr<Options> parseOptions(int argc, char **argv);
+	std::unique_ptr<Options> parse_options(int argc, char **argv);
 
 	/* FRONTEND */
 	/**
@@ -43,14 +43,14 @@ class CLI {
 	 * @param inputPath Path to the input file.
 	 * @return Unique pointer to the parsed scop.
 	 */
-	osl_scop_p parseScopFile(const std::filesystem::path &inputPath);
+	osl_scop_p parse_scop_file(const std::filesystem::path &input_path);
 	/**
 	 * @brief Parse a C source file.
 	 * Uses clan to extract the scop from the source file.
 	 * @param inputPath Path to the input file.
 	 * @return Unique pointer to the parsed scop.
 	 */
-	osl_scop_p parseCSourceFile(const std::filesystem::path &inputPath);
+	osl_scop_p parse_c_source_file(const std::filesystem::path &input_path);
 
 	/**
 	 * @brief Get the coordinates from a scop.
@@ -59,10 +59,10 @@ class CLI {
 	 * @param scop The scop to extract coordinates from.
 	 * @return Unique pointer to the coordinates.
 	 */
-	osl_coordinates_p getCoordinates(osl_scop_p &scop);
+	osl_coordinates_p get_coordinates(osl_scop_p &scop);
 	/* END FRONTEND */
 
-	std::optional<std::filesystem::path> getBundleOutputSourceFile(const Bundle &bundle);
+	std::optional<std::filesystem::path> get_bundle_output_source_file(const Bundle &bundle);
 
 	/**
 	 * @brief Write the preprocessor input file.
@@ -71,14 +71,14 @@ class CLI {
 	 * @param bundle The bundle containing the code to preprocess.
 	 * @param target The path to the target file.
 	 */
-	void writePreprocessorInputFile(const pesto::Bundle &bundle, const std::filesystem::path &target);
+	void write_preprocessor_input_file(const pesto::Bundle &bundle, const std::filesystem::path &target);
 
 	/**
 	 * @brief Run the preprocessor on a file.
 	 * @param inputFile The path to the input file.
 	 * @param outputFile The path to the output file.
 	 */
-	void runPreprocessor(const std::filesystem::path &inputFile, const std::filesystem::path &outputFile);
+	void run_preprocessor(const std::filesystem::path &input_file, const std::filesystem::path &output_file);
 	/**
 	 * @brief Sandwich the generated code between two parts of the original file.
 	 * This is done by copying the original file until reaching the scop section, then inserting the pesto generated
@@ -94,14 +94,14 @@ class CLI {
 	 * @param coord The coordinates of the scop.
 	 * @param bundle The bundle containing the code to generate.
 	 */
-	void sandwichCode(const std::filesystem::path &original, const std::filesystem::path &dest,
-					  const std::filesystem::path &generatedCodeFile, osl_coordinates_p coord, const Bundle &bundle);
+	void sandwich_code(const std::filesystem::path &original, const std::filesystem::path &dest,
+					   const std::filesystem::path &generated_code_file, osl_coordinates_p coord, const Bundle &bundle);
 
 	/**
 	 * @brief Run the code formatter on a file.
 	 * @param targetFile The path to the target file.
 	 */
-	void runFormatter(const std::filesystem::path &targetFile);
+	void run_formatter(const std::filesystem::path &target_file);
 };
 
 } // namespace pesto

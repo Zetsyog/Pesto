@@ -38,11 +38,11 @@ class PassManager {
 	 */
 	Bundle run(Bundle &&bundle);
 
-	void addPass(std::unique_ptr<pesto::pass::IPass> pass);
+	void add_pass(std::unique_ptr<pesto::pass::IPass> pass);
 
   private:
-	std::shared_ptr<spdlog::logger> logger;
-	std::vector<std::unique_ptr<pesto::pass::IPass>> passList;
+	std::shared_ptr<spdlog::logger> logger_;
+	std::vector<std::unique_ptr<pesto::pass::IPass>> pass_list_;
 };
 
 } // namespace pesto

@@ -39,8 +39,8 @@ class Bundle {
 		return !ir_;
 	}
 	const std::string &ir_id() const {
-		static const std::string empty_id = "empty";
-		return ir_ ? ir_->id() : empty_id;
+		static const std::string kEmptyId = "empty";
+		return ir_ ? ir_->id() : kEmptyId;
 	}
 	const IR *get_ir() const {
 		return ir_.get();

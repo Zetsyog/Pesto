@@ -21,17 +21,17 @@ process::RedirectTo process::RedirectTo::inherit() {
 	return {};
 }
 
-process::RedirectTo process::RedirectTo::file(std::string path, bool append) {
+process::RedirectTo process::RedirectTo::file(std::string path, bool should_append) {
 	process::RedirectTo r;
-	r.kind = Kind::File;
+	r.kind = Kind::kFile;
 	r.path = std::move(path);
-	r.append = append;
+	r.should_append = should_append;
 	return r;
 }
 
 process::RedirectTo process::RedirectTo::null() {
 	process::RedirectTo r;
-	r.kind = Kind::Null;
+	r.kind = Kind::kNull;
 	return r;
 }
 
@@ -64,7 +64,7 @@ Process &Process::stderr_to(process::RedirectTo r) {
 }
 
 Process &Process::merge_stderr_into_stdout() {
-	merge_stderr_ = true;
+	should_merge_stderr_ = true;
 	return *this;
 }
 
@@ -87,7 +87,7 @@ process::Result Process::run() {
 		// ── Child ────────────────────────────────────────────────────────────
 		setup_fd(STDOUT_FILENO, stdout_);
 
-		if (merge_stderr_) {
+		if (should_merge_stderr_) {
 			if (::dup2(STDOUT_FILENO, STDERR_FILENO) < 0)
 				_exit(127);
 		} else {
@@ -110,7 +110,7 @@ process::Result Process::run() {
 	if (WIFEXITED(status)) {
 		res.exit_code = WEXITSTATUS(status);
 	} else if (WIFSIGNALED(status)) {
-		res.signaled = true;
+		res.was_signaled = true;
 		res.signal_num = WTERMSIG(status);
 		res.exit_code = -res.signal_num;
 	}
@@ -118,13 +118,13 @@ process::Result Process::run() {
 }
 
 void Process::setup_fd(int target_fd, const process::RedirectTo &redir) {
-	if (redir.kind == process::RedirectTo::Kind::Inherit)
+	if (redir.kind == process::RedirectTo::Kind::kInherit)
 		return;
 
-	const char *path = (redir.kind == process::RedirectTo::Kind::Null) ? "/dev/null" : redir.path.c_str();
+	const char *path = (redir.kind == process::RedirectTo::Kind::kNull) ? "/dev/null" : redir.path.c_str();
 
 	int flags = O_WRONLY | O_CREAT;
-	flags |= redir.append ? O_APPEND : O_TRUNC;
+	flags |= redir.should_append ? O_APPEND : O_TRUNC;
 
 	int fd = ::open(path, flags, 0644);
 	if (fd < 0) {

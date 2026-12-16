@@ -11,53 +11,53 @@
 using namespace pesto::builder;
 
 SkewPB::SkewPB() {
-	logger = log::get_logger("pb/skew");
+	logger_ = log::get_logger("pb/skew");
 }
 
 SkewPB::~SkewPB() {}
 
-std::unique_ptr<pesto::pass::IPass> SkewPB::build(PassManagerBuilder &builder, const json &j) {
+std::unique_ptr<pesto::pass::IPass> SkewPB::build(PassManagerBuilder &builder, const Json &j) {
 	using pesto::pass::SkewPass;
 
 	(void)builder;
 
 	std::unique_ptr<SkewPass> pass = std::make_unique<SkewPass>();
 
-	checkKeys(getID(), j, {"transform", "substitute"});
+	check_keys(get_id(), j, {"transform", "substitute"});
 	if (!j.contains("transform") || !j["transform"].is_array()) {
-		configError(getID(), "option 'transform' is required and must be an array of strings");
+		config_error(get_id(), "option 'transform' is required and must be an array of strings");
 	}
 	std::vector<std::string> lines;
 	for (const auto &line : j["transform"])
-		lines.push_back(getString(getID(), "transform", line));
+		lines.push_back(get_string(get_id(), "transform", line));
 	try {
-		pass->setTransform(lines);
+		pass->set_transform(lines);
 	} catch (const std::runtime_error &e) {
-		configError(getID(), e.what());
+		config_error(get_id(), e.what());
 	}
 
 	if (j.contains("substitute")) {
-		const json &subs = j["substitute"];
+		const Json &subs = j["substitute"];
 		if (!subs.is_array()) {
-			configError(getID(), "option 'substitute' must be an array with one object per statement");
+			config_error(get_id(), "option 'substitute' must be an array with one object per statement");
 		}
 		std::vector<SkewPass::Substitution> all;
 		for (const auto &entry : subs) {
 			if (!entry.is_object()) {
-				configError(getID(), "each entry of 'substitute' must be an object, iterator -> expression");
+				config_error(get_id(), "each entry of 'substitute' must be an object, iterator -> expression");
 			}
 			SkewPass::Substitution s;
 			for (const auto &[iter, expr] : entry.items()) {
-				std::string value = getString(getID(), "substitute", expr);
+				std::string value = get_string(get_id(), "substitute", expr);
 				try {
-					s[iter] = pesto::pass::SkewTransform::parseLine(iter + " = " + value);
+					s[iter] = pesto::pass::SkewTransform::parse_line(iter + " = " + value);
 				} catch (const std::runtime_error &e) {
-					configError(getID(), e.what());
+					config_error(get_id(), e.what());
 				}
 			}
 			all.push_back(std::move(s));
 		}
-		pass->setSubstitutions(std::move(all));
+		pass->set_substitutions(std::move(all));
 	}
 	return pass;
 }

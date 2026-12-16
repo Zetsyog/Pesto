@@ -16,19 +16,19 @@ namespace process {
 
 struct Result {
 	int exit_code = -1;
-	bool signaled = false;
+	bool was_signaled = false;
 	int signal_num = 0;
 };
 
 struct RedirectTo {
-	enum class Kind { Inherit, File, Null };
+	enum class Kind { kInherit, kFile, kNull };
 
-	Kind kind = Kind::Inherit;
+	Kind kind = Kind::kInherit;
 	std::string path;
-	bool append = false;
+	bool should_append = false;
 
 	static RedirectTo inherit();
-	static RedirectTo file(std::string path, bool append = false);
+	static RedirectTo file(std::string path, bool should_append = false);
 	static RedirectTo null();
 };
 
@@ -50,7 +50,7 @@ class Process {
 	std::vector<std::string> args_;
 	process::RedirectTo stdout_;
 	process::RedirectTo stderr_;
-	bool merge_stderr_ = false;
+	bool should_merge_stderr_ = false;
 };
 
 namespace process {

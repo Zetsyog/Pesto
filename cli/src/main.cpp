@@ -10,7 +10,7 @@
 int main(int argc, char **argv) {
 	pesto::CLI cli;
 
-	int exitCode = cli.start(argc, argv);
+	int exit_code = cli.start(argc, argv);
 
-	return exitCode;
+	return exit_code;
 }

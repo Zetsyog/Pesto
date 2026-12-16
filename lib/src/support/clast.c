@@ -72,8 +72,8 @@ struct clast_stmt *pesto_clast_get_next(struct clast_stmt *stmt) {
 	return *pesto_clast_get_next_ptr(stmt);
 }
 
-struct clast_user_stmt *pesto_clast_create_stmt(CloogOptions *cloogOptions, CloogDomain *domain, unsigned int id) {
-	CloogStatement *atiling_stmt = cloog_statement_alloc(cloogOptions->state, id);
+struct clast_user_stmt *pesto_clast_create_stmt(CloogOptions *cloog_options, CloogDomain *domain, unsigned int id) {
+	CloogStatement *atiling_stmt = cloog_statement_alloc(cloog_options->state, id);
 
 	struct clast_user_stmt *user_stmt = new_clast_user_stmt(domain, atiling_stmt, NULL);
 	cloog_statement_free(atiling_stmt);
@@ -157,20 +157,20 @@ struct clast_user_stmt **pesto_clast_get_user_stmt_list(struct clast_stmt *root,
 	return stmts;
 }
 
-static struct clast_for *_clast_get_parent_for(struct clast_stmt *root, struct clast_stmt *target,
-											   struct clast_for *parent) {
+static struct clast_for *clast_get_parent_for(struct clast_stmt *root, struct clast_stmt *target,
+											  struct clast_for *parent) {
 	for (; root != NULL; root = root->next) {
 		if (root == target) {
 			return parent;
 		}
 		if (CLAST_STMT_IS_A(root, stmt_for)) {
 			struct clast_for *for_stmt = (struct clast_for *)root;
-			struct clast_for *result = _clast_get_parent_for(for_stmt->body, target, for_stmt);
+			struct clast_for *result = clast_get_parent_for(for_stmt->body, target, for_stmt);
 			if (result != NULL) {
 				return result;
 			}
 		} else if (pesto_clast_stmt_is_branch(root)) {
-			struct clast_for *result = _clast_get_parent_for(pesto_clast_branch_deeper_next(root), target, parent);
+			struct clast_for *result = clast_get_parent_for(pesto_clast_branch_deeper_next(root), target, parent);
 			if (result != NULL) {
 				return result;
 			}
@@ -180,7 +180,7 @@ static struct clast_for *_clast_get_parent_for(struct clast_stmt *root, struct c
 }
 
 struct clast_for *pesto_clast_get_parent_clast_for(struct clast_stmt *root, struct clast_stmt *stmt) {
-	return _clast_get_parent_for(root, stmt, NULL);
+	return clast_get_parent_for(root, stmt, NULL);
 }
 
 int pesto_clast_is_parent_clast_for(struct clast_stmt *root, struct clast_for *parent, struct clast_for *child) {
@@ -330,8 +330,8 @@ int pesto_clast_annotate_loops(osl_scop_p program, struct clast_stmt *root) {
 			 * diverge when the statements of a scop have different depths.
 			 * Fall back on the statement ids and take the outermost loop of the
 			 * band, which is the one Pluto's dimension 1 corresponds to. */
-			ClastFilter byStmts = {NULL, loop->stmt_ids, loop->nb_stmts, subset};
-			clast_filter(root, byStmts, &clastloops, &nclastloops, &claststmts, &nclaststmts);
+			ClastFilter by_stmts = {NULL, loop->stmt_ids, loop->nb_stmts, subset};
+			clast_filter(root, by_stmts, &clastloops, &nclastloops, &claststmts, &nclaststmts);
 			if (claststmts) {
 				free(claststmts);
 				claststmts = NULL;
@@ -565,9 +565,9 @@ static struct clast_expr *clast_expr_hard_copy(struct clast_expr *e) {
 
 static struct clast_for *clast_for_hard_copy(struct clast_for *for_stmt) {
 	assert(for_stmt != NULL);
-	struct clast_expr *LB = clast_expr_hard_copy(for_stmt->LB);
-	struct clast_expr *UB = clast_expr_hard_copy(for_stmt->UB);
-	struct clast_for *copy = new_clast_for(for_stmt->domain, for_stmt->iterator, LB, UB, NULL);
+	struct clast_expr *lb = clast_expr_hard_copy(for_stmt->LB);
+	struct clast_expr *ub = clast_expr_hard_copy(for_stmt->UB);
+	struct clast_for *copy = new_clast_for(for_stmt->domain, for_stmt->iterator, lb, ub, NULL);
 	cloog_int_set(copy->stride, for_stmt->stride);
 	copy->body = pesto_clast_stmt_hard_copy(for_stmt->body);
 	copy->parallel = for_stmt->parallel;
@@ -644,9 +644,9 @@ static struct clast_guard *clast_guard_hard_copy(struct clast_guard *guard_stmt)
 static struct clast_assignment *clast_assignment_hard_copy(struct clast_assignment *assignment_stmt) {
 	assert(assignment_stmt != NULL);
 
-	char *LHS = assignment_stmt->LHS ? strdup(assignment_stmt->LHS) : NULL;
+	char *lhs = assignment_stmt->LHS ? strdup(assignment_stmt->LHS) : NULL;
 
-	struct clast_assignment *copy = new_clast_assignment(LHS, clast_expr_hard_copy(assignment_stmt->RHS));
+	struct clast_assignment *copy = new_clast_assignment(lhs, clast_expr_hard_copy(assignment_stmt->RHS));
 	return copy;
 }
 

@@ -16,15 +16,15 @@ namespace ir {
 
 class OpenScopIR : public IR {
   public:
-	static const std::string &getID() {
-		const static std::string ID = "openscop";
-		return ID;
+	static const std::string &get_id() {
+		const static std::string kId = "openscop";
+		return kId;
 	}
 
 	OpenScopIR(osl_scop_p s) : scop_(s, osl_scop_free) {}
 
 	const std::string &id() const override {
-		return OpenScopIR::getID();
+		return OpenScopIR::get_id();
 	}
 
 	osl_scop_p c_scop() const {

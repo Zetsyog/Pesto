@@ -32,13 +32,13 @@ class CloogCodegenPass : public IPass {
 	virtual ~CloogCodegenPass();
 
 	virtual Bundle apply(Bundle &&bundle) override;
-	virtual std::set<std::string> inputIR() const override;
-	virtual std::string outputIR() const override;
+	virtual std::set<std::string> input_ir() const override;
+	virtual std::string output_ir() const override;
 
-	void setGenClastPass(std::unique_ptr<pass::GenClastPass> pass);
+	void set_gen_clast_pass(std::unique_ptr<pass::GenClastPass> pass);
 
   private:
-	std::unique_ptr<pass::GenClastPass> genClastPass;
+	std::unique_ptr<pass::GenClastPass> gen_clast_pass_;
 };
 
 } // namespace pass

@@ -12,16 +12,16 @@
 using namespace pesto::builder;
 
 IPassBuilder::IPassBuilder() {
-	logger = log::get_logger("pass-builder");
+	logger_ = log::get_logger("pass-builder");
 }
 IPassBuilder::~IPassBuilder() {}
 
-void IPassBuilder::configError(const std::string &uuid, const std::string &msg) const {
+void IPassBuilder::config_error(const std::string &uuid, const std::string &msg) const {
 	// Not logged here: the CLI logs the exception once.
 	throw std::invalid_argument("pass '" + uuid + "': " + msg);
 }
 
-static std::string joinQuoted(std::initializer_list<const char *> names) {
+static std::string join_quoted(std::initializer_list<const char *> names) {
 	std::string out;
 	for (const char *n : names) {
 		out += (out.empty() ? "'" : ", '") + std::string(n) + "'";
@@ -29,54 +29,55 @@ static std::string joinQuoted(std::initializer_list<const char *> names) {
 	return out;
 }
 
-void IPassBuilder::checkKeys(const std::string &uuid, const json &j, std::initializer_list<const char *> known) const {
+void IPassBuilder::check_keys(const std::string &uuid, const Json &j, std::initializer_list<const char *> known) const {
 	if (!j.is_object()) {
-		configError(uuid, "the pass configuration must be a JSON object");
+		config_error(uuid, "the pass configuration must be a JSON object");
 	}
 	for (auto &[key, val] : j.items()) {
 		(void)val;
 		if (key == "uuid") {
 			continue;
 		}
-		bool ok = false;
+		bool is_ok = false;
 		for (const char *k : known) {
-			ok = ok || key == k;
+			is_ok = is_ok || key == k;
 		}
-		if (!ok) {
-			configError(uuid, "unknown option '" + key + "'" +
-								  (known.size() ? " (expected one of " + joinQuoted(known) + ")" : " (it takes none)"));
+		if (!is_ok) {
+			config_error(uuid,
+						 "unknown option '" + key + "'" +
+							 (known.size() ? " (expected one of " + join_quoted(known) + ")" : " (it takes none)"));
 		}
 	}
 }
 
-bool IPassBuilder::getBool(const std::string &uuid, const std::string &key, const json &val) const {
+bool IPassBuilder::get_bool(const std::string &uuid, const std::string &key, const Json &val) const {
 	if (!val.is_boolean()) {
-		configError(uuid, "option '" + key + "' must be a boolean");
+		config_error(uuid, "option '" + key + "' must be a boolean");
 	}
 	return val.get<bool>();
 }
 
-int IPassBuilder::getInt(const std::string &uuid, const std::string &key, const json &val) const {
+int IPassBuilder::get_int(const std::string &uuid, const std::string &key, const Json &val) const {
 	if (!val.is_number_integer()) {
-		configError(uuid, "option '" + key + "' must be an integer");
+		config_error(uuid, "option '" + key + "' must be an integer");
 	}
 	return val.get<int>();
 }
 
-std::string IPassBuilder::getString(const std::string &uuid, const std::string &key, const json &val) const {
+std::string IPassBuilder::get_string(const std::string &uuid, const std::string &key, const Json &val) const {
 	if (!val.is_string()) {
-		configError(uuid, "option '" + key + "' must be a string");
+		config_error(uuid, "option '" + key + "' must be a string");
 	}
 	return val.get<std::string>();
 }
 
-std::string IPassBuilder::getEnum(const std::string &uuid, const std::string &key, const json &val,
-								  std::initializer_list<const char *> allowed) const {
-	std::string v = getString(uuid, key, val);
+std::string IPassBuilder::get_enum(const std::string &uuid, const std::string &key, const Json &val,
+								   std::initializer_list<const char *> allowed) const {
+	std::string v = get_string(uuid, key, val);
 	for (const char *a : allowed) {
 		if (v == a) {
 			return v;
 		}
 	}
-	configError(uuid, "option '" + key + "' must be one of " + joinQuoted(allowed) + ", got '" + v + "'");
+	config_error(uuid, "option '" + key + "' must be one of " + join_quoted(allowed) + ", got '" + v + "'");
 }

@@ -39,16 +39,16 @@ namespace {
  * silently becomes `b1 = 0`. A statement's own iterators are not clashes: the
  * statement macro takes them as arguments.
  */
-void renameClashingScatnames(osl_scop_p scop, std::shared_ptr<spdlog::logger> &logger) {
+void rename_clashing_scatnames(osl_scop_p scop, std::shared_ptr<spdlog::logger> &logger) {
 	osl_scatnames_p scatnames = (osl_scatnames_p)osl_generic_lookup(scop->extension, OSL_URI_SCATNAMES);
 	if (scatnames == nullptr || scatnames->names == nullptr) {
 		return;
 	}
 
 	std::set<std::string> used;
-	auto addIdentifiers = [&](const std::string &text, const std::set<std::string> &except) {
-		static const std::regex ident("[A-Za-z_][A-Za-z0-9_]*");
-		for (auto it = std::sregex_iterator(text.begin(), text.end(), ident); it != std::sregex_iterator(); ++it) {
+	auto add_identifiers = [&](const std::string &text, const std::set<std::string> &except) {
+		static const std::regex kIdent("[A-Za-z_][A-Za-z0-9_]*");
+		for (auto it = std::sregex_iterator(text.begin(), text.end(), kIdent); it != std::sregex_iterator(); ++it) {
 			if (except.count(it->str()) == 0) {
 				used.insert(it->str());
 			}
@@ -73,7 +73,7 @@ void renameClashingScatnames(osl_scop_p scop, std::shared_ptr<spdlog::logger> &l
 			iterators.insert(body->iterators->string[i]);
 		}
 		char *expr = osl_strings_sprint(body->expression);
-		addIdentifiers(expr, iterators);
+		add_identifiers(expr, iterators);
 		free(expr);
 	}
 
@@ -110,32 +110,32 @@ void renameClashingScatnames(osl_scop_p scop, std::shared_ptr<spdlog::logger> &l
 
 GenClastPass::GenClastPass()
 	: IPass("clast-gen")
-	, codegenContext(0)
-	, cloogL(-1)
-	, cloogF(1)
-	, cloogStop(-1)
-	, cloogSh(0)
-	, cloogFirstUnroll(-1)
-	, cloogBacktrack(0)
-	, cloogNoSimplify(0)
-	, cloogEsp(1) {}
+	, codegen_context(0)
+	, cloog_l(-1)
+	, cloog_f(1)
+	, cloog_stop(-1)
+	, cloog_sh(0)
+	, cloog_first_unroll(-1)
+	, cloog_backtrack(0)
+	, cloog_no_simplify(0)
+	, cloog_esp(1) {}
 
 GenClastPass::~GenClastPass() {}
 
 Bundle GenClastPass::apply(Bundle &&bundle) {
-	ir::OpenScopIR *scopIR = dynamic_cast<ir::OpenScopIR *>(bundle.get_ir());
-	auto &varDecl = bundle.metadata.get<pesto::metadata::VarDecl>();
+	ir::OpenScopIR *scop_ir = dynamic_cast<ir::OpenScopIR *>(bundle.get_ir());
+	auto &var_decl = bundle.metadata.get<pesto::metadata::VarDecl>();
 	auto &macro = bundle.metadata.get<pesto::metadata::Macro>();
 
-	osl_scop_p scop = scopIR->c_scop();
+	osl_scop_p scop = scop_ir->c_scop();
 
-	renameClashingScatnames(scop, this->logger);
+	rename_clashing_scatnames(scop, this->logger_);
 
 	// Declare scatterting iterators as variables
 	osl_scatnames_p scatnames = (osl_scatnames_p)osl_generic_lookup(scop->extension, OSL_URI_SCATNAMES);
 	if (scatnames != nullptr) {
 		for (size_t i = 0; i < osl_strings_size(scatnames->names); i++) {
-			varDecl.addVar(scatnames->names->string[i]);
+			var_decl.add_var(scatnames->names->string[i]);
 		}
 	}
 
@@ -158,9 +158,9 @@ Bundle GenClastPass::apply(Bundle &&bundle) {
 			args += body->iterators->string[i];
 		}
 		char *str = osl_strings_sprint(body->expression);
-		std::string stmtBody = std::string(str);
-		macro.defineFunc("S" + std::to_string(idx + 1), args, stmtBody);
-		logger->debug("Defined macro S{}({}) as '{}'", idx + 1, args.c_str(), stmtBody.c_str());
+		std::string stmt_body = std::string(str);
+		macro.define_func("S" + std::to_string(idx + 1), args, stmt_body);
+		logger_->debug("Defined macro S{}({}) as '{}'", idx + 1, args.c_str(), stmt_body.c_str());
 
 		free(str);
 
@@ -168,96 +168,96 @@ Bundle GenClastPass::apply(Bundle &&bundle) {
 		statement = statement->next;
 	}
 
-	CloogState *cloogState = cloog_state_malloc();
+	CloogState *cloog_state = cloog_state_malloc();
 	{
 		// isl has no public setter for its convex hull algorithm: go through its
 		// option parser, as the isl command-line tools do.
-		const char *argv[] = {"pesto", this->convexHullFM ? "--convex-hull=fm" : "--convex-hull=wrap"};
-		if (isl_ctx_parse_options(cloogState->backend->ctx, 2, (char **)argv, ISL_ARG_ALL) < 0) {
-			logger->warn("could not set the isl convex hull algorithm, keeping isl's default");
+		const char *argv[] = {"pesto", this->should_use_convex_hull_fm ? "--convex-hull=fm" : "--convex-hull=wrap"};
+		if (isl_ctx_parse_options(cloog_state->backend->ctx, 2, (char **)argv, ISL_ARG_ALL) < 0) {
+			logger_->warn("could not set the isl convex hull algorithm, keeping isl's default");
 		}
 	}
-	CloogOptions *cloogOptions = cloog_options_malloc(cloogState);
+	CloogOptions *cloog_options = cloog_options_malloc(cloog_state);
 	// CLooG prints its INFO lines itself: silence them along with pesto's own.
-	cloogOptions->quiet = this->logger->should_log(spdlog::level::info) ? 0 : 1;
+	cloog_options->quiet = this->logger_->should_log(spdlog::level::info) ? 0 : 1;
 
-	unsigned int stmtsNb = osl_statement_number(scop->statement);
+	unsigned int stmts_nb = osl_statement_number(scop->statement);
 
 	// Sanity checks for statement-wise optimization levels
-	if (this->stmtFirstOptLevel.size() > 0) {
-		if (this->stmtLastOptLevel.size() != stmtsNb) {
-			logger->error(
+	if (this->stmt_first_opt_level.size() > 0) {
+		if (this->stmt_last_opt_level.size() != stmts_nb) {
+			logger_->error(
 				"stmtLastOptLevel size must be equal to the number of statements in the scop. Found {}, expected {}.",
-				this->stmtLastOptLevel.size(), stmtsNb);
+				this->stmt_last_opt_level.size(), stmts_nb);
 			throw std::invalid_argument("stmtLastOptLevel size must be equal to the number of statements in the scop.");
 		}
-		if (this->stmtFirstOptLevel.size() != stmtsNb) {
-			logger->error(
+		if (this->stmt_first_opt_level.size() != stmts_nb) {
+			logger_->error(
 				"stmtFirstOptLevel size must be equal to the number of statements in the scop. Found {}, expected {}.",
-				this->stmtFirstOptLevel.size(), stmtsNb);
+				this->stmt_first_opt_level.size(), stmts_nb);
 			throw std::invalid_argument("stmtFirstOptLevel size must be equal to the number of statements in the scop");
 		}
-		if (this->stmtFirstOptLevel.size() != this->stmtLastOptLevel.size()) {
-			logger->error("stmtFirstOptLevel and stmtLastOptLevel must have the same size. First: {}, Last: {}.",
-						  this->stmtFirstOptLevel.size(), this->stmtLastOptLevel.size());
+		if (this->stmt_first_opt_level.size() != this->stmt_last_opt_level.size()) {
+			logger_->error("stmtFirstOptLevel and stmtLastOptLevel must have the same size. First: {}, Last: {}.",
+						   this->stmt_first_opt_level.size(), this->stmt_last_opt_level.size());
 			throw std::invalid_argument("stmtFirstOptLevel and stmtLastOptLevel must have the same size");
 		}
-		if (this->stmtFirstOptLevel.size() != stmtsNb) {
-			logger->error("stmtFirstOptLevel and stmtLastOptLevel size must be equal to the number of statements in "
-						  "the scop. Found {}, expected {}.",
-						  this->stmtFirstOptLevel.size(), stmtsNb);
+		if (this->stmt_first_opt_level.size() != stmts_nb) {
+			logger_->error("stmtFirstOptLevel and stmtLastOptLevel size must be equal to the number of statements in "
+						   "the scop. Found {}, expected {}.",
+						   this->stmt_first_opt_level.size(), stmts_nb);
 			throw std::invalid_argument(
 				"stmtFirstOptLevel and stmtLastOptLevel size must be equal to the number of statements in the scop");
 		}
 
-		logger->info("Using statement-wise optimization levels");
+		logger_->info("Using statement-wise optimization levels");
 	}
 
 	// Use statement-wise optimization levels if provided, otherwise use the global ones
-	if (this->stmtFirstOptLevel.size() > 0) {
-		cloogOptions->fs_ls_size = this->stmtFirstOptLevel.size();
+	if (this->stmt_first_opt_level.size() > 0) {
+		cloog_options->fs_ls_size = this->stmt_first_opt_level.size();
 
-		cloogOptions->ls = (int *)malloc(cloogOptions->fs_ls_size * sizeof(int));
-		cloogOptions->fs = (int *)malloc(cloogOptions->fs_ls_size * sizeof(int));
+		cloog_options->ls = (int *)malloc(cloog_options->fs_ls_size * sizeof(int));
+		cloog_options->fs = (int *)malloc(cloog_options->fs_ls_size * sizeof(int));
 
-		for (int i = 0; i < cloogOptions->fs_ls_size; i++) {
-			cloogOptions->fs[i] = this->stmtFirstOptLevel[i];
-			cloogOptions->ls[i] = this->stmtLastOptLevel[i];
+		for (int i = 0; i < cloog_options->fs_ls_size; i++) {
+			cloog_options->fs[i] = this->stmt_first_opt_level[i];
+			cloog_options->ls[i] = this->stmt_last_opt_level[i];
 		}
 	} else {
-		cloogOptions->l = cloogL;
-		cloogOptions->f = cloogF;
+		cloog_options->l = cloog_l;
+		cloog_options->f = cloog_f;
 	}
 
-	cloogOptions->stop = cloogStop;
-	cloogOptions->sh = cloogSh;
-	cloogOptions->first_unroll = cloogFirstUnroll;
-	cloogOptions->backtrack = cloogBacktrack;
-	cloogOptions->nosimplify = cloogNoSimplify;
-	cloogOptions->esp = cloogEsp;
-	cloogOptions->strides = 1;
+	cloog_options->stop = cloog_stop;
+	cloog_options->sh = cloog_sh;
+	cloog_options->first_unroll = cloog_first_unroll;
+	cloog_options->backtrack = cloog_backtrack;
+	cloog_options->nosimplify = cloog_no_simplify;
+	cloog_options->esp = cloog_esp;
+	cloog_options->strides = 1;
 
 	// data.cloogOptions->override = 1;
 
-	cloogOptions->save_domains = 1;
-	cloogOptions->openscop = 1;
-	cloogOptions->language = CLOOG_LANGUAGE_C;
+	cloog_options->save_domains = 1;
+	cloog_options->openscop = 1;
+	cloog_options->language = CLOOG_LANGUAGE_C;
 
-	applyParamConstraint(scop, this->codegenContext);
+	apply_param_constraint(scop, this->codegen_context);
 
-	CloogInput *input = cloog_input_from_osl_scop(cloogState, scop);
+	CloogInput *input = cloog_input_from_osl_scop(cloog_state, scop);
 	// input is freed by cloog_clast_create_from_input
 	CloogProgram *program = nullptr;
 
-	program = cloog_program_alloc(input->context, input->ud, cloogOptions);
+	program = cloog_program_alloc(input->context, input->ud, cloog_options);
 	free(input);
 
-	program = cloog_program_generate(program, cloogOptions);
+	program = cloog_program_generate(program, cloog_options);
 
-	struct clast_stmt *root = cloog_clast_create(program, cloogOptions);
+	struct clast_stmt *root = cloog_clast_create(program, cloog_options);
 	pesto_clast_annotate_loops(scop, root);
 
-	auto clastIR = std::make_unique<ir::ClastIR>(cloogState, cloogOptions, program, root, stmtsNb);
-	bundle.set_ir(std::move(clastIR));
+	auto clast_ir = std::make_unique<ir::ClastIR>(cloog_state, cloog_options, program, root, stmts_nb);
+	bundle.set_ir(std::move(clast_ir));
 	return std::move(bundle);
 }

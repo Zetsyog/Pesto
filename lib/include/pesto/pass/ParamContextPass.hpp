@@ -27,15 +27,15 @@ class ParamContextPass : public IPass {
 	virtual ~ParamContextPass();
 
 	virtual Bundle apply(Bundle &&bundle) override;
-	virtual std::set<std::string> inputIR() const override {
-		return {pesto::ir::OpenScopIR::getID()};
+	virtual std::set<std::string> input_ir() const override {
+		return {pesto::ir::OpenScopIR::get_id()};
 	};
-	virtual std::string outputIR() const override {
-		return {pesto::ir::OpenScopIR::getID()};
+	virtual std::string output_ir() const override {
+		return {pesto::ir::OpenScopIR::get_id()};
 	};
 
   private:
-	ParamConstraint constraint;
+	ParamConstraint constraint_;
 };
 
 } // namespace pass

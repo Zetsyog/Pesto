@@ -14,12 +14,12 @@ using namespace pesto;
 
 // ParamContextPass
 ParamContextPass::ParamContextPass(ParamConstraint constraint)
-	: IPass("param-context"), constraint(std::move(constraint)) {}
+	: IPass("param-context"), constraint_(std::move(constraint)) {}
 
 ParamContextPass::~ParamContextPass() {}
 
 Bundle ParamContextPass::apply(Bundle &&bundle) {
-	auto *scopIR = dynamic_cast<pesto::ir::OpenScopIR *>(bundle.get_ir());
-	applyParamConstraint(scopIR->c_scop(), this->constraint);
+	auto *scop_ir = dynamic_cast<pesto::ir::OpenScopIR *>(bundle.get_ir());
+	apply_param_constraint(scop_ir->c_scop(), this->constraint_);
 	return std::move(bundle);
 }

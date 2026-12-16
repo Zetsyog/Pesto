@@ -17,15 +17,15 @@ namespace builder {
 
 class TpzTilingPB : public IPassBuilder {
   public:
-	static const std::string &getID() {
-		static const std::string uuid = "isl-tpz-tiling";
-		return uuid;
+	static const std::string &get_id() {
+		static const std::string kUuid = "isl-tpz-tiling";
+		return kUuid;
 	};
 
 	TpzTilingPB();
 	virtual ~TpzTilingPB();
 
-	virtual std::unique_ptr<pesto::pass::IPass> build(PassManagerBuilder &builder, const json &j);
+	virtual std::unique_ptr<pesto::pass::IPass> build(PassManagerBuilder &builder, const Json &j);
 };
 
 } // namespace builder

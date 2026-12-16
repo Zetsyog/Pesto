@@ -40,22 +40,22 @@ class TpzTilingPass : public IPass {
 
 	virtual Bundle apply(Bundle &&bundle) override;
 
-	virtual std::set<std::string> inputIR() const override {
-		return {pesto::ir::OpenScopIR::getID()};
+	virtual std::set<std::string> input_ir() const override {
+		return {pesto::ir::OpenScopIR::get_id()};
 	}
-	virtual std::string outputIR() const override {
-		return pesto::ir::ClastIR::getID();
+	virtual std::string output_ir() const override {
+		return pesto::ir::ClastIR::get_id();
 	};
 
-	void setUseMinVolume(bool use) {
-		this->useMinVolume = use;
+	void set_use_min_volume(bool should_use) {
+		this->should_use_min_volume_ = should_use;
 	}
 
-	void setReductionAboveGap(bool v) {
-		reductionAboveGap_ = v;
+	void set_reduction_above_gap(bool is_enabled) {
+		reduction_above_gap_ = is_enabled;
 	}
-	void setTileReduction(bool v) {
-		this->tileReduction_ = v;
+	void set_tile_reduction(bool is_enabled) {
+		this->should_tile_reduction_ = is_enabled;
 	}
 
 	/**
@@ -65,9 +65,9 @@ class TpzTilingPass : public IPass {
 	 * Auto:  tight when the reduction covers the outer domain, wide otherwise.
 	 * Wide:  always 0 <= t_red <= t_outer.
 	 */
-	enum class ReductionExtent { Tight, Auto, Wide };
-	void setReductionExtent(ReductionExtent v) {
-		this->reductionExtent_ = v;
+	enum class ReductionExtent { kTight, kAuto, kWide };
+	void set_reduction_extent(ReductionExtent v) {
+		this->reduction_extent_ = v;
 	}
 
 	/**
@@ -77,81 +77,81 @@ class TpzTilingPass : public IPass {
 	 * Trahrhe: the pass writes <output>.maxcut.h with Trahrhe, exact and valid
 	 *          for every DIV0 and every parameter value.
 	 */
-	enum class MaxcutSource { Script, Trahrhe };
-	void setMaxcutSource(MaxcutSource v) {
-		this->maxcutSource_ = v;
+	enum class MaxcutSource { kScript, kTrahrhe };
+	void set_maxcut_source(MaxcutSource v) {
+		this->maxcut_source_ = v;
 	}
 
 	/** Clast generation used before tiling (preset with optFirstLevel=-1, optLastLevel=1). */
-	GenClastPass &getGenClastPass() {
-		return *this->genClastPass;
+	GenClastPass &get_gen_clast_pass() {
+		return *this->gen_clast_pass_;
 	}
-	void setGenClastPass(std::unique_ptr<GenClastPass> pass);
+	void set_gen_clast_pass(std::unique_ptr<GenClastPass> pass);
 
   private:
-	isl_ctx *ctx;
-	isl_printer *printer;
+	isl_ctx *ctx_;
+	isl_printer *printer_;
 
-	std::vector<std::unique_ptr<std::string>> stringKeepAlive;
-	int insertedStmts;
+	std::vector<std::unique_ptr<std::string>> string_keep_alive_;
+	int inserted_stmts_;
 
 	/* options */
-	bool useMinVolume = false;
-	std::unique_ptr<GenClastPass> genClastPass;
+	bool should_use_min_volume_ = false;
+	std::unique_ptr<GenClastPass> gen_clast_pass_;
 	/* end options*/
 
-	void tileClastFor(Bundle &bundle, struct clast_for *clastFor, pesto::maths::Vec2i slope);
+	void tile_clast_for(Bundle &bundle, struct clast_for *loop, pesto::maths::Vec2i slope);
 
-	std::vector<ptile::ClastTilingPair> computeTilingPairs(pesto::ir::ClastIR &clastIR, struct clast_for *clastFor);
+	std::vector<ptile::ClastTilingPair> compute_tiling_pairs(pesto::ir::ClastIR &clast_ir, struct clast_for *loop);
 
-	void insertOuterForLoop(pesto::Bundle &bundle, std::vector<ptile::ClastTilingPair> &clastTilingPairs);
+	void insert_outer_for_loop(pesto::Bundle &bundle, std::vector<ptile::ClastTilingPair> &clast_tiling_pairs);
 
-	__isl_give isl_set *computeInnerDomain(pesto::ir::ClastIR &clastIR,
-										   std::vector<ptile::ClastTilingPair> &clastTilingPairs);
+	__isl_give isl_set *compute_inner_domain(pesto::ir::ClastIR &clast_ir,
+											 std::vector<ptile::ClastTilingPair> &clast_tiling_pairs);
 
-	void generateTrahrheHeaders(pesto::Bundle &bundle, isl_set *innerDomain);
+	void generate_trahrhe_headers(pesto::Bundle &bundle, isl_set *inner_domain);
 
 	/** Writes <output>.maxcut.h (max_cut_volume) with Trahrhe and returns its file name. Throws on failure. */
-	std::string generateMaxcutHeader(pesto::Bundle &bundle, isl_set *innerDomain);
+	std::string generate_maxcut_header(pesto::Bundle &bundle, isl_set *inner_domain);
 
-	void codegen(Bundle &bundle, std::vector<ptile::ClastTilingPair> &clastTilingPairs, isl_set *innerDomain,
+	void codegen(Bundle &bundle, std::vector<ptile::ClastTilingPair> &clast_tiling_pairs, isl_set *inner_domain,
 				 pesto::maths::Vec2i slope);
 
-	void insertInnerLoopBounds(std::vector<ptile::ClastTilingPair> &clastTilingPairs);
+	void insert_inner_loop_bounds(std::vector<ptile::ClastTilingPair> &clast_tiling_pairs);
 
-	std::pair<std::string, std::string> computeInnerMinMaxStr(isl_set *innerDomain, unsigned dimIdx);
+	std::pair<std::string, std::string> compute_inner_min_max_str(isl_set *inner_domain, unsigned dim_idx);
 
 	// The point coordinate (second scattering dimension) of the statements in
 	// a gap-body tail, as a C expression of the gap iterator. Empty when the
 	// statements do not all sit at one affine, single-valued coordinate.
-	std::string tailPointExpr(pesto::ir::ClastIR &clastIR, struct clast_stmt *tail, const char *gapIt);
+	std::string tail_point_expr(pesto::ir::ClastIR &clast_ir, struct clast_stmt *tail, const char *gap_it);
 
-	void insertOmpPragmas(pesto::ir::ClastIR &clastIR, std::vector<ptile::ClastTilingPair> &clastTilingPairs);
+	void insert_omp_pragmas(pesto::ir::ClastIR &clast_ir, std::vector<ptile::ClastTilingPair> &clast_tiling_pairs);
 
-	std::optional<pesto::maths::Vec2i> computeDepDistanceVector(osl_scop_p scop);
+	std::optional<pesto::maths::Vec2i> compute_dep_distance_vector(osl_scop_p scop);
 
-	bool zTileable_ = true;
-	bool isReductionTileable(osl_scop_p scop);
-	bool hoistingLegal_ = true;
-	bool isHoistingLegal(osl_scop_p scop);
-	bool underGapLegal_ = true;
-	bool hasReduction_ = false;
+	bool is_z_tileable_ = true;
+	bool is_reduction_tileable(osl_scop_p scop);
+	bool is_hoisting_legal_ = true;
+	bool is_hoisting_legal(osl_scop_p scop);
+	bool is_under_gap_legal_ = true;
+	bool has_reduction_ = false;
 
-	std::optional<bool> reductionAboveGap_; // non renseigné = automatique
+	std::optional<bool> reduction_above_gap_; // non renseigné = automatique
 
-	bool tileReduction_ = true;
+	bool should_tile_reduction_ = true;
 
-	ReductionExtent reductionExtent_ = ReductionExtent::Auto;
+	ReductionExtent reduction_extent_ = ReductionExtent::kAuto;
 
-	MaxcutSource maxcutSource_ = MaxcutSource::Script;
+	MaxcutSource maxcut_source_ = MaxcutSource::kScript;
 
-	bool isCanonicalLayout(__isl_keep isl_union_set *deltas, __isl_keep isl_union_map *schedules);
+	bool is_canonical_layout(__isl_keep isl_union_set *deltas, __isl_keep isl_union_map *schedules);
 
-	struct clast_stmt *diagTail_ = nullptr;
+	struct clast_stmt *diag_tail_ = nullptr;
 
-	bool scalarInReduction_ = false;
+	bool has_scalar_in_reduction_ = false;
 
-	std::vector<std::string> scalarWrites_;
+	std::vector<std::string> scalar_writes_;
 };
 
 } // namespace pesto::pass

@@ -10,7 +10,7 @@ namespace pesto::pass {
 // Grammar (affine, integer): term (('+'|'-') term)*
 //   term := int                 -> additive constant
 //         | [int '*'?] iterator -> coefficient * iterator
-SkewTarget SkewTransform::parseLine(const std::string &line) {
+SkewTarget SkewTransform::parse_line(const std::string &line) {
 	auto eq = line.find('=');
 	if (eq == std::string::npos)
 		throw std::runtime_error("skew: missing '=' in \"" + line + "\"");
@@ -37,9 +37,9 @@ SkewTarget SkewTransform::parseLine(const std::string &line) {
 			i++;
 	};
 
-	bool expectTerm = true;
-	bool sawAny = false;
-	bool leadingSign = false;
+	bool should_expect_term = true;
+	bool has_seen_any = false;
+	bool has_leading_sign = false;
 	while (i < expr.size()) {
 		skipws();
 		if (i >= expr.size())
@@ -48,17 +48,17 @@ SkewTarget SkewTransform::parseLine(const std::string &line) {
 		char c = expr[i];
 		if (c == '+' || c == '-') {
 			// A sign is allowed before the first term only ("x = -i + N").
-			if (expectTerm && (sawAny || leadingSign))
+			if (should_expect_term && (has_seen_any || has_leading_sign))
 				throw std::runtime_error("skew: unexpected '" + std::string(1, c) + "' in \"" + line + "\"");
-			leadingSign = !sawAny;
+			has_leading_sign = !has_seen_any;
 			sign = (c == '-') ? -1 : +1;
 			i++;
-			expectTerm = true;
+			should_expect_term = true;
 			continue;
 		}
 
 		int coeff = 1;
-		bool hasCoeff = false;
+		bool has_coeff = false;
 		if (std::isdigit((unsigned char)c)) {
 			int val = 0;
 			while (i < expr.size() && std::isdigit((unsigned char)expr[i])) {
@@ -66,7 +66,7 @@ SkewTarget SkewTransform::parseLine(const std::string &line) {
 				i++;
 			}
 			coeff = val;
-			hasCoeff = true;
+			has_coeff = true;
 			skipws();
 			if (i < expr.size() && expr[i] == '*') {
 				i++;
@@ -85,18 +85,18 @@ SkewTarget SkewTransform::parseLine(const std::string &line) {
 			t.coeffs[name] += sign * coeff;
 		} else {
 			// bare integer -> additive constant
-			if (!hasCoeff)
+			if (!has_coeff)
 				throw std::runtime_error("skew: expected iterator or constant in \"" + line + "\"");
 			t.constant += sign * coeff;
 		}
 		sign = +1;
-		expectTerm = false;
-		sawAny = true;
+		should_expect_term = false;
+		has_seen_any = true;
 	}
 
-	if (expectTerm)
+	if (should_expect_term)
 		throw std::runtime_error("skew: trailing operator in \"" + line + "\"");
-	if (!sawAny)
+	if (!has_seen_any)
 		throw std::runtime_error("skew: empty expression in \"" + line + "\"");
 
 	for (auto it = t.coeffs.begin(); it != t.coeffs.end();) {
@@ -111,7 +111,7 @@ SkewTarget SkewTransform::parseLine(const std::string &line) {
 SkewTransform SkewTransform::parse(const std::vector<std::string> &lines) {
 	SkewTransform tr;
 	for (const auto &l : lines)
-		tr.targets_.push_back(parseLine(l));
+		tr.targets_.push_back(parse_line(l));
 	return tr;
 }
 
@@ -138,13 +138,13 @@ SkewTarget SkewTransform::substitute(const SkewTarget &t, const std::map<std::st
 	return out;
 }
 
-std::string SkewTransform::exprToString(const SkewTarget &t) {
+std::string SkewTransform::expr_to_string(const SkewTarget &t) {
 	std::ostringstream os;
-	bool first = true;
+	bool is_first = true;
 	auto term = [&](int c, const std::string &name) {
 		if (c == 0)
 			return;
-		if (first)
+		if (is_first)
 			os << (c < 0 ? "-" : "");
 		else
 			os << (c < 0 ? " - " : " + ");
@@ -155,17 +155,17 @@ std::string SkewTransform::exprToString(const SkewTarget &t) {
 			os << name;
 		else
 			os << a << "*" << name;
-		first = false;
+		is_first = false;
 	};
 	for (const auto &[name, c] : t.coeffs)
 		term(c, name);
 	term(t.constant, "");
-	if (first)
+	if (is_first)
 		os << "0";
 	return os.str();
 }
 
-std::vector<std::string> SkewTransform::originalIterators() const {
+std::vector<std::string> SkewTransform::original_iterators() const {
 	std::set<std::string> seen;
 	std::vector<std::string> order;
 	for (const auto &t : targets_)

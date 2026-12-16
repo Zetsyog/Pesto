@@ -12,7 +12,7 @@
 
 #include "LoopStatsPass.hpp"
 
-int loopstats_run(const char *code, struct loopstats *stats) {
+int loopstats_run(const char *code, struct LoopStats *stats) {
 	pesto::log::set_level(spdlog::level::warn);
 
 	FILE *in = fmemopen(const_cast<char *>(code), std::strlen(code), "r");
@@ -27,15 +27,15 @@ int loopstats_run(const char *code, struct loopstats *stats) {
 		return 1;
 	}
 
-	auto statsPass = std::make_unique<LoopStatsPass>();
-	LoopStatsPass *statsView = statsPass.get(); // the PassManager owns the pass
+	auto stats_pass = std::make_unique<LoopStatsPass>();
+	LoopStatsPass *stats_view = stats_pass.get(); // the PassManager owns the pass
 
 	pesto::PassManager passes;
-	passes.addPass(std::make_unique<pesto::pass::PlutoPass>());
-	passes.addPass(std::move(statsPass));
+	passes.add_pass(std::make_unique<pesto::pass::PlutoPass>());
+	passes.add_pass(std::move(stats_pass));
 	passes.run(pesto::Bundle(std::make_unique<pesto::ir::OpenScopIR>(scop)));
 
-	stats->statements = statsView->statements();
-	stats->max_schedule_depth = statsView->maxScheduleDepth();
+	stats->statements = stats_view->statements();
+	stats->max_schedule_depth = stats_view->max_schedule_depth();
 	return 0;
 }

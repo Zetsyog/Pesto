@@ -25,51 +25,51 @@
 using namespace pesto::builder;
 
 PassManagerBuilder::PassManagerBuilder() {
-	logger = log::get_logger("pm-builder");
+	logger_ = log::get_logger("pm-builder");
 }
 
 PassManagerBuilder::~PassManagerBuilder() {}
 
-std::unique_ptr<PassManagerBuilder> PassManagerBuilder::createDefault() {
+std::unique_ptr<PassManagerBuilder> PassManagerBuilder::create_default() {
 	std::unique_ptr<PassManagerBuilder> pm = std::make_unique<PassManagerBuilder>();
 
 	// Register the pass builders
-	pm->registerPassBuilder(GenClastPB::getID(), std::make_unique<GenClastPB>());
-	pm->registerPassBuilder(CloogCodegenPB::getID(), std::make_unique<CloogCodegenPB>());
-	pm->registerPassBuilder(PlutoPB::getID(), std::make_unique<PlutoPB>());
-	pm->registerPassBuilder(ClastParamTilingPB::getID(), std::make_unique<ClastParamTilingPB>());
-	pm->registerPassBuilder(ParamContextPB::getID(), std::make_unique<ParamContextPB>());
-	pm->registerPassBuilder(MatchCriteriaPB::getID(), std::make_unique<MatchCriteriaPB>());
-	pm->registerPassBuilder(ClastCustomVecPragmaPB::getID(), std::make_unique<ClastCustomVecPragmaPB>());
-	pm->registerPassBuilder(OslDumpPB::getID(), std::make_unique<OslDumpPB>());
-	pm->registerPassBuilder(TpzTilingPB::getID(), std::make_unique<TpzTilingPB>());
-	pm->registerPassBuilder(SkewPB::getID(), std::make_unique<SkewPB>());
+	pm->register_pass_builder(GenClastPB::get_id(), std::make_unique<GenClastPB>());
+	pm->register_pass_builder(CloogCodegenPB::get_id(), std::make_unique<CloogCodegenPB>());
+	pm->register_pass_builder(PlutoPB::get_id(), std::make_unique<PlutoPB>());
+	pm->register_pass_builder(ClastParamTilingPB::get_id(), std::make_unique<ClastParamTilingPB>());
+	pm->register_pass_builder(ParamContextPB::get_id(), std::make_unique<ParamContextPB>());
+	pm->register_pass_builder(MatchCriteriaPB::get_id(), std::make_unique<MatchCriteriaPB>());
+	pm->register_pass_builder(ClastCustomVecPragmaPB::get_id(), std::make_unique<ClastCustomVecPragmaPB>());
+	pm->register_pass_builder(OslDumpPB::get_id(), std::make_unique<OslDumpPB>());
+	pm->register_pass_builder(TpzTilingPB::get_id(), std::make_unique<TpzTilingPB>());
+	pm->register_pass_builder(SkewPB::get_id(), std::make_unique<SkewPB>());
 
 	return pm;
 }
 
-void PassManagerBuilder::registerPassBuilder(std::string uuid, std::unique_ptr<IPassBuilder> pb) {
+void PassManagerBuilder::register_pass_builder(std::string uuid, std::unique_ptr<IPassBuilder> pb) {
 	// Register the pass builder
-	builders[uuid] = std::move(pb);
+	builders_[uuid] = std::move(pb);
 }
 
 std::unique_ptr<pesto::PassManager> PassManagerBuilder::build(std::string path) {
-	logger->info("Building pass manager from {}", path.c_str());
-	logger->info("Number of builders registered: {}", builders.size());
+	logger_->info("Building pass manager from {}", path.c_str());
+	logger_->info("Number of builders registered: {}", builders_.size());
 
 	// Parse the JSON file and build the pass manager
 	std::ifstream file(path);
 
 	if (!file.is_open()) {
-		logger->error("Could not open file {}", path.c_str());
+		logger_->error("Could not open file {}", path.c_str());
 		return nullptr;
 	}
 
-	json j;
+	Json j;
 	try {
 		file >> j;
-	} catch (json::parse_error &e) {
-		logger->error("Could not parse JSON file {}", path.c_str());
+	} catch (Json::parse_error &e) {
+		logger_->error("Could not parse JSON file {}", path.c_str());
 		return nullptr;
 	}
 
@@ -92,34 +92,34 @@ std::unique_ptr<pesto::PassManager> PassManagerBuilder::build(std::string path) 
 			throw std::invalid_argument("Configuration field 'passes' must be an array");
 		}
 		for (const auto &json_pass : j.at("passes")) {
-			auto pass = this->buildPass(json_pass);
+			auto pass = this->build_pass(json_pass);
 			if (pass) {
-				pm->addPass(std::move(pass));
+				pm->add_pass(std::move(pass));
 			}
 		}
-	} catch (const json::out_of_range &e) {
-		logger->error("JSON key error {}", e.what());
+	} catch (const Json::out_of_range &e) {
+		logger_->error("JSON key error {}", e.what());
 		return nullptr;
 	}
 
 	return pm;
 }
 
-bool PassManagerBuilder::hasPassBuilder(std::string uuid) {
+bool PassManagerBuilder::has_pass_builder(std::string uuid) {
 	// Check if a pass builder is registered with the given uuid
-	return builders.find(uuid) != builders.end();
+	return builders_.find(uuid) != builders_.end();
 }
 
-std::unique_ptr<pesto::pass::IPass> PassManagerBuilder::buildPass(const json &j) {
+std::unique_ptr<pesto::pass::IPass> PassManagerBuilder::build_pass(const Json &j) {
 	// Build a pass from a JSON object
 	if (!j.is_object() || !j.contains("uuid") || !j["uuid"].is_string()) {
 		throw std::invalid_argument("Each pass must be a JSON object with a string 'uuid' field");
 	}
 	std::string uuid = j["uuid"];
-	auto builder = this->getPassBuilder(uuid);
+	auto builder = this->get_pass_builder(uuid);
 	if (!builder.has_value()) {
 		std::vector<std::string> ids;
-		for (auto &[id, pb] : builders) {
+		for (auto &[id, pb] : builders_) {
 			(void)pb;
 			ids.push_back(id);
 		}
@@ -134,18 +134,18 @@ std::unique_ptr<pesto::pass::IPass> PassManagerBuilder::buildPass(const json &j)
 	std::unique_ptr<pesto::pass::IPass> pass = builder->get().build(*this, j);
 
 	if (!pass) {
-		logger->error("Pass builder with uuid {} failed to build the pass", uuid.c_str());
+		logger_->error("Pass builder with uuid {} failed to build the pass", uuid.c_str());
 		throw std::runtime_error("Pass builder failed to build the pass");
 	}
 
-	logger->info("Pass '{}' built", uuid.c_str());
+	logger_->info("Pass '{}' built", uuid.c_str());
 
 	return pass;
 }
 
-std::optional<std::reference_wrapper<IPassBuilder>> PassManagerBuilder::getPassBuilder(std::string uuid) {
-	auto it = builders.find(uuid);
-	if (it != builders.end()) {
+std::optional<std::reference_wrapper<IPassBuilder>> PassManagerBuilder::get_pass_builder(std::string uuid) {
+	auto it = builders_.find(uuid);
+	if (it != builders_.end()) {
 		return std::ref(*it->second);
 	}
 	return std::nullopt;

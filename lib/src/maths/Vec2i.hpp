@@ -19,7 +19,7 @@ class Vec2i {
 	long x, y;
 
 	Vec2i() : x(0), y(0) {}
-	Vec2i(long x_, long y_) : x(x_), y(y_) {}
+	Vec2i(long x, long y) : x(x), y(y) {}
 
 	Vec2i operator+(const Vec2i &other) const {
 		return Vec2i(x + other.x, y + other.y);
@@ -53,13 +53,13 @@ class Vec2i {
 		return x * other.x + y * other.y;
 	}
 
-	long lengthSquared() const {
+	long length_squared() const {
 		return x * x + y * y;
 	}
 
-	void set(long x_, long y_) {
-		x = x_;
-		y = y_;
+	void set(long x, long y) {
+		x = x;
+		y = y;
 	}
 
 	long cross(const Vec2i &other) const {

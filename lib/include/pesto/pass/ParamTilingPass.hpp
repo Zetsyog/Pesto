@@ -37,38 +37,38 @@ namespace pesto {
 
 namespace pass {
 
-enum class ParamTilingType { RECTANGULAR, ALGEBRAIC, SCHEDULED, LAST_DIM_RECT };
+enum class ParamTilingType { kRectangular, kAlgebraic, kScheduled, kLastDimRect };
 
 /** What param-tiling does when Pluto skewed the tile loops. */
 enum class SkewedTilesPolicy {
-	ERROR,	   /**< reject the scop (default) */
-	SCHEDULED, /**< experimental run-time scheduled tiling of the two outermost tiled levels */
+	kError,		/**< reject the scop (default) */
+	kScheduled, /**< experimental run-time scheduled tiling of the two outermost tiled levels */
 };
 
 enum class VolumeCheckTrigger {
-	NEVER,
-	ALWAYS,
-	FIRST_OUTER_ITERATOR_DEPENDENCY,
+	kNever,
+	kAlways,
+	kFirstOuterIteratorDependency,
 };
 
 enum class BoundComputeMethod {
-	FILL_LAST,
-	FILL_FIRST,
+	kFillLast,
+	kFillFirst,
 };
 
 enum class BoundCorrectionStrategy {
-	NO_CORRECTION,
-	SHOUT_AND_DIE,
-	SHOUT_AND_CONTINUE,
-	CORRECT,
+	kNoCorrection,
+	kShoutAndDie,
+	kShoutAndContinue,
+	kCorrect,
 };
 
 enum class VolumeCheckStrategy {
-	NO_CHECK,
-	CHECK_AND_WARN,
-	CHECK_AND_DIE,
-	NO_TILE_UNTIL_THRESHOLD,
-	DYNAMIC_TILE_UNTIL_THRESHOLD,
+	kNoCheck,
+	kCheckAndWarn,
+	kCheckAndDie,
+	kNoTileUntilThreshold,
+	kDynamicTileUntilThreshold,
 };
 
 /**
@@ -76,62 +76,62 @@ enum class VolumeCheckStrategy {
  */
 class ParamTilingPass : public IPass {
   public:
-	bool gen_trahrhe;
-	bool trahrhe_use_dichotomy;
+	bool should_gen_trahrhe;
+	bool should_use_trahrhe_dichotomy;
 
 	ParamTilingPass();
 	virtual ~ParamTilingPass();
 
 	virtual Bundle apply(Bundle &&bundle) override;
 
-	virtual std::set<std::string> inputIR() const override;
-	virtual std::string outputIR() const override;
+	virtual std::set<std::string> input_ir() const override;
+	virtual std::string output_ir() const override;
 
 	/**
 	 * @brief given a depth, return the tiling type
 	 * @param depth the depth of the loop to tile
 	 * @return the tiling type
 	 */
-	pesto::pass::ParamTilingType getTilingType(size_t depth);
+	pesto::pass::ParamTilingType get_tiling_type(size_t depth);
 
 	/**
 	 * @brief push a tiling type to the list of tiling types
 	 * @param type the tiling type to push
 	 */
-	void pushTilingType(pesto::pass::ParamTilingType type);
+	void push_tiling_type(pesto::pass::ParamTilingType type);
 
-	void setGenClastPass(std::unique_ptr<GenClastPass> pass);
+	void set_gen_clast_pass(std::unique_ptr<GenClastPass> pass);
 	/** Clast generation used before tiling (preset with optFirstLevel=-1, optLastLevel=1). */
-	GenClastPass &getGenClastPass() {
-		return *this->gen_clast_pass;
+	GenClastPass &get_gen_clast_pass() {
+		return *this->gen_clast_pass_;
 	}
 
 	/**
 	 * @brief clear the list of tiling types
 	 */
-	void clearTilingTypes();
+	void clear_tiling_types();
 
-	void setBoundComputeMethod(pesto::pass::BoundComputeMethod method);
-	void setBoundCorrectionStrategy(pesto::pass::BoundCorrectionStrategy strategy);
-	void setVolumeCheckStrategy(pesto::pass::VolumeCheckStrategy strategy);
-	void setVolumeCheckTrigger(pesto::pass::VolumeCheckTrigger trigger);
-	void setVolumeCheckThreshold(std::string threshold);
-	void setSkewedTilesPolicy(pesto::pass::SkewedTilesPolicy policy);
+	void set_bound_compute_method(pesto::pass::BoundComputeMethod method);
+	void set_bound_correction_strategy(pesto::pass::BoundCorrectionStrategy strategy);
+	void set_volume_check_strategy(pesto::pass::VolumeCheckStrategy strategy);
+	void set_volume_check_trigger(pesto::pass::VolumeCheckTrigger trigger);
+	void set_volume_check_threshold(std::string threshold);
+	void set_skewed_tiles_policy(pesto::pass::SkewedTilesPolicy policy);
 
   private:
 	/* polyhedral stuff */
-	isl_ctx *ctx;		  /* isl context */
-	isl_printer *printer; /* isl printer, used to print isl objects to string */
+	isl_ctx *ctx_;		   /* isl context */
+	isl_printer *printer_; /* isl printer, used to print isl objects to string */
 
-	std::vector<ParamTilingType> tilingTypes;
+	std::vector<ParamTilingType> tiling_types_;
 
 	/* stmt utilities */
-	int insertedStmts;
+	int inserted_stmts_;
 
 	/* str utilities */
-	std::vector<std::shared_ptr<std::string>> names; /* those string should survive till the end of pesto */
+	std::vector<std::shared_ptr<std::string>> names_; /* those string should survive till the end of pesto */
 
-	std::vector<std::pair<int, std::string>> trahrheDomainList_; /* trahrhe domains */
+	std::vector<std::pair<int, std::string>> trahrhe_domain_list_; /* trahrhe domains */
 
 	/**
 	 * Tiling dimensions already claimed, keyed by their tile loop.
@@ -141,70 +141,70 @@ class ParamTilingPass : public IPass {
 	 * ONE partition, otherwise the OpenMP loop bound and the tile bounds
 	 * come from different Ehrhart polynomials.
 	 */
-	std::map<struct clast_for *, ptile::TilingData *> sharedTilingData_;
+	std::map<struct clast_for *, ptile::TilingData *> shared_tiling_data_;
 
 	/* code gen */
-	int id;
-	std::vector<std::pair<int, std::string>> statements; /* list of statements id and their content */
-	std::vector<std::string> varList;
+	int id_;
+	std::vector<std::pair<int, std::string>> statements_; /* list of statements id and their content */
+	std::vector<std::string> var_list_;
 	/* Runtime schedule header (scheduled tiling): the init functions of every group, written once next to
 	 * the output file. */
-	std::string scheduleHeader;
+	std::string schedule_header_;
 
-	pesto::pass::BoundComputeMethod boundComputeMethod;
-	pesto::pass::BoundCorrectionStrategy boundCorrectionStrategy;
-	pesto::pass::VolumeCheckStrategy volumeCheckStrategy;
-	VolumeCheckTrigger volumeCheckTrigger;
-	std::optional<std::string> volumeCheckThreshold;
-	SkewedTilesPolicy skewedTilesPolicy;
+	pesto::pass::BoundComputeMethod bound_compute_method_;
+	pesto::pass::BoundCorrectionStrategy bound_correction_strategy_;
+	pesto::pass::VolumeCheckStrategy volume_check_strategy_;
+	VolumeCheckTrigger volume_check_trigger_;
+	std::optional<std::string> volume_check_threshold_;
+	SkewedTilesPolicy skewed_tiles_policy_;
 
-	std::unique_ptr<GenClastPass> gen_clast_pass;
+	std::unique_ptr<GenClastPass> gen_clast_pass_;
 
-	bool areTileSkewed(osl_scop_p &scop);
-	std::optional<std::pair<int, int>> getSkewedTilingDimensions(osl_statement_p stmt);
+	bool are_tile_skewed(osl_scop_p &scop);
+	std::optional<std::pair<int, int>> get_skewed_tiling_dimensions(osl_statement_p stmt);
 
-	void undoTileSkewing(osl_scop_p &scop);
+	void undo_tile_skewing(osl_scop_p &scop);
 
 	/* param tiling methods */
-	std::vector<std::unique_ptr<ptile::StmtGroup>> computeStmtGroups(CloogProgram *cloogProgram,
-																	 struct clast_root *root);
+	std::vector<std::unique_ptr<ptile::StmtGroup>> compute_stmt_groups(CloogProgram *cloog_program,
+																	   struct clast_root *root);
 
-	void tileGroup(CloogProgram *cloogProgram, CloogOptions *cloogOptions, struct clast_root *root,
-				   ptile::StmtGroup &group);
+	void tile_group(CloogProgram *cloog_program, CloogOptions *cloog_options, struct clast_root *root,
+					ptile::StmtGroup &group);
 
-	void associateTilingFor(struct clast_root *root, ptile::StmtGroup &group);
+	void associate_tiling_for(struct clast_root *root, ptile::StmtGroup &group);
 
-	int islFirstTilingDimIdx(ptile::StmtGroup &group);
+	int isl_first_tiling_dim_idx(ptile::StmtGroup &group);
 
-	void insertStatements(CloogOptions *cloogOptions, struct clast_root *root, ptile::TilingData &data);
+	void insert_statements(CloogOptions *cloog_options, struct clast_root *root, ptile::TilingData &data);
 
-	void replaceInnerForBounds(CloogProgram *cloogProgram, ptile::StmtGroup &group, ptile::TilingData &data);
+	void replace_inner_for_bounds(CloogProgram *cloog_program, ptile::StmtGroup &group, ptile::TilingData &data);
 
-	void replaceOuterForBounds(ptile::StmtGroup &group, ptile::TilingData &data);
+	void replace_outer_for_bounds(ptile::StmtGroup &group, ptile::TilingData &data);
 
-	void generateStatements(ptile::StmtGroup &group);
+	void generate_statements(ptile::StmtGroup &group);
 
-	__isl_give isl_set *dropTilingConstraints(__isl_take isl_set *set, ptile::StmtGroup &group);
+	__isl_give isl_set *drop_tiling_constraints(__isl_take isl_set *set, ptile::StmtGroup &group);
 
-	__isl_give isl_set *moveNonTiledDimensionsToParameters(__isl_take isl_set *set, ptile::StmtGroup &group);
+	__isl_give isl_set *move_non_tiled_dimensions_to_parameters(__isl_take isl_set *set, ptile::StmtGroup &group);
 
-	void declareVariable(std::string varName);
+	void declare_variable(std::string var_name);
 
-	void declareGroupVariables(ptile::StmtGroup &group);
+	void declare_group_variables(ptile::StmtGroup &group);
 
-	void computeTrahrheDomain(ptile::StmtGroup &group);
+	void compute_trahrhe_domain(ptile::StmtGroup &group);
 
-	void updateOmpPragma(ptile::StmtGroup &group);
+	void update_omp_pragma(ptile::StmtGroup &group);
 
-	__isl_give isl_set *removeTilingDimensions(ptile::StmtGroup &group, __isl_take isl_set *domain);
+	__isl_give isl_set *remove_tiling_dimensions(ptile::StmtGroup &group, __isl_take isl_set *domain);
 
-	pesto::ptile::ParamTilingCodegen getCodegen(ptile::StmtGroup &group, ptile::TilingData &data);
+	pesto::ptile::ParamTilingCodegen get_codegen(ptile::StmtGroup &group, ptile::TilingData &data);
 
-	void computeTilingDataBoundExpr(CloogProgram *cloogProgram, ptile::StmtGroup &group, ptile::TilingData &data);
+	void compute_tiling_data_bound_expr(CloogProgram *cloog_program, ptile::StmtGroup &group, ptile::TilingData &data);
 
-	int computeDataTilingDepth(struct clast_root *root, ptile::StmtGroup &group, ptile::TilingData &data);
+	int compute_data_tiling_depth(struct clast_root *root, ptile::StmtGroup &group, ptile::TilingData &data);
 
-	void computeUntiledDomain(CloogProgram *cloogProgram, ptile::StmtGroup &group);
+	void compute_untiled_domain(CloogProgram *cloog_program, ptile::StmtGroup &group);
 
 	/**
 	 * Throws when the tile bounds of `group` would not cover every statement of
@@ -213,7 +213,7 @@ class ParamTilingPass : public IPass {
 	 * group with a larger domain on the tiled dimensions would lose its first
 	 * iterations.
 	 */
-	void checkGroupCoverage(struct clast_root *root, ptile::StmtGroup &group);
+	void check_group_coverage(struct clast_root *root, ptile::StmtGroup &group);
 
 	/**
 	 * Throws when an expression the pass does not rewrite (a guard, the bounds of
@@ -221,7 +221,7 @@ class ParamTilingPass : public IPass {
 	 * tile loop that the pass replaces: the iterator then counts parametric
 	 * tiles, and the expression no longer means what CLooG generated it for.
 	 */
-	void checkStaleTileReferences(struct clast_root *root);
+	void check_stale_tile_references(struct clast_root *root);
 };
 
 } // namespace pass

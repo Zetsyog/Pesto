@@ -40,7 +40,7 @@ class IPass {
 	 * @brief get the input IR type
 	 * @return the input IR type
 	 */
-	virtual std::set<std::string> inputIR() const {
+	virtual std::set<std::string> input_ir() const {
 		return {};
 	}
 
@@ -48,7 +48,7 @@ class IPass {
 	 * @brief get the output IR type
 	 * @return the output IR type
 	 */
-	virtual std::string outputIR() const {
+	virtual std::string output_ir() const {
 		return "";
 	}
 
@@ -58,13 +58,13 @@ class IPass {
 	 * It is used for logging and debugging purposes
 	 * @return the name of the pass
 	 */
-	virtual std::string getName() const {
-		return name;
+	virtual std::string get_name() const {
+		return name_;
 	}
 
   protected:
-	std::string name;
-	std::shared_ptr<spdlog::logger> logger;
+	std::string name_;
+	std::shared_ptr<spdlog::logger> logger_;
 };
 
 } // namespace pass

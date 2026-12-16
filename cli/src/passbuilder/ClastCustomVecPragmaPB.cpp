@@ -11,23 +11,23 @@
 using namespace pesto::builder;
 
 ClastCustomVecPragmaPB::ClastCustomVecPragmaPB() {
-	logger = log::get_logger("pb/custom-vec-pragma");
+	logger_ = log::get_logger("pb/custom-vec-pragma");
 }
 
 ClastCustomVecPragmaPB::~ClastCustomVecPragmaPB() {}
 
-std::unique_ptr<pesto::pass::IPass> ClastCustomVecPragmaPB::build(PassManagerBuilder &builder, const json &j) {
+std::unique_ptr<pesto::pass::IPass> ClastCustomVecPragmaPB::build(PassManagerBuilder &builder, const Json &j) {
 	using pesto::pass::CustomVecPragmaPass;
 
 	(void)builder;
 
 	std::unique_ptr<CustomVecPragmaPass> pass = std::make_unique<CustomVecPragmaPass>();
 
-	checkKeys(getID(), j, {"pragma"});
+	check_keys(get_id(), j, {"pragma"});
 	if (!j.contains("pragma")) {
-		configError(getID(), "option 'pragma' is required");
+		config_error(get_id(), "option 'pragma' is required");
 	}
-	pass->setPragma(getString(getID(), "pragma", j["pragma"]));
+	pass->set_pragma(get_string(get_id(), "pragma", j["pragma"]));
 
 	return pass;
 }

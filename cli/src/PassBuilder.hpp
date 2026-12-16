@@ -17,7 +17,7 @@
 #include <pesto/PassManager.hpp>
 #include <pesto/log/logging.hpp>
 
-using json = nlohmann::json;
+using Json = nlohmann::json;
 
 namespace pesto {
 
@@ -42,25 +42,25 @@ class IPassBuilder {
 	 * @param j the json object containing the pass configuration
 	 * @return A pointer to the newly created pass
 	 */
-	virtual std::unique_ptr<pesto::pass::IPass> build(PassManagerBuilder &builder, const json &j) = 0;
+	virtual std::unique_ptr<pesto::pass::IPass> build(PassManagerBuilder &builder, const Json &j) = 0;
 
   protected:
-	std::shared_ptr<spdlog::logger> logger;
+	std::shared_ptr<spdlog::logger> logger_;
 
 	// Configuration validation. Every error names the pass and the option and
 	// throws std::invalid_argument: a configuration is either fully understood
 	// or rejected, never partly ignored.
 
 	/** Logs and throws "pass '<uuid>': <msg>". */
-	[[noreturn]] void configError(const std::string &uuid, const std::string &msg) const;
+	[[noreturn]] void config_error(const std::string &uuid, const std::string &msg) const;
 	/** Rejects any key of `j` that is not "uuid" or one of `known`. */
-	void checkKeys(const std::string &uuid, const json &j, std::initializer_list<const char *> known) const;
-	bool getBool(const std::string &uuid, const std::string &key, const json &val) const;
-	int getInt(const std::string &uuid, const std::string &key, const json &val) const;
-	std::string getString(const std::string &uuid, const std::string &key, const json &val) const;
+	void check_keys(const std::string &uuid, const Json &j, std::initializer_list<const char *> known) const;
+	bool get_bool(const std::string &uuid, const std::string &key, const Json &val) const;
+	int get_int(const std::string &uuid, const std::string &key, const Json &val) const;
+	std::string get_string(const std::string &uuid, const std::string &key, const Json &val) const;
 	/** A string that must be one of `allowed`. */
-	std::string getEnum(const std::string &uuid, const std::string &key, const json &val,
-						std::initializer_list<const char *> allowed) const;
+	std::string get_enum(const std::string &uuid, const std::string &key, const Json &val,
+						 std::initializer_list<const char *> allowed) const;
 };
 /**
  * A pass manager builder
@@ -78,7 +78,7 @@ class PassManagerBuilder {
 	 * @param uuid the uuid of the pass builder
 	 * @return true if the pass builder is registered, false otherwise
 	 */
-	bool hasPassBuilder(std::string uuid);
+	bool has_pass_builder(std::string uuid);
 
 	/**
 	 * @brief Creates a new pass from json context
@@ -90,13 +90,13 @@ class PassManagerBuilder {
 	 * @throw std::runtime_error if the pass uuid does not match any registered
 	 * pass builder
 	 */
-	std::unique_ptr<pesto::pass::IPass> buildPass(const json &j);
+	std::unique_ptr<pesto::pass::IPass> build_pass(const Json &j);
 
 	/**
 	 * @brief register a pass builder
 	 * @param pb a pointer to the pass builder
 	 */
-	void registerPassBuilder(std::string uuid, std::unique_ptr<IPassBuilder> pb);
+	void register_pass_builder(std::string uuid, std::unique_ptr<IPassBuilder> pb);
 
 	/**
 	 * @brief Creates a new pass manager from json context
@@ -104,18 +104,18 @@ class PassManagerBuilder {
 	 */
 	std::unique_ptr<PassManager> build(std::string file);
 
-	static std::unique_ptr<PassManagerBuilder> createDefault();
+	static std::unique_ptr<PassManagerBuilder> create_default();
 
 	/**
 	 * @brief Get the pass builder corresponding to the given uuid
 	 * @param uuid the uuid of the pass builder
 	 * @return A pointer to the pass builder
 	 */
-	std::optional<std::reference_wrapper<pesto::builder::IPassBuilder>> getPassBuilder(std::string uuid);
+	std::optional<std::reference_wrapper<pesto::builder::IPassBuilder>> get_pass_builder(std::string uuid);
 
   private:
-	std::unordered_map<std::string, std::unique_ptr<pesto::builder::IPassBuilder>> builders;
-	std::shared_ptr<spdlog::logger> logger;
+	std::unordered_map<std::string, std::unique_ptr<pesto::builder::IPassBuilder>> builders_;
+	std::shared_ptr<spdlog::logger> logger_;
 };
 
 } // namespace builder
