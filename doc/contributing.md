@@ -62,3 +62,9 @@ git config core.hooksPath utilities/git-hooks
 The hook checks the type, the scope syntax, the trailing period and the 72-character limit. It
 lets `Merge`, `Revert`, `fixup!` and `squash!` commits through. Bypass it in an emergency with
 `git commit --no-verify`.
+
+## Code style
+
+Names, files and headers follow [conventions.md](conventions.md). Before a merge request, run
+`clang-format`, `cmake-format` and `utilities/check-style.sh build`: CI runs the last one
+(`test:style`).

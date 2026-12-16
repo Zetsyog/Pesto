@@ -75,6 +75,10 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # Everything built here can go into a consumer's shared library.
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+# compile_commands.json, for clang-tidy (utilities/check-style.sh) and editors.
+if(PROJECT_IS_TOP_LEVEL)
+	set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+endif()
 
 # Pinned dependency sources (and vendored-archive switch)
 include(cmake/deps.cmake)

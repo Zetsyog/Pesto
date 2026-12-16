@@ -12,7 +12,8 @@ RUN apt-get update && apt-get install -y \
     libyaml-dev libgmp3-dev \
     bison libbison-dev libfl-dev libmpc-dev \
     libntl-dev libglpk-dev \
-    python3 python3-sympy && \
+    python3 python3-sympy \
+    clang-tidy && \
     rm -rf /var/lib/apt/lists/*
 
 WORKDIR /pesto
