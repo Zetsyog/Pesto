@@ -25,7 +25,7 @@
 
 #include <pesto/ir/Isl2Scop.hpp>
 
-using pesto::ir::converter::Isl2Scop;
+using pesto::ir::Isl2Scop;
 
 Isl2Scop::Isl2Scop() {}
 

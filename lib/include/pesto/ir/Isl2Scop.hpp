@@ -14,7 +14,7 @@
 
 namespace pesto {
 
-namespace ir::converter {
+namespace ir {
 
 class Isl2Scop {
   public:
@@ -24,5 +24,5 @@ class Isl2Scop {
 	void applySchedule(osl_scop_p scop, isl_schedule *schedule);
 };
 
-} // namespace ir::converter
+} // namespace ir
 } // namespace pesto

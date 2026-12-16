@@ -8,12 +8,12 @@
 #include <clan/clan.h>
 #include <osl/osl.h>
 
-#include <pesto/CLI.hpp>
-#include <pesto/Options.hpp>
-#include <pesto/PassBuilder.hpp>
-#include <pesto/Pesto.hpp>
-#include <pesto/utils/Process.hpp>
-#include <pesto/utils/TemporaryDirectory.hpp>
+#include "CLI.hpp"
+#include "Options.hpp"
+#include "PassBuilder.hpp"
+#include "util/Process.hpp"
+#include <pesto/pesto.hpp>
+#include <pesto/util/TemporaryDirectory.hpp>
 
 #include <spdlog/fmt/ranges.h>
 
@@ -151,7 +151,7 @@ int CLI::start(int argc, char **argv) try {
 
 	/* add metadata that holds input and output paths */
 	/* this can be useful for some passes like code generation */
-	auto &fileInfo = bundle.metadata.get<pesto::bundle::metadata::FileInfo>();
+	auto &fileInfo = bundle.metadata.get<pesto::metadata::FileInfo>();
 	fileInfo.input = options->inputPath();
 	fileInfo.output = options->outputPath();
 
@@ -206,7 +206,7 @@ int CLI::start(int argc, char **argv) try {
 	std::filesystem::path processingFile = bundleOutputFile.value();
 	garbageFiles.insert(processingFile);
 
-	auto &macro = bundle.metadata.get<pesto::bundle::metadata::Macro>();
+	auto &macro = bundle.metadata.get<pesto::metadata::Macro>();
 	if (!macro.preprocessedList.empty()) {
 		std::filesystem::path ppFileInput = processingFile.parent_path() / (processingFile.stem().string() + ".in.c");
 		logger->info("Writing preprocessor input file '{}'", ppFileInput.string().c_str());
@@ -297,8 +297,8 @@ osl_coordinates_p CLI::getCoordinates(osl_scop_p &scop) {
 std::optional<std::filesystem::path> CLI::getBundleOutputSourceFile(const Bundle &bundle) {
 	for (auto &byproduct : bundle.byproducts()) {
 		auto &product = *byproduct;
-		if (std::type_index(typeid(product)) == std::type_index(typeid(pesto::bundle::byproduct::OutputSourceFile))) {
-			auto &sourceProduct = dynamic_cast<pesto::bundle::byproduct::OutputSourceFile &>(product);
+		if (std::type_index(typeid(product)) == std::type_index(typeid(pesto::byproduct::OutputSourceFile))) {
+			auto &sourceProduct = dynamic_cast<pesto::byproduct::OutputSourceFile &>(product);
 			return sourceProduct.path();
 		}
 	}
@@ -313,13 +313,13 @@ void CLI::writePreprocessorInputFile(const pesto::Bundle &bundle, const std::fil
 
 	/* write macros that must be preprocessed */
 	/* ususally statements macros */
-	auto &macro = bundle.metadata.get<pesto::bundle::metadata::Macro>();
+	auto &macro = bundle.metadata.get<pesto::metadata::Macro>();
 	for (auto &macroLine : macro.preprocessedList) {
 		out << macroLine << std::endl;
 	}
 
 	/* write variable declarations */
-	auto &varDecl = bundle.metadata.get<pesto::bundle::metadata::VarDecl>();
+	auto &varDecl = bundle.metadata.get<pesto::metadata::VarDecl>();
 	out << "/* Variable declarations */" << std::endl;
 	for (auto &varId : varDecl.vars()) {
 		out << varDecl.typeName << " " << varId << ";" << std::endl;
@@ -347,7 +347,7 @@ void CLI::writePreprocessorInputFile(const pesto::Bundle &bundle, const std::fil
 }
 
 void CLI::runPreprocessor(const std::filesystem::path &input, const std::filesystem::path &output) {
-	using namespace pesto::utils;
+	using namespace pesto::util;
 	std::vector<std::string> cmd = {ppCommand_, "-E", "-P", input.string()};
 	auto result = Process{}
 					  .command(cmd)
@@ -377,7 +377,7 @@ void CLI::sandwichCode(const std::filesystem::path &input, const std::filesystem
 		throw std::runtime_error("Could not read generated code: " + generatedCode.string());
 	}
 	// Stage beside the destination so publishing is one rename on the same filesystem.
-	utils::TemporaryDirectory staging(output.has_parent_path() ? output.parent_path() : ".");
+	util::TemporaryDirectory staging(output.has_parent_path() ? output.parent_path() : ".");
 	const auto stagedOutput = staging.path() / output.filename();
 	std::ofstream outputFile(stagedOutput);
 	if (!outputFile.is_open()) {
@@ -388,14 +388,14 @@ void CLI::sandwichCode(const std::filesystem::path &input, const std::filesystem
 	/* write header includes if any */
 	for (auto &byproduct : bundle.byproducts()) {
 		auto &product = *byproduct;
-		if (std::type_index(typeid(product)) == std::type_index(typeid(pesto::bundle::byproduct::HeaderFile))) {
-			auto &headerProduct = dynamic_cast<pesto::bundle::byproduct::HeaderFile &>(product);
+		if (std::type_index(typeid(product)) == std::type_index(typeid(pesto::byproduct::HeaderFile))) {
+			auto &headerProduct = dynamic_cast<pesto::byproduct::HeaderFile &>(product);
 			outputFile << "#include \"" << headerProduct.path().filename().string() << "\"" << std::endl;
 		}
 	}
 
 	/* write macros that are not preprocessed */
-	auto &macro = bundle.metadata.get<pesto::bundle::metadata::Macro>();
+	auto &macro = bundle.metadata.get<pesto::metadata::Macro>();
 	for (auto &macroLine : macro.nonProcessedList) {
 		outputFile << macroLine << std::endl;
 	}
@@ -436,7 +436,7 @@ void CLI::sandwichCode(const std::filesystem::path &input, const std::filesystem
 }
 
 void CLI::runFormatter(const std::filesystem::path &target) {
-	using namespace pesto::utils;
+	using namespace pesto::util;
 	std::vector<std::string> cmd = {formatCommand_, "-i", target.string()};
 	process::Result result =
 		Process{}.command(cmd).stdout_to(process::RedirectTo::null()).stderr_to(process::RedirectTo::null()).run();

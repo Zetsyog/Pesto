@@ -18,7 +18,7 @@
 
 #include <pesto/ir/Scop2Isl.hpp>
 
-using pesto::ir::converter::Scop2Isl;
+using pesto::ir::Scop2Isl;
 
 /* FROM osl_pluto.c */
 static osl_names_p get_scop_names(osl_scop_p scop) {

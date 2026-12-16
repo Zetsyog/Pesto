@@ -17,7 +17,7 @@
 
 namespace pesto {
 
-namespace ir::converter {
+namespace ir {
 
 class Scop2Isl {
 
@@ -56,6 +56,6 @@ class Scop2Isl {
 	__isl_give isl_map *islScheduleFromStatement(osl_statement_p stmt);
 };
 
-} // namespace ir::converter
+} // namespace ir
 
 } // namespace pesto

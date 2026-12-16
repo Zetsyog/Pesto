@@ -6,9 +6,9 @@
 
 #include <clan/clan.h>
 
-#include <pesto/Logging.hpp>
 #include <pesto/PassManager.hpp>
-#include <pesto/pass/Pluto.hpp>
+#include <pesto/log/logging.hpp>
+#include <pesto/pass/PlutoPass.hpp>
 
 #include "LoopStatsPass.hpp"
 

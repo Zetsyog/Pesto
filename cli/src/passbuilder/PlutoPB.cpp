@@ -5,8 +5,8 @@
  * Copyright (c) 2024 Clément Rossetti
  */
 
-#include <pesto/pass/Pluto.hpp>
-#include <pesto/passbuilder/PlutoPB.hpp>
+#include "passbuilder/PlutoPB.hpp"
+#include <pesto/pass/PlutoPass.hpp>
 
 using namespace pesto::builder;
 

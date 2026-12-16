@@ -10,11 +10,11 @@
 #include <clan/clan.h>
 #include <osl/osl.h>
 
-#include <pesto/Logging.hpp>
+#include <pesto/Bundle.hpp>
 #include <pesto/PassManager.hpp>
-#include <pesto/bundle/Bundle.hpp>
 #include <pesto/ir/OpenScopIR.hpp>
-#include <pesto/pass/Pluto.hpp>
+#include <pesto/log/logging.hpp>
+#include <pesto/pass/PlutoPass.hpp>
 
 static const char kernel[] = R"(
 #pragma scop

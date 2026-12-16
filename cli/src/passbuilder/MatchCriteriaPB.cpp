@@ -5,8 +5,8 @@
  * Copyright (c) 2024 Clément Rossetti
  */
 
-#include <pesto/pass/MatchCriteria.hpp>
-#include <pesto/passbuilder/MatchCriteriaPB.hpp>
+#include "passbuilder/MatchCriteriaPB.hpp"
+#include <pesto/pass/MatchCriteriaPass.hpp>
 
 using namespace pesto::builder;
 

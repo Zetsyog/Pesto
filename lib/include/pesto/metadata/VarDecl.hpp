@@ -11,7 +11,7 @@
 #include <set>
 #include <string>
 
-namespace pesto::bundle::metadata {
+namespace pesto::metadata {
 
 class VarDecl {
   public:
@@ -29,4 +29,4 @@ class VarDecl {
 	std::set<std::string> vars_;
 };
 
-} // namespace pesto::bundle::metadata
+} // namespace pesto::metadata

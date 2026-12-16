@@ -12,8 +12,8 @@
 
 #include <pluto/pluto.h>
 
-#include <pesto/Logging.hpp>
-#include <pesto/bundle/Bundle.hpp>
+#include <pesto/Bundle.hpp>
+#include <pesto/log/logging.hpp>
 
 namespace pesto {
 

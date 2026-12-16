@@ -5,8 +5,8 @@
  * Copyright (c) 2024 Clément Rossetti
  */
 
-#include <pesto/Logging.hpp>
 #include <pesto/ParamConstraint.hpp>
+#include <pesto/log/logging.hpp>
 
 #include <sstream>
 #include <stdexcept>

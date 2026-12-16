@@ -8,7 +8,7 @@ add_executable(pesto_gtest workflow_tests.cpp ${PROJECT_SOURCE_DIR}/cli/src/Opti
 add_dependencies(pesto_gtest pesto)
 
 target_link_libraries(pesto_gtest pesto nlohmann_json GTest::gtest_main)
-target_include_directories(pesto_gtest PRIVATE ${PROJECT_SOURCE_DIR}/cli/include)
+target_include_directories(pesto_gtest PRIVATE ${PROJECT_SOURCE_DIR}/cli/src)
 target_compile_definitions(pesto_gtest PRIVATE _GLIBCXX_ASSERTIONS)
 
 # These tests have no runtime-generated parameters. Scan their declarations so discovery never

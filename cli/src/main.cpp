@@ -5,7 +5,7 @@
  * Copyright (c) 2024 Clément Rossetti
  */
 
-#include <pesto/CLI.hpp>
+#include "CLI.hpp"
 
 int main(int argc, char **argv) {
 	pesto::CLI cli;

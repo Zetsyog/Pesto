@@ -5,9 +5,9 @@
  * Copyright (c) 2024 Clément Rossetti
  */
 
-#include <pesto/pass/TpzTiling.hpp>
-#include <pesto/passbuilder/GenClastPB.hpp>
-#include <pesto/passbuilder/TpzTilingPB.hpp>
+#include "passbuilder/TpzTilingPB.hpp"
+#include "passbuilder/GenClastPB.hpp"
+#include <pesto/pass/TpzTilingPass.hpp>
 
 using namespace pesto::builder;
 

@@ -7,7 +7,7 @@
 
 #include <stdexcept>
 
-#include <pesto/PassBuilder.hpp>
+#include "PassBuilder.hpp"
 
 using namespace pesto::builder;
 

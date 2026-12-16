@@ -15,7 +15,7 @@ set(PESTOBIN_SOURCES
 	src/main.cpp
 	src/CLI.cpp
 	src/Options.cpp
-	src/utils/Process.cpp
+	src/util/Process.cpp
 	src/passbuilder/ClastCustomVecPragmaPB.cpp
 	src/passbuilder/ClastParamTilingPB.cpp
 	src/passbuilder/CloogCodegenPB.cpp
@@ -38,7 +38,7 @@ if(TARGET pesto::iscc)
 endif()
 
 # Add include directories
-target_include_directories(pesto-cli PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(pesto-cli PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 # libpesto dependency
 target_link_libraries(pesto-cli pesto::clan pesto::pesto nlohmann_json)

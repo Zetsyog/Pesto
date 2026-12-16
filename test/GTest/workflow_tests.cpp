@@ -1,14 +1,14 @@
 #include <gtest/gtest.h>
 
-#include <pesto/Logging.hpp>
-#include <pesto/Options.hpp>
+#include "Options.hpp"
+#include "passbuilder/ParamConstraintJson.hpp"
 #include <pesto/ParamConstraint.hpp>
 #include <pesto/PassManager.hpp>
-#include <pesto/Pluto.hpp>
+#include <pesto/PlutoWrapper.hpp>
 #include <pesto/ir/OpenScopIR.hpp>
+#include <pesto/log/logging.hpp>
+#include <pesto/pass/GenClastPass.hpp>
 #include <pesto/pass/SkewPass.hpp>
-#include <pesto/pass/clast/GenClast.hpp>
-#include <pesto/passbuilder/ParamConstraintJson.hpp>
 
 #include <osl/generic.h>
 #include <osl/macros.h>

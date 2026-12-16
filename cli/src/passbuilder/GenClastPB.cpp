@@ -5,9 +5,9 @@
  * Copyright (c) 2024 Clément Rossetti
  */
 
-#include <pesto/pass/clast/GenClast.hpp>
-#include <pesto/passbuilder/GenClastPB.hpp>
-#include <pesto/passbuilder/ParamConstraintJson.hpp>
+#include "passbuilder/GenClastPB.hpp"
+#include "passbuilder/ParamConstraintJson.hpp"
+#include <pesto/pass/GenClastPass.hpp>
 
 using namespace pesto::builder;
 

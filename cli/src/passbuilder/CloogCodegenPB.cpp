@@ -5,9 +5,9 @@
  * Copyright (c) 2024 Clément Rossetti
  */
 
-#include <pesto/pass/CloogCodegen.hpp>
-#include <pesto/passbuilder/CloogCodegenPB.hpp>
-#include <pesto/passbuilder/GenClastPB.hpp>
+#include "passbuilder/CloogCodegenPB.hpp"
+#include "passbuilder/GenClastPB.hpp"
+#include <pesto/pass/CloogCodegenPass.hpp>
 
 using namespace pesto::builder;
 

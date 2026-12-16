@@ -5,9 +5,9 @@
  * Copyright (c) 2024 Clément Rossetti
  */
 
-#include <pesto/bundle/byproduct/SideSourceFile.hpp>
+#include <pesto/byproduct/SideSourceFile.hpp>
 
-using pesto::bundle::byproduct::SideSourceFile;
+using pesto::byproduct::SideSourceFile;
 
 SideSourceFile::SideSourceFile(std::filesystem::path path) : path_(std::move(path)) {}
 

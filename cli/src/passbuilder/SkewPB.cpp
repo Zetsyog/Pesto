@@ -5,8 +5,8 @@
  * Copyright (c) 2024 Clément Rossetti
  */
 
+#include "passbuilder/SkewPB.hpp"
 #include <pesto/pass/SkewPass.hpp>
-#include <pesto/passbuilder/SkewPB.hpp>
 
 using namespace pesto::builder;
 

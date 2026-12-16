@@ -10,7 +10,7 @@
 #include <pluto/pluto_internal.h>
 #include <pluto/program.h>
 
-#include <pesto/Pluto.hpp>
+#include <pesto/PlutoWrapper.hpp>
 
 #include <algorithm>
 #include <iostream>

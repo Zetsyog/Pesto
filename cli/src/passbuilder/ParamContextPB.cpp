@@ -5,9 +5,9 @@
  * Copyright (c) 2024 Clément Rossetti
  */
 
-#include <pesto/pass/ParamContext.hpp>
-#include <pesto/passbuilder/ParamConstraintJson.hpp>
-#include <pesto/passbuilder/ParamContextPB.hpp>
+#include "passbuilder/ParamContextPB.hpp"
+#include "passbuilder/ParamConstraintJson.hpp"
+#include <pesto/pass/ParamContextPass.hpp>
 
 using namespace pesto::builder;
 

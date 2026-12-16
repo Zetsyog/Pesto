@@ -5,8 +5,8 @@
  * Copyright (c) 2024 Clément Rossetti
  */
 
-#include <pesto/pass/clast/CustomVecPragma.hpp>
-#include <pesto/passbuilder/ClastCustomVecPragmaPB.hpp>
+#include "passbuilder/ClastCustomVecPragmaPB.hpp"
+#include <pesto/pass/CustomVecPragmaPass.hpp>
 
 using namespace pesto::builder;
 
@@ -17,11 +17,11 @@ ClastCustomVecPragmaPB::ClastCustomVecPragmaPB() {
 ClastCustomVecPragmaPB::~ClastCustomVecPragmaPB() {}
 
 std::unique_ptr<pesto::pass::IPass> ClastCustomVecPragmaPB::build(PassManagerBuilder &builder, const json &j) {
-	using pesto::pass::CustomVecPragma;
+	using pesto::pass::CustomVecPragmaPass;
 
 	(void)builder;
 
-	std::unique_ptr<CustomVecPragma> pass = std::make_unique<CustomVecPragma>();
+	std::unique_ptr<CustomVecPragmaPass> pass = std::make_unique<CustomVecPragmaPass>();
 
 	checkKeys(getID(), j, {"pragma"});
 	if (!j.contains("pragma")) {

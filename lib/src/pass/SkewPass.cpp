@@ -289,7 +289,7 @@ SkewTarget SkewPass::inferSubstitution(isl_ctx *ctx, osl_scop_p scop, int stmtId
 	bool before = loop.before;
 
 	// { [outer iterators] -> [iter] } over the union of the loop's statements.
-	using pesto::ir::converter::Scop2Isl;
+	using pesto::ir::Scop2Isl;
 	Scop2Isl irHelper(ctx);
 	irHelper.convert(scop);
 	isl_union_set *domains = irHelper.getDomains();
@@ -371,7 +371,7 @@ SkewTarget SkewPass::inferSubstitution(isl_ctx *ctx, osl_scop_p scop, int stmtId
 }
 
 void SkewPass::checkCone(isl_ctx *ctx, osl_scop_p scop) {
-	using pesto::ir::converter::Scop2Isl;
+	using pesto::ir::Scop2Isl;
 	Scop2Isl irHelper(ctx);
 	irHelper.convert(scop);
 

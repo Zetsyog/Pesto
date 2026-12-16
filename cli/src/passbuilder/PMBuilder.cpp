@@ -10,17 +10,17 @@
 #include <iostream>
 #include <vector>
 
-#include <pesto/PassBuilder.hpp>
-#include <pesto/passbuilder/ClastCustomVecPragmaPB.hpp>
-#include <pesto/passbuilder/ClastParamTilingPB.hpp>
-#include <pesto/passbuilder/CloogCodegenPB.hpp>
-#include <pesto/passbuilder/DumpOsl.hpp>
-#include <pesto/passbuilder/GenClastPB.hpp>
-#include <pesto/passbuilder/MatchCriteriaPB.hpp>
-#include <pesto/passbuilder/ParamContextPB.hpp>
-#include <pesto/passbuilder/PlutoPB.hpp>
-#include <pesto/passbuilder/SkewPB.hpp>
-#include <pesto/passbuilder/TpzTilingPB.hpp>
+#include "PassBuilder.hpp"
+#include "passbuilder/ClastCustomVecPragmaPB.hpp"
+#include "passbuilder/ClastParamTilingPB.hpp"
+#include "passbuilder/CloogCodegenPB.hpp"
+#include "passbuilder/DumpOsl.hpp"
+#include "passbuilder/GenClastPB.hpp"
+#include "passbuilder/MatchCriteriaPB.hpp"
+#include "passbuilder/ParamContextPB.hpp"
+#include "passbuilder/PlutoPB.hpp"
+#include "passbuilder/SkewPB.hpp"
+#include "passbuilder/TpzTilingPB.hpp"
 
 using namespace pesto::builder;
 

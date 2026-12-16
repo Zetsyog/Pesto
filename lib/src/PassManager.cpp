@@ -5,8 +5,8 @@
  * Copyright (c) 2024 Clément Rossetti
  */
 
-#include <pesto/Logging.hpp>
 #include <pesto/PassManager.hpp>
+#include <pesto/log/logging.hpp>
 
 using namespace pesto;
 

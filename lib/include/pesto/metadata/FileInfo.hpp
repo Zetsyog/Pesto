@@ -9,9 +9,9 @@
 
 #include <filesystem>
 
-namespace pesto::bundle::metadata {
+namespace pesto::metadata {
 struct FileInfo {
 	std::filesystem::path input;
 	std::filesystem::path output;
 };
-} // namespace pesto::bundle::metadata
+} // namespace pesto::metadata

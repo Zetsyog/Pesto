@@ -5,9 +5,9 @@
  * Copyright (c) 2024 Clément Rossetti
  */
 
-#include <pesto/pass/clast/ParamTiling.hpp>
-#include <pesto/passbuilder/ClastParamTilingPB.hpp>
-#include <pesto/passbuilder/GenClastPB.hpp>
+#include "passbuilder/ClastParamTilingPB.hpp"
+#include "passbuilder/GenClastPB.hpp"
+#include <pesto/pass/ParamTilingPass.hpp>
 
 using namespace pesto::builder;
 
@@ -18,11 +18,11 @@ ClastParamTilingPB::ClastParamTilingPB() {
 ClastParamTilingPB::~ClastParamTilingPB() {}
 
 std::unique_ptr<pesto::pass::IPass> ClastParamTilingPB::build(PassManagerBuilder &builder, const json &j) {
-	using pesto::pass::ClastParamTilingPass;
+	using pesto::pass::ParamTilingPass;
 
 	(void)builder;
 
-	std::unique_ptr<ClastParamTilingPass> pass = std::make_unique<ClastParamTilingPass>();
+	std::unique_ptr<ParamTilingPass> pass = std::make_unique<ParamTilingPass>();
 
 	const std::string &uuid = getID();
 	checkKeys(uuid, j,
@@ -43,9 +43,9 @@ std::unique_ptr<pesto::pass::IPass> ClastParamTilingPB::build(PassManagerBuilder
 		if (key == "bound-compute-method") {
 			std::string valStr = getEnum(uuid, key, val, {"fill-last", "default", "fill-first"});
 			if (valStr == "fill-first") {
-				pass->setBoundComputeMethod(ptile::codegen::BoundComputeMethod::FILL_FIRST);
+				pass->setBoundComputeMethod(pass::BoundComputeMethod::FILL_FIRST);
 			} else {
-				pass->setBoundComputeMethod(ptile::codegen::BoundComputeMethod::FILL_LAST);
+				pass->setBoundComputeMethod(pass::BoundComputeMethod::FILL_LAST);
 			}
 			continue;
 		}
@@ -57,20 +57,20 @@ std::unique_ptr<pesto::pass::IPass> ClastParamTilingPB::build(PassManagerBuilder
 			for (const auto &eltJson : val) {
 				std::string elt =
 					getEnum(uuid, "types", eltJson, {"algebraic", "rectangular", "scheduled", "last-dim-rect"});
-				ParamTilingType type;
+				pass::ParamTilingType type;
 				if (elt == "algebraic") {
-					type = ParamTilingType::ALGEBRAIC;
+					type = pass::ParamTilingType::ALGEBRAIC;
 				} else if (elt == "rectangular") {
-					type = ParamTilingType::RECTANGULAR;
+					type = pass::ParamTilingType::RECTANGULAR;
 				} else if (elt == "scheduled") {
-					type = ParamTilingType::SCHEDULED;
+					type = pass::ParamTilingType::SCHEDULED;
 					if (!warnedScheduled) {
 						logger->warn("Tiling type 'scheduled' is EXPERIMENTAL, barely tested, and not expected to be "
 									 "faster. Prefer isl-tpz-tiling.");
 						warnedScheduled = true;
 					}
 				} else {
-					type = ParamTilingType::LAST_DIM_RECT;
+					type = pass::ParamTilingType::LAST_DIM_RECT;
 				}
 				pass->pushTilingType(type);
 			}
@@ -78,20 +78,21 @@ std::unique_ptr<pesto::pass::IPass> ClastParamTilingPB::build(PassManagerBuilder
 		}
 		if (key == "skewed-tiles") {
 			std::string valStr = getEnum(uuid, key, val, {"error", "scheduled"});
-			pass->setSkewedTilesPolicy(valStr == "scheduled" ? SkewedTilesPolicy::SCHEDULED : SkewedTilesPolicy::ERROR);
+			pass->setSkewedTilesPolicy(valStr == "scheduled" ? pass::SkewedTilesPolicy::SCHEDULED
+															 : pass::SkewedTilesPolicy::ERROR);
 			continue;
 		}
 		if (key == "boundCorrectionStrategy") {
 			std::string valStr =
 				getEnum(uuid, key, val, {"no-correction", "correct", "shout-and-continue", "shout-and-die"});
 			if (valStr == "no-correction") {
-				pass->setBoundCorrectionStrategy(ptile::codegen::BoundCorrectionStrategy::NO_CORRECTION);
+				pass->setBoundCorrectionStrategy(pass::BoundCorrectionStrategy::NO_CORRECTION);
 			} else if (valStr == "correct") {
-				pass->setBoundCorrectionStrategy(ptile::codegen::BoundCorrectionStrategy::CORRECT);
+				pass->setBoundCorrectionStrategy(pass::BoundCorrectionStrategy::CORRECT);
 			} else if (valStr == "shout-and-continue") {
-				pass->setBoundCorrectionStrategy(ptile::codegen::BoundCorrectionStrategy::SHOUT_AND_CONTINUE);
+				pass->setBoundCorrectionStrategy(pass::BoundCorrectionStrategy::SHOUT_AND_CONTINUE);
 			} else {
-				pass->setBoundCorrectionStrategy(ptile::codegen::BoundCorrectionStrategy::SHOUT_AND_DIE);
+				pass->setBoundCorrectionStrategy(pass::BoundCorrectionStrategy::SHOUT_AND_DIE);
 			}
 			continue;
 		}
@@ -105,25 +106,25 @@ std::unique_ptr<pesto::pass::IPass> ClastParamTilingPB::build(PassManagerBuilder
 											   {"no-check", "check-and-die", "check-and-warn",
 												"no-tile-until-threshold", "dynamic-tile-until-threshold"});
 					if (vStr == "no-check") {
-						pass->setVolumeCheckStrategy(ptile::codegen::VolumeCheckStrategy::NO_CHECK);
+						pass->setVolumeCheckStrategy(pass::VolumeCheckStrategy::NO_CHECK);
 					} else if (vStr == "check-and-die") {
-						pass->setVolumeCheckStrategy(ptile::codegen::VolumeCheckStrategy::CHECK_AND_DIE);
+						pass->setVolumeCheckStrategy(pass::VolumeCheckStrategy::CHECK_AND_DIE);
 					} else if (vStr == "check-and-warn") {
-						pass->setVolumeCheckStrategy(ptile::codegen::VolumeCheckStrategy::CHECK_AND_WARN);
+						pass->setVolumeCheckStrategy(pass::VolumeCheckStrategy::CHECK_AND_WARN);
 					} else if (vStr == "no-tile-until-threshold") {
-						pass->setVolumeCheckStrategy(ptile::codegen::VolumeCheckStrategy::NO_TILE_UNTIL_THRESHOLD);
+						pass->setVolumeCheckStrategy(pass::VolumeCheckStrategy::NO_TILE_UNTIL_THRESHOLD);
 					} else {
-						pass->setVolumeCheckStrategy(ptile::codegen::VolumeCheckStrategy::DYNAMIC_TILE_UNTIL_THRESHOLD);
+						pass->setVolumeCheckStrategy(pass::VolumeCheckStrategy::DYNAMIC_TILE_UNTIL_THRESHOLD);
 					}
 				} else if (k == "trigger") {
 					std::string vStr =
 						getEnum(uuid, "volumeCheck.trigger", v, {"never", "always", "first-outer-iterator-dependency"});
 					if (vStr == "never") {
-						pass->setVolumeCheckTrigger(VolumeCheckTrigger::NEVER);
+						pass->setVolumeCheckTrigger(pass::VolumeCheckTrigger::NEVER);
 					} else if (vStr == "always") {
-						pass->setVolumeCheckTrigger(VolumeCheckTrigger::ALWAYS);
+						pass->setVolumeCheckTrigger(pass::VolumeCheckTrigger::ALWAYS);
 					} else {
-						pass->setVolumeCheckTrigger(VolumeCheckTrigger::FIRST_OUTER_ITERATOR_DEPENDENCY);
+						pass->setVolumeCheckTrigger(pass::VolumeCheckTrigger::FIRST_OUTER_ITERATOR_DEPENDENCY);
 					}
 				} else if (k == "threshold") {
 					pass->setVolumeCheckThreshold(getString(uuid, "volumeCheck.threshold", v));

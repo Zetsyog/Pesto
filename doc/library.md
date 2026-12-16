@@ -16,9 +16,9 @@ isl, OpenScop, CLooG, Pluto, PolyLib, trahrhe, spdlog and muparser
 
 ```cpp
 #include <pesto/PassManager.hpp>
-#include <pesto/bundle/Bundle.hpp>
+#include <pesto/Bundle.hpp>
 #include <pesto/ir/OpenScopIR.hpp>
-#include <pesto/pass/Pluto.hpp>
+#include <pesto/pass/PlutoPass.hpp>
 
 osl_scop_p scop = ...; // from clan_scop_extract(), osl_scop_read(), ...
 
@@ -34,7 +34,7 @@ osl_scop_p optimized = ir->c_scop();
 
 The complete program is [examples/fetchcontent/main.cpp](../examples/fetchcontent/main.cpp).
 
-- **`pesto::Bundle`** ([bundle/Bundle.hpp](../lib/include/pesto/bundle/Bundle.hpp)) is the
+- **`pesto::Bundle`** ([Bundle.hpp](../lib/include/pesto/Bundle.hpp)) is the
   program as it goes through the passes: one IR (`get_ir()`, `set_ir()`), metadata that passes
   use to talk to each other (`bundle.metadata.get<T>()`, `set<T>()`, `has<T>()`), and
   by-products, the files a pass writes (`byproducts()`). It can be moved, not copied.
@@ -96,7 +96,7 @@ pesto logs through spdlog, on stderr. Each pass and the pass manager have their 
 (`pesto::log::get_logger("<name>")`).
 
 ```cpp
-#include <pesto/Logging.hpp>
+#include <pesto/log/logging.hpp>
 
 pesto::log::set_level(spdlog::level::warn); // every pesto logger, existing or future
 ```

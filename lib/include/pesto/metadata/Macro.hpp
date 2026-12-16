@@ -10,9 +10,9 @@
 #include <string>
 #include <vector>
 
-#include <pesto/Utils.hpp>
+#include <pesto/MetadataContainer.hpp>
 
-namespace pesto::bundle::metadata {
+namespace pesto::metadata {
 /**
  * A metadata that holds a list of macros that will be included at the top of
  * the generated C code
@@ -30,4 +30,4 @@ struct Macro {
 		this->preprocessedList.push_back("#define " + name + "(" + args + ") " + value);
 	}
 };
-} // namespace pesto::bundle::metadata
+} // namespace pesto::metadata

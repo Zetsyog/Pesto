@@ -10,7 +10,7 @@
 #include <assert.h>
 #include <getopt.h>
 
-#include <pesto/Options.hpp>
+#include "Options.hpp"
 
 using namespace pesto;
 

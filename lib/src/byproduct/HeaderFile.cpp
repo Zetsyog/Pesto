@@ -5,9 +5,9 @@
  * Copyright (c) 2024 Clément Rossetti
  */
 
-#include <pesto/bundle/byproduct/HeaderFile.hpp>
+#include <pesto/byproduct/HeaderFile.hpp>
 
-using pesto::bundle::byproduct::HeaderFile;
+using pesto::byproduct::HeaderFile;
 
 HeaderFile::HeaderFile(std::filesystem::path path) : path_(std::move(path)) {}
 
