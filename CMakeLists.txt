@@ -91,8 +91,6 @@ find_package(Doxygen)
 if(PESTO_BUILD_LIB)
 	include(cmake/muparser.cmake)
 	include(cmake/spdlog.cmake)
-endif()
-if(PESTO_BUILD_CLI)
 	include(cmake/json.cmake)
 endif()
 if(PESTO_BUILD_TESTS)
@@ -112,10 +110,8 @@ if(PESTO_BUILD_LIB)
 		pluto
 		polylib
 		trahrhe
+		clan
 	)
-endif()
-if(PESTO_BUILD_CLI)
-	list(APPEND PESTO_POLYHEDRAL_REQUIRED clan)
 endif()
 if(PROJECT_IS_TOP_LEVEL)
 	set(PESTO_POLYHEDRAL_LIBS_DEFAULT all)

@@ -5,11 +5,12 @@
  * Copyright (c) 2024 Clément Rossetti
  */
 
-#include "passbuilder/CloogCodegenPB.hpp"
-#include "passbuilder/GenClastPB.hpp"
+#include "pipeline/CloogCodegenPB.hpp"
+#include "pipeline/GenClastPB.hpp"
+#include "pipeline/PassManagerBuilder.hpp"
 #include <pesto/pass/CloogCodegenPass.hpp>
 
-using namespace pesto::builder;
+using namespace pesto::pipeline;
 
 CloogCodegenPB::CloogCodegenPB() {
 	logger_ = log::get_logger("pb/codegen-cloog");

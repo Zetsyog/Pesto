@@ -25,6 +25,11 @@ class PassManager {
 	PassManager();
 	virtual ~PassManager();
 
+	PassManager(PassManager &&) noexcept = default;
+	PassManager &operator=(PassManager &&) noexcept = default;
+	PassManager(const PassManager &) = delete;
+	PassManager &operator=(const PassManager &) = delete;
+
 	/**
 	 * Applies every pass to `bundle` and returns it. Before each pass, checks that the pass
 	 * accepts the bundle's IR, and throws std::runtime_error if not. Stops early, with a warning,

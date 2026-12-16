@@ -4,31 +4,24 @@
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2024 Clément Rossetti
  */
-
 #pragma once
-
-#include "PassBuilder.hpp"
-
+#include "pipeline/IPassBuilder.hpp"
 #include <memory>
 #include <string>
 
-namespace pesto {
+namespace pesto::pipeline {
 
-namespace builder {
-
-class PlutoPB : public IPassBuilder {
+class SkewPB : public IPassBuilder {
   public:
 	static const std::string &get_id() {
-		static const std::string kUuid = "pluto";
+		static const std::string kUuid = "skew";
 		return kUuid;
 	};
 
-	PlutoPB();
-	virtual ~PlutoPB();
+	SkewPB();
+	virtual ~SkewPB();
 
 	virtual std::unique_ptr<pesto::pass::IPass> build(PassManagerBuilder &builder, const Json &j);
 };
 
-} // namespace builder
-
-} // namespace pesto
+} // namespace pesto::pipeline

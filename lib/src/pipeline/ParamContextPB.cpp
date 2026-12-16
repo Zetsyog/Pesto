@@ -5,11 +5,11 @@
  * Copyright (c) 2024 Clément Rossetti
  */
 
-#include "passbuilder/ParamContextPB.hpp"
-#include "passbuilder/ParamConstraintJson.hpp"
+#include "pipeline/ParamContextPB.hpp"
+#include "pipeline/param_constraint_json.hpp"
 #include <pesto/pass/ParamContextPass.hpp>
 
-using namespace pesto::builder;
+using namespace pesto::pipeline;
 
 ParamContextPB::ParamContextPB() {
 	logger_ = log::get_logger("pb/param-context");

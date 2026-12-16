@@ -53,9 +53,27 @@ The complete program is [examples/fetchcontent/main.cpp](../examples/fetchconten
   struct, `XPass(XPass::Options)`, with one field per JSON key of [passes.md](passes.md).
   A pass object can run on any number of bundles, one after the other.
 
-The command line ([cli/src/](../cli/src)) builds its pipeline from the JSON configuration with
-the same classes, and adds the steps around it: clan on the input, the preprocessor and
-clang-format on the output. It is the reference for a complete source-to-source run.
+## Source to source, as the command line does
+
+```cpp
+#include <pesto/pipeline/load.hpp>
+#include <pesto/source.hpp>
+
+pesto::Bundle bundle = pesto::read_source("kernel.c", "kernel.pesto.c");   // clan
+pesto::PassManager passes = pesto::pipeline::load_pipeline("pipeline.json"); // doc/passes.md
+bundle = passes.run(std::move(bundle));
+pesto::emit_source(bundle); // writes kernel.pesto.c
+```
+
+`read_source` extracts the scop with clan and records where it is in the file
+(`metadata::SourceRegion`) and both paths (`metadata::FileInfo`: tiling passes name their
+headers after the output). `load_pipeline` (or `load_pipeline_from_string`) reads the same JSON
+as `pesto -c`, and throws `std::invalid_argument` on an invalid configuration. `emit_source`
+expands the generated statements with the preprocessor (`EmitOptions::preprocessor`, `gcc` by
+default) and writes the input file with its scop replaced; `EmitOptions::formatter` (for
+instance `"clang-format"`) formats the result. The pipeline must end with `codegen-cloog`.
+
+The command line ([cli/src/](../cli/src)) is these calls, plus its options and `--readscop`.
 
 ## Writing a pass
 

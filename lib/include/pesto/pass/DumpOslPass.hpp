@@ -11,10 +11,8 @@
 #include <pesto/ir/OpenScopIR.hpp>
 #include <pesto/pass/Pass.hpp>
 
-#include <map>
-#include <unordered_map>
-
-#include <muParser.h>
+#include <set>
+#include <string>
 
 namespace pesto {
 

@@ -7,9 +7,9 @@
 
 #include <stdexcept>
 
-#include "PassBuilder.hpp"
+#include "pipeline/IPassBuilder.hpp"
 
-using namespace pesto::builder;
+using namespace pesto::pipeline;
 
 IPassBuilder::IPassBuilder() {
 	logger_ = log::get_logger("pass-builder");

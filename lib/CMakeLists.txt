@@ -34,11 +34,26 @@ set(PESTO_SOURCES
 	src/pass/SkewPass.cpp
 	src/pass/SkewTransform.cpp
 	src/pass/TpzTilingPass.cpp
+	src/pipeline/CloogCodegenPB.cpp
+	src/pipeline/CustomVecPragmaPB.cpp
+	src/pipeline/DumpOslPB.cpp
+	src/pipeline/GenClastPB.cpp
+	src/pipeline/IPassBuilder.cpp
+	src/pipeline/MatchCriteriaPB.cpp
+	src/pipeline/ParamContextPB.cpp
+	src/pipeline/ParamTilingPB.cpp
+	src/pipeline/PassManagerBuilder.cpp
+	src/pipeline/PlutoPB.cpp
+	src/pipeline/SkewPB.cpp
+	src/pipeline/TpzTilingPB.cpp
+	src/pipeline/load.cpp
 	src/ptile/ParamTilingCodegen.cpp
+	src/source.cpp
 	src/support/clast.c
 	src/support/isl.c
 	src/support/osl.c
 	src/tpz/TpzMaxCut.cpp
+	src/util/Process.cpp
 )
 
 add_library(pesto STATIC ${PESTO_SOURCES})
@@ -81,8 +96,7 @@ target_include_directories(
 # consumers of the package) can rely on it (see doc/polyhedral.md).
 target_link_libraries(
 	pesto
-	PUBLIC muparser::muparser
-		   spdlog::spdlog
+	PUBLIC spdlog::spdlog
 		   pesto::isl
 		   pesto::osl
 		   pesto::pluto
@@ -90,4 +104,9 @@ target_link_libraries(
 		   pesto::trahrhe
 		   pesto::polylib
 		   PkgConfig::GMP
+)
+# nlohmann_json (header-only) reads the pipeline configurations, clan the C sources and muparser the
+# match criteria: none appears in the installed headers.
+target_link_libraries(
+	pesto PRIVATE muparser::muparser pesto::clan $<BUILD_INTERFACE:nlohmann_json::nlohmann_json>
 )

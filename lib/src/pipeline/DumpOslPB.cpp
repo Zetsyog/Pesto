@@ -5,18 +5,18 @@
  * Copyright (c) 2024 Clément Rossetti
  */
 
-#include "passbuilder/DumpOsl.hpp"
+#include "pipeline/DumpOslPB.hpp"
 #include <pesto/pass/DumpOslPass.hpp>
 
-using namespace pesto::builder;
+using namespace pesto::pipeline;
 
-OslDumpPB::OslDumpPB() {
+DumpOslPB::DumpOslPB() {
 	logger_ = log::get_logger("pb/dump-osl");
 }
 
-OslDumpPB::~OslDumpPB() {}
+DumpOslPB::~DumpOslPB() {}
 
-std::unique_ptr<pesto::pass::IPass> OslDumpPB::build(PassManagerBuilder &builder, const Json &j) {
+std::unique_ptr<pesto::pass::IPass> DumpOslPB::build(PassManagerBuilder &builder, const Json &j) {
 	(void)builder;
 	check_keys(get_id(), j, {});
 	return std::make_unique<pesto::pass::DumpOslPass>();

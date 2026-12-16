@@ -19,11 +19,13 @@
 #include <pesto/PassManager.hpp>
 #include <pesto/PlutoWrapper.hpp>
 #include <pesto/log/logging.hpp>
+#include <pesto/source.hpp>
 #include <pesto/util/TemporaryDirectory.hpp>
 
 // Metadata
 #include <pesto/metadata/FileInfo.hpp>
 #include <pesto/metadata/Macro.hpp>
+#include <pesto/metadata/SourceRegion.hpp>
 #include <pesto/metadata/VarDecl.hpp>
 
 // By-products
@@ -51,3 +53,6 @@
 #include <pesto/pass/SkewPass.hpp>
 #include <pesto/pass/SkewTransform.hpp>
 #include <pesto/pass/TpzTilingPass.hpp>
+
+// Pipelines
+#include <pesto/pipeline/load.hpp>

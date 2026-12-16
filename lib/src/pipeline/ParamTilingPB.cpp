@@ -5,19 +5,20 @@
  * Copyright (c) 2024 Clément Rossetti
  */
 
-#include "passbuilder/ClastParamTilingPB.hpp"
-#include "passbuilder/GenClastPB.hpp"
+#include "pipeline/ParamTilingPB.hpp"
+#include "pipeline/GenClastPB.hpp"
+#include "pipeline/PassManagerBuilder.hpp"
 #include <pesto/pass/ParamTilingPass.hpp>
 
-using namespace pesto::builder;
+using namespace pesto::pipeline;
 
-ClastParamTilingPB::ClastParamTilingPB() {
+ParamTilingPB::ParamTilingPB() {
 	logger_ = log::get_logger("pb/param-tiling");
 }
 
-ClastParamTilingPB::~ClastParamTilingPB() {}
+ParamTilingPB::~ParamTilingPB() {}
 
-std::unique_ptr<pesto::pass::IPass> ClastParamTilingPB::build(PassManagerBuilder &builder, const Json &j) {
+std::unique_ptr<pesto::pass::IPass> ParamTilingPB::build(PassManagerBuilder &builder, const Json &j) {
 	using pesto::pass::ParamTilingPass;
 
 	ParamTilingPass::Options options;

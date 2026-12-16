@@ -5,18 +5,18 @@
  * Copyright (c) 2024 Clément Rossetti
  */
 
-#include "passbuilder/ClastCustomVecPragmaPB.hpp"
+#include "pipeline/CustomVecPragmaPB.hpp"
 #include <pesto/pass/CustomVecPragmaPass.hpp>
 
-using namespace pesto::builder;
+using namespace pesto::pipeline;
 
-ClastCustomVecPragmaPB::ClastCustomVecPragmaPB() {
+CustomVecPragmaPB::CustomVecPragmaPB() {
 	logger_ = log::get_logger("pb/custom-vec-pragma");
 }
 
-ClastCustomVecPragmaPB::~ClastCustomVecPragmaPB() {}
+CustomVecPragmaPB::~CustomVecPragmaPB() {}
 
-std::unique_ptr<pesto::pass::IPass> ClastCustomVecPragmaPB::build(PassManagerBuilder &builder, const Json &j) {
+std::unique_ptr<pesto::pass::IPass> CustomVecPragmaPB::build(PassManagerBuilder &builder, const Json &j) {
 	using pesto::pass::CustomVecPragmaPass;
 
 	(void)builder;

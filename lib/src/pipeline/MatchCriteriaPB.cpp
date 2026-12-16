@@ -5,10 +5,11 @@
  * Copyright (c) 2024 Clément Rossetti
  */
 
-#include "passbuilder/MatchCriteriaPB.hpp"
+#include "pipeline/MatchCriteriaPB.hpp"
+#include "pipeline/PassManagerBuilder.hpp"
 #include <pesto/pass/MatchCriteriaPass.hpp>
 
-using namespace pesto::builder;
+using namespace pesto::pipeline;
 
 using pesto::pass::MatchCriteriaPass;
 

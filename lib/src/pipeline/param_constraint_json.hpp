@@ -7,7 +7,7 @@
 
 #pragma once
 
-#include "PassBuilder.hpp"
+#include "pipeline/IPassBuilder.hpp"
 #include <pesto/ParamConstraint.hpp>
 
 #include <limits>
@@ -16,7 +16,7 @@
 
 #include <spdlog/logger.h>
 
-namespace pesto::builder {
+namespace pesto::pipeline {
 
 /**
  * Parses a parameter constraint option:
@@ -70,4 +70,4 @@ inline ParamConstraint parse_param_constraint(const Json &val, const std::string
 	throw std::invalid_argument(key + " must be null, an integer, an object of integers or a string");
 }
 
-} // namespace pesto::builder
+} // namespace pesto::pipeline

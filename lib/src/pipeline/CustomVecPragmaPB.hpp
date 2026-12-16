@@ -7,27 +7,24 @@
 
 #pragma once
 
-#include "PassBuilder.hpp"
+#include "pipeline/IPassBuilder.hpp"
 
 #include <memory>
+#include <string>
 
-namespace pesto {
+namespace pesto::pipeline {
 
-namespace builder {
-
-class OslDumpPB : public IPassBuilder {
+class CustomVecPragmaPB : public IPassBuilder {
   public:
 	static const std::string &get_id() {
-		static const std::string kUuid = "dump-osl";
+		static const std::string kUuid = "clast-custom-vec-pragma";
 		return kUuid;
 	};
 
-	OslDumpPB();
-	virtual ~OslDumpPB();
+	CustomVecPragmaPB();
+	virtual ~CustomVecPragmaPB();
 
 	virtual std::unique_ptr<pesto::pass::IPass> build(PassManagerBuilder &builder, const Json &j);
 };
 
-} // namespace builder
-
-} // namespace pesto
+} // namespace pesto::pipeline

@@ -1,7 +1,11 @@
 #include <gtest/gtest.h>
 
+#include <cstdlib>
+#include <fstream>
+#include <iterator>
+
 #include "Options.hpp"
-#include "passbuilder/ParamConstraintJson.hpp"
+#include "pipeline/param_constraint_json.hpp"
 #include <pesto/ParamConstraint.hpp>
 #include <pesto/PassManager.hpp>
 #include <pesto/PlutoWrapper.hpp>
@@ -13,6 +17,8 @@
 #include <pesto/pass/ParamTilingPass.hpp>
 #include <pesto/pass/SkewPass.hpp>
 #include <pesto/pass/TpzTilingPass.hpp>
+#include <pesto/pipeline/load.hpp>
+#include <pesto/source.hpp>
 #include <pesto/util/TemporaryDirectory.hpp>
 
 #include <cloog/cloog.h>
@@ -296,7 +302,8 @@ TEST(ParamConstraint, RejectsUnsupportedConstraints) {
 
 TEST(ParamConstraint, ParsesJsonForms) {
 	auto logger = pesto::log::get_logger("test");
-	using pesto::builder::parse_param_constraint;
+	using pesto::pipeline::Json;
+	using pesto::pipeline::parse_param_constraint;
 	EXPECT_TRUE(parse_param_constraint(nullptr, "k", *logger).is_none());
 	EXPECT_THROW(parse_param_constraint(-1, "k", *logger), std::invalid_argument);
 	EXPECT_EQ(std::get<int>(parse_param_constraint(10, "k", *logger).spec), 10);
@@ -401,6 +408,54 @@ TEST(PassReuse, ScheduledFallbackLeavesTheOptionsUnchanged) {
 	const std::string first = apply_and_print(pass, "jac.scop", dir.path() / "first");
 	EXPECT_EQ(pass.options().tiling_types, options.tiling_types);
 	EXPECT_EQ(apply_and_print(pass, "jac.scop", dir.path() / "second"), first);
+}
+
+TEST(Pipeline, RejectsInvalidConfigurations) {
+	using pesto::pipeline::load_pipeline;
+	using pesto::pipeline::load_pipeline_from_string;
+	EXPECT_THROW(load_pipeline_from_string("{"), std::invalid_argument);
+	EXPECT_THROW(load_pipeline_from_string(R"({"passes": [{"uuid": "no-such-pass"}]})"), std::invalid_argument);
+	EXPECT_THROW(load_pipeline_from_string(R"({"passes": [{"uuid": "pluto", "tile": 3}]})"), std::invalid_argument);
+	EXPECT_THROW(load_pipeline_from_string(R"({"passes": [{"uuid": "isl-tpz-tiling"}, {"uuid": "pluto"}]})"),
+				 std::invalid_argument);
+	EXPECT_THROW(load_pipeline("no-such-file.json"), std::runtime_error);
+	EXPECT_NO_THROW(load_pipeline_from_string(R"({"passes": [{"uuid": "pluto"}, {"uuid": "codegen-cloog"}]})"));
+}
+
+// The library calls of doc/library.md give the file the command line writes.
+TEST(Pipeline, LibraryRunMatchesTheCommandLine) {
+	const std::string config = R"({"passes": [
+		{"uuid": "pluto", "options": {"tile": true, "parallel": true}},
+		{"uuid": "param-tiling", "types": ["algebraic"]},
+		{"uuid": "codegen-cloog"}
+	]})";
+	pesto::util::TemporaryDirectory dir;
+	const auto input = std::filesystem::path(PESTO_TEST_DATA_DIR) / "tri.c";
+
+	const auto from_library = dir.path() / "library.c";
+	pesto::PassManager passes = pesto::pipeline::load_pipeline_from_string(config);
+	pesto::Bundle bundle = passes.run(pesto::read_source(input, from_library));
+	pesto::emit_source(bundle);
+
+	const auto config_file = dir.path() / "config.json";
+	std::ofstream(config_file) << config;
+	const auto from_cli = dir.path() / "cli.c";
+	const std::string command =
+		std::string(PESTO_CLI) + " -q -c " + config_file.string() + " -o " + from_cli.string() + " " + input.string();
+	ASSERT_EQ(std::system(command.c_str()), 0);
+
+	auto read = [](const std::filesystem::path &path) {
+		std::ifstream file(path);
+		return std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+	};
+	const std::string library_text = read(from_library);
+	EXPECT_NE(library_text.find("#pragma omp parallel for"), std::string::npos);
+	// The two runs differ only in the name of the output, which the tile headers are named after.
+	std::string cli_text = read(from_cli);
+	for (std::string::size_type at = 0; (at = cli_text.find("cli.", at)) != std::string::npos;) {
+		cli_text.replace(at, 4, "library.");
+	}
+	EXPECT_EQ(library_text, cli_text);
 }
 
 } // namespace

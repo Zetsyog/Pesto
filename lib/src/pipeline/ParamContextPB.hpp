@@ -7,14 +7,12 @@
 
 #pragma once
 
-#include "PassBuilder.hpp"
+#include "pipeline/IPassBuilder.hpp"
 
 #include <memory>
 #include <string>
 
-namespace pesto {
-
-namespace builder {
+namespace pesto::pipeline {
 
 class ParamContextPB : public IPassBuilder {
   public:
@@ -29,6 +27,4 @@ class ParamContextPB : public IPassBuilder {
 	virtual std::unique_ptr<pesto::pass::IPass> build(PassManagerBuilder &builder, const Json &j);
 };
 
-} // namespace builder
-
-} // namespace pesto
+} // namespace pesto::pipeline

@@ -7,16 +7,14 @@
 
 #pragma once
 
-#include "PassBuilder.hpp"
+#include "pipeline/IPassBuilder.hpp"
 
 #include <pesto/pass/GenClastPass.hpp>
 
 #include <memory>
 #include <string>
 
-namespace pesto {
-
-namespace builder {
+namespace pesto::pipeline {
 
 class GenClastPB : public IPassBuilder {
   public:
@@ -37,6 +35,4 @@ class GenClastPB : public IPassBuilder {
 	void configure(pesto::pass::GenClastPass::Options &options, const Json &j);
 };
 
-} // namespace builder
-
-} // namespace pesto
+} // namespace pesto::pipeline

@@ -5,10 +5,10 @@
  * Copyright (c) 2024 Clément Rossetti
  */
 
-#include "passbuilder/SkewPB.hpp"
+#include "pipeline/SkewPB.hpp"
 #include <pesto/pass/SkewPass.hpp>
 
-using namespace pesto::builder;
+using namespace pesto::pipeline;
 
 SkewPB::SkewPB() {
 	logger_ = log::get_logger("pb/skew");

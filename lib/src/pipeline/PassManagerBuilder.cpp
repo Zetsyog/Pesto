@@ -6,23 +6,23 @@
  */
 
 #include <algorithm>
-#include <fstream>
-#include <iostream>
+#include <stdexcept>
+#include <string>
 #include <vector>
 
-#include "PassBuilder.hpp"
-#include "passbuilder/ClastCustomVecPragmaPB.hpp"
-#include "passbuilder/ClastParamTilingPB.hpp"
-#include "passbuilder/CloogCodegenPB.hpp"
-#include "passbuilder/DumpOsl.hpp"
-#include "passbuilder/GenClastPB.hpp"
-#include "passbuilder/MatchCriteriaPB.hpp"
-#include "passbuilder/ParamContextPB.hpp"
-#include "passbuilder/PlutoPB.hpp"
-#include "passbuilder/SkewPB.hpp"
-#include "passbuilder/TpzTilingPB.hpp"
+#include "pipeline/CloogCodegenPB.hpp"
+#include "pipeline/CustomVecPragmaPB.hpp"
+#include "pipeline/DumpOslPB.hpp"
+#include "pipeline/GenClastPB.hpp"
+#include "pipeline/MatchCriteriaPB.hpp"
+#include "pipeline/ParamContextPB.hpp"
+#include "pipeline/ParamTilingPB.hpp"
+#include "pipeline/PassManagerBuilder.hpp"
+#include "pipeline/PlutoPB.hpp"
+#include "pipeline/SkewPB.hpp"
+#include "pipeline/TpzTilingPB.hpp"
 
-using namespace pesto::builder;
+using namespace pesto::pipeline;
 
 PassManagerBuilder::PassManagerBuilder() {
 	logger_ = log::get_logger("pm-builder");
@@ -37,11 +37,11 @@ std::unique_ptr<PassManagerBuilder> PassManagerBuilder::create_default() {
 	pm->register_pass_builder(GenClastPB::get_id(), std::make_unique<GenClastPB>());
 	pm->register_pass_builder(CloogCodegenPB::get_id(), std::make_unique<CloogCodegenPB>());
 	pm->register_pass_builder(PlutoPB::get_id(), std::make_unique<PlutoPB>());
-	pm->register_pass_builder(ClastParamTilingPB::get_id(), std::make_unique<ClastParamTilingPB>());
+	pm->register_pass_builder(ParamTilingPB::get_id(), std::make_unique<ParamTilingPB>());
 	pm->register_pass_builder(ParamContextPB::get_id(), std::make_unique<ParamContextPB>());
 	pm->register_pass_builder(MatchCriteriaPB::get_id(), std::make_unique<MatchCriteriaPB>());
-	pm->register_pass_builder(ClastCustomVecPragmaPB::get_id(), std::make_unique<ClastCustomVecPragmaPB>());
-	pm->register_pass_builder(OslDumpPB::get_id(), std::make_unique<OslDumpPB>());
+	pm->register_pass_builder(CustomVecPragmaPB::get_id(), std::make_unique<CustomVecPragmaPB>());
+	pm->register_pass_builder(DumpOslPB::get_id(), std::make_unique<DumpOslPB>());
 	pm->register_pass_builder(TpzTilingPB::get_id(), std::make_unique<TpzTilingPB>());
 	pm->register_pass_builder(SkewPB::get_id(), std::make_unique<SkewPB>());
 
@@ -53,30 +53,10 @@ void PassManagerBuilder::register_pass_builder(std::string uuid, std::unique_ptr
 	builders_[uuid] = std::move(pb);
 }
 
-std::unique_ptr<pesto::PassManager> PassManagerBuilder::build(std::string path) {
-	logger_->info("Building pass manager from {}", path.c_str());
+pesto::PassManager PassManagerBuilder::build(const Json &j) {
 	logger_->info("Number of builders registered: {}", builders_.size());
 
-	// Parse the JSON file and build the pass manager
-	std::ifstream file(path);
-
-	if (!file.is_open()) {
-		logger_->error("Could not open file {}", path.c_str());
-		return nullptr;
-	}
-
-	Json j;
-	try {
-		file >> j;
-	} catch (Json::parse_error &e) {
-		logger_->error("Could not parse JSON file {}", path.c_str());
-		return nullptr;
-	}
-
-	file.close();
-
-	std::unique_ptr<PassManager> pm = std::make_unique<PassManager>();
-
+	PassManager pm;
 	try {
 		if (!j.is_object()) {
 			throw std::invalid_argument("The configuration must be a JSON object with a 'passes' array");
@@ -92,16 +72,11 @@ std::unique_ptr<pesto::PassManager> PassManagerBuilder::build(std::string path) 
 			throw std::invalid_argument("Configuration field 'passes' must be an array");
 		}
 		for (const auto &json_pass : j.at("passes")) {
-			auto pass = this->build_pass(json_pass);
-			if (pass) {
-				pm->add_pass(std::move(pass));
-			}
+			pm.add_pass(this->build_pass(json_pass));
 		}
-	} catch (const Json::out_of_range &e) {
-		logger_->error("JSON key error {}", e.what());
-		return nullptr;
+	} catch (const Json::exception &e) {
+		throw std::invalid_argument(std::string("Invalid pipeline configuration: ") + e.what());
 	}
-
 	return pm;
 }
 

@@ -5,10 +5,10 @@
  * Copyright (c) 2024 Clément Rossetti
  */
 
-#include "passbuilder/PlutoPB.hpp"
+#include "pipeline/PlutoPB.hpp"
 #include <pesto/pass/PlutoPass.hpp>
 
-using namespace pesto::builder;
+using namespace pesto::pipeline;
 
 #define PESTO_BIND_PLUTO_INTOPT(json_key, json_val, pluto_opt, name)                                                   \
 	if (json_key == #name) {                                                                                           \

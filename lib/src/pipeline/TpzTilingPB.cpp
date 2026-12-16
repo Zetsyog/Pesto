@@ -5,11 +5,12 @@
  * Copyright (c) 2024 Clément Rossetti
  */
 
-#include "passbuilder/TpzTilingPB.hpp"
-#include "passbuilder/GenClastPB.hpp"
+#include "pipeline/TpzTilingPB.hpp"
+#include "pipeline/GenClastPB.hpp"
+#include "pipeline/PassManagerBuilder.hpp"
 #include <pesto/pass/TpzTilingPass.hpp>
 
-using namespace pesto::builder;
+using namespace pesto::pipeline;
 
 TpzTilingPB::TpzTilingPB() {
 	logger_ = log::get_logger("pb/tpz-tiling");

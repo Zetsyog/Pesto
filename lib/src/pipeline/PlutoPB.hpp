@@ -7,27 +7,24 @@
 
 #pragma once
 
-#include "PassBuilder.hpp"
+#include "pipeline/IPassBuilder.hpp"
 
 #include <memory>
+#include <string>
 
-namespace pesto {
+namespace pesto::pipeline {
 
-namespace builder {
-
-class CloogCodegenPB : public IPassBuilder {
+class PlutoPB : public IPassBuilder {
   public:
 	static const std::string &get_id() {
-		static const std::string kUuid = "codegen-cloog";
+		static const std::string kUuid = "pluto";
 		return kUuid;
 	};
 
-	CloogCodegenPB();
-	virtual ~CloogCodegenPB();
+	PlutoPB();
+	virtual ~PlutoPB();
 
 	virtual std::unique_ptr<pesto::pass::IPass> build(PassManagerBuilder &builder, const Json &j);
 };
 
-} // namespace builder
-
-} // namespace pesto
+} // namespace pesto::pipeline

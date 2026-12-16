@@ -5,11 +5,11 @@
  * Copyright (c) 2024 Clément Rossetti
  */
 
-#include "passbuilder/GenClastPB.hpp"
-#include "passbuilder/ParamConstraintJson.hpp"
+#include "pipeline/GenClastPB.hpp"
+#include "pipeline/param_constraint_json.hpp"
 #include <pesto/pass/GenClastPass.hpp>
 
-using namespace pesto::builder;
+using namespace pesto::pipeline;
 
 GenClastPB::GenClastPB() {
 	logger_ = log::get_logger("pb/gen-clast");
