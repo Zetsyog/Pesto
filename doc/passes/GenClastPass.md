@@ -94,3 +94,21 @@ generation.
 
 *Integer*. Default is `-1`.
 The level of the loop nest to stop the code generation. Value of `-1` means infinity.
+
+## C++
+
+`pesto::pass::GenClastPass` takes these options as `GenClastPass::Options` fields ([library.md](../library.md)):
+
+| JSON key               | `Options` field                                               |
+| ---------------------- | ------------------------------------------------------------- |
+| `optFirstLevel`        | `opt_first_level`, or `stmt_opt_first_levels` (per statement) |
+| `optLastLevel`         | `opt_last_level`, or `stmt_opt_last_levels` (per statement)   |
+| `stopLevel`            | `stop_level`                                                  |
+| `simpleHulls`          | `should_compute_simple_hulls`                                 |
+| `firstUnrollDimension` | `first_unroll_dimension`                                      |
+| `spreadEqualities`     | `should_spread_equalities`                                    |
+| `backtrack`            | `should_backtrack`                                            |
+| `convexHull`           | `should_use_convex_hull_fm` (`"fm"`: true)                    |
+| `codegenContext`       | `codegen_context` (a `ParamConstraint`)                       |
+
+`GenClastPass::Options::for_tiling()` gives the defaults of the tiling passes' `clast` option.

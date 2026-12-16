@@ -5,12 +5,10 @@ passes of [passes.md](passes.md), and the intermediate representations they work
 run passes from your own program, or to write new passes. [cmake.md](cmake.md) explains how to
 link it.
 
-> **The C++ API is experimental.** It may change in any release, 1.x included
-> ([stability.md](stability.md)). The CMake targets and packages are stable.
-
-The headers are under `<pesto/...>`, and the library's public link interface brings in those of
-isl, OpenScop, CLooG, Pluto, PolyLib, trahrhe, spdlog and muparser
-([polyhedral.md](polyhedral.md)).
+The C++ API is stable within 1.x: source compatible, with no ABI promise
+([stability.md](stability.md#c-api-of-libpesto)). The headers are under `<pesto/...>`
+(`<pesto/pesto.hpp>` includes them all), and the library's public link interface brings in those
+of isl, OpenScop, CLooG, Pluto, PolyLib, trahrhe and spdlog ([polyhedral.md](polyhedral.md)).
 
 ## Running passes
 
@@ -34,8 +32,8 @@ osl_scop_p optimized = ir.scop();             // still owned by the bundle; ir.r
 
 The complete program is [examples/fetchcontent/main.cpp](../examples/fetchcontent/main.cpp).
 
-- **`pesto::Bundle`** ([Bundle.hpp](../lib/include/pesto/Bundle.hpp)) is the
-  program as it goes through the passes: one IR (`ir<T>()`, `ir_as<T>()`, `set_ir()`), metadata that passes
+- **`pesto::Bundle`** ([Bundle.hpp](../lib/include/pesto/Bundle.hpp)) is the program as it
+  goes through the passes: one IR (`ir<T>()`, `ir_as<T>()`, `set_ir()`), metadata that passes
   use to talk to each other (`bundle.metadata.get<T>()`, `set<T>()`, `has<T>()`), and
   by-products, the files a pass writes (`byproducts()`). It can be moved, not copied.
 - **The IRs** (`pesto/ir/`): `OpenScopIR` owns an `osl_scop` (`kId` `"openscop"`; `scop()`
@@ -52,6 +50,22 @@ The complete program is [examples/fetchcontent/main.cpp](../examples/fetchconten
   `ParamTilingPass`, `CloogCodegenPass`, ... Each takes its configuration as a nested `Options`
   struct, `XPass(XPass::Options)`, with one field per JSON key of [passes.md](passes.md).
   A pass object can run on any number of bundles, one after the other.
+
+```cpp
+pesto::pass::TpzTilingPass::Options tiling;       // the defaults of the JSON keys
+tiling.should_tile_reduction = false;              // "tileReduction": false
+tiling.gen_clast.codegen_context = pesto::ParamConstraint(16);
+
+auto pluto = std::make_unique<pesto::pass::PlutoPass>();
+pluto->pluto().tile(true).parallel(true).diamond_tile(true); // Pluto's own options
+
+passes.add_pass(std::move(pluto));
+passes.add_pass(std::make_unique<pesto::pass::TpzTilingPass>(tiling));
+passes.add_pass(std::make_unique<pesto::pass::CloogCodegenPass>());
+```
+
+Set `Options` fields by name: later 1.x releases may add fields
+([stability.md](stability.md#c-api-of-libpesto)).
 
 ## Source to source, as the command line does
 

@@ -159,7 +159,7 @@ alone, without libpesto and its requirements.
 
 - [doc/cmake.md](doc/cmake.md): FetchContent, `find_package`, the options and the targets.
 - [doc/polyhedral.md](doc/polyhedral.md): the polyhedral libraries, alone or from the system.
-- [doc/library.md](doc/library.md): the C++ API (experimental), and writing a pass.
+- [doc/library.md](doc/library.md): the C++ API (stable within 1.x), embedding pesto, and writing a pass.
 - [doc/conventions.md](doc/conventions.md): naming and file conventions of the code.
 - [examples/](examples): complete projects, also built by the `consumer` tests.
 

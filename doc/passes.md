@@ -59,7 +59,9 @@ Example pipelines are in
 
 ## Using passes from C++
 
-Every pass is a class of libpesto, configured by its `Options` struct, and
+Every pass is a class of libpesto, configured by its `Options` struct (each page of
+[passes/](passes/) maps its JSON keys to the fields; a JSON enum value such as
+`"shout-and-die"` is the enumerator `kShoutAndDie`), and
 `pesto::pipeline::load_pipeline()` builds the pipeline of a configuration file
 as the command line does. See [library.md](library.md).
 

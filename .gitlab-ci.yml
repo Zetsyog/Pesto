@@ -120,8 +120,7 @@ test:consumer:
 # The code conventions of doc/conventions.md (clang-tidy on the image's build tree).
 test:style:
   extends: .test
-  # Not blocking while the code base is moved to the conventions (refactor/libpesto-api).
-  allow_failure: true
+  # Naming and header rules of doc/conventions.md (clang-tidy), see utilities/check-style.sh.
   script:
     - docker run --rm "$DOCKER_IMAGE" sh -c 'utilities/check-style.sh build -j 4'
 

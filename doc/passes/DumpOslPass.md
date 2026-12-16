@@ -20,3 +20,8 @@ pipeline; each run writes the next file.
 The files are `dump.osl.0.scop`, `dump.osl.1.scop`, ... in the current working
 directory, numbered in the order they are written across all `dump-osl`
 entries of the pipeline. The pass takes no option.
+
+## C++
+
+`pesto::pass::DumpOslPass::Options::path_prefix` (default `"dump.osl"`, no JSON key) sets where
+the files go ([library.md](../library.md)).

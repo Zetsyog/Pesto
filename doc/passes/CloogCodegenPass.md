@@ -32,3 +32,11 @@ input file. Helper macros (`min`, `max`, `floord`, `ceild`) are expanded in
 pesto's private preprocessing step, so the output does not depend on them.
 Passes that need run-time support write header files next to the output and
 include them, see [the stability notes](../stability.md#output-files).
+
+## C++
+
+`pesto::pass::CloogCodegenPass` takes these options as `CloogCodegenPass::Options` fields ([library.md](../library.md)):
+
+| JSON key       | `Options` field                         |
+| -------------- | --------------------------------------- |
+| the clast keys | `gen_clast` (a `GenClastPass::Options`) |

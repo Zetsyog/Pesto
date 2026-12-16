@@ -73,3 +73,12 @@ When `substitute` is given, nothing is inferred: it must have one entry per
 statement, and an entry may not give a value to an iterator the statement has.
 
 No other key is accepted.
+
+## C++
+
+`pesto::pass::SkewPass` takes these options as `SkewPass::Options` fields ([library.md](../library.md)):
+
+| JSON key     | `Options` field                                                                                          |
+| ------------ | -------------------------------------------------------------------------------------------------------- |
+| `transform`  | `transform` (one string per line); the constructor throws `std::runtime_error` on a line it cannot parse |
+| `substitute` | `substitutions` (`std::optional`: unset lets the pass infer them)                                        |
