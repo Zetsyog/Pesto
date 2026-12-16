@@ -190,3 +190,20 @@ otherwise generate code that silently skips or repeats iterations:
   Pluto places a statement in a tile with such a guard when it tiles it on
   another dimension than the loop around it, as in NPDP counting_im. Once the
   tile loop is parametric, the guard no longer selects the right tile.
+
+## C++
+
+`pesto::pass::ParamTilingPass` takes these options as `ParamTilingPass::Options` fields ([library.md](../library.md)):
+
+| JSON key                  | `Options` field                                                           |
+| ------------------------- | ------------------------------------------------------------------------- |
+| `gen-trahrhe`             | `should_gen_trahrhe`                                                      |
+| `trahrhe-use-dichotomy`   | `should_use_trahrhe_dichotomy`                                            |
+| `bound-compute-method`    | `bound_compute_method` (`BoundComputeMethod`; `"default"` is `kFillLast`) |
+| `types`                   | `tiling_types` (`std::vector<TilingType>`)                                |
+| `skewed-tiles`            | `skewed_tiles_policy` (`SkewedTilesPolicy`)                               |
+| `boundCorrectionStrategy` | `bound_correction_strategy` (`BoundCorrectionStrategy`)                   |
+| `volumeCheck.strategy`    | `volume_check_strategy` (`VolumeCheckStrategy`)                           |
+| `volumeCheck.trigger`     | `volume_check_trigger` (`VolumeCheckTrigger`)                             |
+| `volumeCheck.threshold`   | `volume_check_threshold`                                                  |
+| `clast`                   | `gen_clast` (a `GenClastPass::Options`)                                   |

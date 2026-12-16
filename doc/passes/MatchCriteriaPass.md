@@ -37,3 +37,13 @@ Optional. Arrays of pass objects, in the same format as the top-level `passes`.
 A missing branch does nothing.
 
 No other key is accepted.
+
+## C++
+
+`pesto::pass::MatchCriteriaPass` takes these options as `MatchCriteriaPass::Options` fields ([library.md](../library.md)):
+
+| JSON key   | `Options` field |
+| ---------- | --------------- |
+| `criteria` | `criteria`      |
+
+`then` and `else` are not options: add their passes with `add_then_pass()` and `add_else_pass()`.

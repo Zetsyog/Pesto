@@ -5,11 +5,16 @@ set(TEST_BINARY_DIR ${CMAKE_CURRENT_BINARY_DIR})
 
 add_executable(pesto_gtest workflow_tests.cpp ${PROJECT_SOURCE_DIR}/cli/src/Options.cpp)
 
-add_dependencies(pesto_gtest pesto)
+add_dependencies(pesto_gtest pesto pesto-cli)
 
 target_link_libraries(pesto_gtest pesto nlohmann_json GTest::gtest_main)
-target_include_directories(pesto_gtest PRIVATE ${PROJECT_SOURCE_DIR}/cli/include)
-target_compile_definitions(pesto_gtest PRIVATE _GLIBCXX_ASSERTIONS)
+target_include_directories(
+	pesto_gtest PRIVATE ${PROJECT_SOURCE_DIR}/cli/src ${PROJECT_SOURCE_DIR}/lib/src
+)
+target_compile_definitions(
+	pesto_gtest PRIVATE _GLIBCXX_ASSERTIONS PESTO_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
+						PESTO_CLI="$<TARGET_FILE:pesto-cli>"
+)
 
 # These tests have no runtime-generated parameters. Scan their declarations so discovery never
 # executes an instrumented binary as part of the link step.

@@ -14,39 +14,54 @@ set(PESTO_SOURCES
 	src/ParamConstraint.cpp
 	src/PassManager.cpp
 	src/PlutoWrapper.cpp
-	src/atile/TpzMaxCut.cpp
 	src/byproduct/HeaderFile.cpp
 	src/byproduct/OutputSourceFile.cpp
 	src/byproduct/SideSourceFile.cpp
-	src/codegen/ParamTiling.cpp
-	src/ir/OpenScopIR.cpp
 	src/ir/ClastIR.cpp
 	src/ir/Isl2Scop.cpp
+	src/ir/OpenScopIR.cpp
 	src/ir/Scop2Isl.cpp
-	src/clast_support.c
-	src/isl_support.c
-	src/osl_support.c
-	src/logging/Logging.cpp
-	src/pass/CloogCodegen.cpp
-	src/pass/CustomVecPragma.cpp
-	src/pass/DumpOsl.cpp
-	src/pass/GenClast.cpp
-	src/pass/MatchCriteria.cpp
-	src/pass/ParamContext.cpp
-	src/pass/ParamTiling.cpp
+	src/log/logging.cpp
+	src/pass/CloogCodegenPass.cpp
+	src/pass/CustomVecPragmaPass.cpp
+	src/pass/DumpOslPass.cpp
+	src/pass/GenClastPass.cpp
+	src/pass/MatchCriteriaPass.cpp
+	src/pass/ParamContextPass.cpp
+	src/pass/ParamTilingPass.cpp
 	src/pass/Pass.cpp
-	src/pass/Pluto.cpp
-	src/pass/TpzTiling.cpp
-	src/pass/SkewTransform.cpp
+	src/pass/PlutoPass.cpp
 	src/pass/SkewPass.cpp
+	src/pass/SkewTransform.cpp
+	src/pass/TpzTilingPass.cpp
+	src/pipeline/CloogCodegenPB.cpp
+	src/pipeline/CustomVecPragmaPB.cpp
+	src/pipeline/DumpOslPB.cpp
+	src/pipeline/GenClastPB.cpp
+	src/pipeline/IPassBuilder.cpp
+	src/pipeline/MatchCriteriaPB.cpp
+	src/pipeline/ParamContextPB.cpp
+	src/pipeline/ParamTilingPB.cpp
+	src/pipeline/PassManagerBuilder.cpp
+	src/pipeline/PlutoPB.cpp
+	src/pipeline/SkewPB.cpp
+	src/pipeline/TpzTilingPB.cpp
+	src/pipeline/load.cpp
+	src/ptile/ParamTilingCodegen.cpp
+	src/source.cpp
+	src/support/clast.c
+	src/support/isl.c
+	src/support/osl.c
+	src/tpz/TpzMaxCut.cpp
+	src/util/Process.cpp
 )
 
 add_library(pesto STATIC ${PESTO_SOURCES})
 add_library(pesto::pesto ALIAS pesto)
 
 configure_file(
-	${CMAKE_CURRENT_SOURCE_DIR}/src/config.h.in # input template file
-	${PESTO_BINARY_HEADER_DIR}/pesto/config.h # output file
+	${CMAKE_CURRENT_SOURCE_DIR}/src/version.hpp.in # input template file
+	${PESTO_BINARY_HEADER_DIR}/pesto/version.hpp # output file
 )
 
 # The runtime schedule header copied into generated code (export/schedule.h) is compiled into pesto
@@ -72,13 +87,16 @@ target_include_directories(
 		   $<BUILD_INTERFACE:${PESTO_BINARY_HEADER_DIR}>
 		   $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
-target_include_directories(pesto PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+# Private headers (not installed, not part of the API): lib/src, and the generated
+# schedule_template.inc.
+target_include_directories(
+	pesto PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_BINARY_DIR}
+)
 # PolyLib is not used by libpesto's code yet: it is linked so that every pesto user (passes,
 # consumers of the package) can rely on it (see doc/polyhedral.md).
 target_link_libraries(
 	pesto
-	PUBLIC muparser::muparser
-		   spdlog::spdlog
+	PUBLIC spdlog::spdlog
 		   pesto::isl
 		   pesto::osl
 		   pesto::pluto
@@ -86,4 +104,9 @@ target_link_libraries(
 		   pesto::trahrhe
 		   pesto::polylib
 		   PkgConfig::GMP
+)
+# nlohmann_json (header-only) reads the pipeline configurations, clan the C sources and muparser the
+# match criteria: none appears in the installed headers.
+target_link_libraries(
+	pesto PRIVATE muparser::muparser pesto::clan $<BUILD_INTERFACE:nlohmann_json::nlohmann_json>
 )

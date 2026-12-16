@@ -20,14 +20,14 @@ class SkewTransform {
 	// Parse one line "x = j - i" into a SkewTarget.
 	// Accepts: integer coeffs, +/- , iterator names. No additive constant,
 	// no non-linear terms. Throws std::runtime_error on malformed input.
-	static SkewTarget parseLine(const std::string &line);
+	static SkewTarget parse_line(const std::string &line);
 
 	// Parse the whole transform (a list of lines).
 	static SkewTransform parse(const std::vector<std::string> &lines);
 
 	// Build a transform directly from targets, bypassing the string parser
 	// (which rejects additive constants). Used by skew's automatic detection.
-	static SkewTransform fromTargets(std::vector<SkewTarget> t) {
+	static SkewTransform from_targets(std::vector<SkewTarget> t) {
 		SkewTransform st;
 		st.targets_ = std::move(t);
 		return st;
@@ -42,10 +42,10 @@ class SkewTransform {
 	static SkewTarget substitute(const SkewTarget &t, const std::map<std::string, SkewTarget> &subs);
 
 	// "c*a + b - 3": the right-hand side of `t`, for messages.
-	static std::string exprToString(const SkewTarget &t);
+	static std::string expr_to_string(const SkewTarget &t);
 
 	// The ordered list of original iterators referenced anywhere.
-	std::vector<std::string> originalIterators() const;
+	std::vector<std::string> original_iterators() const;
 
   private:
 	std::vector<SkewTarget> targets_;

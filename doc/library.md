@@ -5,52 +5,89 @@ passes of [passes.md](passes.md), and the intermediate representations they work
 run passes from your own program, or to write new passes. [cmake.md](cmake.md) explains how to
 link it.
 
-> **The C++ API is experimental.** It may change in any release, 1.x included
-> ([stability.md](stability.md)). The CMake targets and packages are stable.
-
-The headers are under `<pesto/...>`, and the library's public link interface brings in those of
-isl, OpenScop, CLooG, Pluto, PolyLib, trahrhe, spdlog and muparser
-([polyhedral.md](polyhedral.md)).
+The C++ API is stable within 1.x: source compatible, with no ABI promise
+([stability.md](stability.md#c-api-of-libpesto)). The headers are under `<pesto/...>`
+(`<pesto/pesto.hpp>` includes them all), and the library's public link interface brings in those
+of isl, OpenScop, CLooG, Pluto, PolyLib, trahrhe and spdlog ([polyhedral.md](polyhedral.md)).
 
 ## Running passes
 
 ```cpp
 #include <pesto/PassManager.hpp>
-#include <pesto/bundle/Bundle.hpp>
+#include <pesto/Bundle.hpp>
 #include <pesto/ir/OpenScopIR.hpp>
-#include <pesto/pass/Pluto.hpp>
+#include <pesto/pass/PlutoPass.hpp>
 
 osl_scop_p scop = ...; // from clan_scop_extract(), osl_scop_read(), ...
 
 pesto::Bundle bundle(std::make_unique<pesto::ir::OpenScopIR>(scop)); // owns the scop
 
 pesto::PassManager passes;
-passes.addPass(std::make_unique<pesto::pass::PlutoPass>());
+passes.add_pass(std::make_unique<pesto::pass::PlutoPass>());
 bundle = passes.run(std::move(bundle));
 
-auto *ir = dynamic_cast<pesto::ir::OpenScopIR *>(bundle.get_ir());
-osl_scop_p optimized = ir->c_scop();
+auto &ir = bundle.ir<pesto::ir::OpenScopIR>(); // throws if the bundle holds another IR
+osl_scop_p optimized = ir.scop();             // still owned by the bundle; ir.release() takes it
 ```
 
 The complete program is [examples/fetchcontent/main.cpp](../examples/fetchcontent/main.cpp).
 
-- **`pesto::Bundle`** ([bundle/Bundle.hpp](../lib/include/pesto/bundle/Bundle.hpp)) is the
-  program as it goes through the passes: one IR (`get_ir()`, `set_ir()`), metadata that passes
+- **`pesto::Bundle`** ([Bundle.hpp](../lib/include/pesto/Bundle.hpp)) is the program as it
+  goes through the passes: one IR (`ir<T>()`, `ir_as<T>()`, `set_ir()`), metadata that passes
   use to talk to each other (`bundle.metadata.get<T>()`, `set<T>()`, `has<T>()`), and
   by-products, the files a pass writes (`byproducts()`). It can be moved, not copied.
-- **The IRs** (`pesto/ir/`): `OpenScopIR` holds an `osl_scop` (id `"openscop"`), `ClastIR` a
-  CLooG AST (id `"clast"`). Scheduling passes work on OpenScop, tiling passes produce a clast,
-  and code generation prints it.
+- **The IRs** (`pesto/ir/`): `OpenScopIR` owns an `osl_scop` (`kId` `"openscop"`; `scop()`
+  reads it, `release()` takes it back), `ClastIR` owns a CLooG AST and the CLooG objects it came
+  from (`kId` `"clast"`; strings a pass puts in the AST go through `keep_alive()`). Scheduling
+  passes work on OpenScop, tiling passes produce a clast, and code generation prints it.
+  `bundle.ir<T>()` returns the IR as a `T` and throws `std::runtime_error` if the bundle holds
+  another one; `bundle.ir_as<T>()` returns null instead.
 - **`pesto::PassManager`** ([PassManager.hpp](../lib/include/pesto/PassManager.hpp)) runs its
-  passes in order. Before each pass, it checks that the pass accepts the bundle's current IR, and
-  throws `std::runtime_error` if not.
+  passes in order. `add_pass()` throws `std::invalid_argument` when a pass cannot follow the
+  previous one (its `input_irs()` lacks the previous `output_ir()`); `run()` checks the bundle's
+  actual IR before each pass, and throws `std::runtime_error` on a mismatch.
 - **The passes** are the classes of `pesto/pass/`: `PlutoPass`, `TpzTilingPass`,
-  `ParamTilingPass`, `CloogCodegenPass`, ... Their options are the setters of each class, the
-  same options as the JSON keys of [passes.md](passes.md).
+  `ParamTilingPass`, `CloogCodegenPass`, ... Each takes its configuration as a nested `Options`
+  struct, `XPass(XPass::Options)`, with one field per JSON key of [passes.md](passes.md).
+  A pass object can run on any number of bundles, one after the other.
 
-The command line ([cli/src/](../cli/src)) builds its pipeline from the JSON configuration with
-the same classes, and adds the steps around it: clan on the input, the preprocessor and
-clang-format on the output. It is the reference for a complete source-to-source run.
+```cpp
+pesto::pass::TpzTilingPass::Options tiling;       // the defaults of the JSON keys
+tiling.should_tile_reduction = false;              // "tileReduction": false
+tiling.gen_clast.codegen_context = pesto::ParamConstraint(16);
+
+auto pluto = std::make_unique<pesto::pass::PlutoPass>();
+pluto->pluto().tile(true).parallel(true).diamond_tile(true); // Pluto's own options
+
+passes.add_pass(std::move(pluto));
+passes.add_pass(std::make_unique<pesto::pass::TpzTilingPass>(tiling));
+passes.add_pass(std::make_unique<pesto::pass::CloogCodegenPass>());
+```
+
+Set `Options` fields by name: later 1.x releases may add fields
+([stability.md](stability.md#c-api-of-libpesto)).
+
+## Source to source, as the command line does
+
+```cpp
+#include <pesto/pipeline/load.hpp>
+#include <pesto/source.hpp>
+
+pesto::Bundle bundle = pesto::read_source("kernel.c", "kernel.pesto.c");   // clan
+pesto::PassManager passes = pesto::pipeline::load_pipeline("pipeline.json"); // doc/passes.md
+bundle = passes.run(std::move(bundle));
+pesto::emit_source(bundle); // writes kernel.pesto.c
+```
+
+`read_source` extracts the scop with clan and records where it is in the file
+(`metadata::SourceRegion`) and both paths (`metadata::FileInfo`: tiling passes name their
+headers after the output). `load_pipeline` (or `load_pipeline_from_string`) reads the same JSON
+as `pesto -c`, and throws `std::invalid_argument` on an invalid configuration. `emit_source`
+expands the generated statements with the preprocessor (`EmitOptions::preprocessor`, `gcc` by
+default) and writes the input file with its scop replaced; `EmitOptions::formatter` (for
+instance `"clang-format"`) formats the result. The pipeline must end with `codegen-cloog`.
+
+The command line ([cli/src/](../cli/src)) is these calls, plus its options and `--readscop`.
 
 ## Writing a pass
 
@@ -65,25 +102,30 @@ class LoopStatsPass : public pesto::pass::IPass {
 	LoopStatsPass() : IPass("loop-stats") {} // the name of its logger: "pass/loop-stats"
 
 	pesto::Bundle apply(pesto::Bundle &&bundle) override {
-		auto *ir = dynamic_cast<pesto::ir::OpenScopIR *>(bundle.get_ir());
-		// ... read or change ir->c_scop(), or bundle.set_ir() another IR ...
-		logger->info("done");
+		auto &ir = bundle.ir<pesto::ir::OpenScopIR>();
+		// ... read or change ir.scop(), or bundle.set_ir() another IR ...
+		logger_->info("done");
 		return std::move(bundle);
 	}
 
-	// Required: the default accepts no IR, and the PassManager would reject the pass.
-	std::set<std::string> inputIR() const override {
-		return {pesto::ir::OpenScopIR::getID()};
+	// The IRs the pass accepts, and the one it returns (std::nullopt: unknown or none).
+	std::set<std::string_view> input_irs() const override {
+		return {pesto::ir::OpenScopIR::kId};
 	}
-	std::string outputIR() const override {
-		return pesto::ir::OpenScopIR::getID();
+	std::optional<std::string_view> output_ir() const override {
+		return pesto::ir::OpenScopIR::kId;
 	}
 };
 ```
 
 `apply` takes the bundle and returns it, changed or not. A pass that changes the IR's kind (as
 `GenClastPass` turns OpenScop into a clast) replaces it with `bundle.set_ir()` and says so in
-`outputIR()`.
+`output_ir()`.
+
+A pass keeps no state from one `apply` to the next: the same object may be applied to many
+bundles, and must give the same result as a fresh one. Keep per-run state in locals of `apply`,
+and state that follows the program through the pipeline in `bundle.metadata`. `apply` must not
+change the pass's options. Pass objects are not thread-safe.
 
 [examples/custom-pass](../examples/custom-pass) builds such a pass outside the pesto tree, into
 a shared library, and runs it after Pluto. To make a pass part of pesto itself (with a JSON
@@ -96,7 +138,7 @@ pesto logs through spdlog, on stderr. Each pass and the pass manager have their 
 (`pesto::log::get_logger("<name>")`).
 
 ```cpp
-#include <pesto/Logging.hpp>
+#include <pesto/log/logging.hpp>
 
 pesto::log::set_level(spdlog::level::warn); // every pesto logger, existing or future
 ```

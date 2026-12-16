@@ -5,9 +5,9 @@
  * Copyright (c) 2024 Clément Rossetti
  */
 
-#include <pesto/bundle/byproduct/OutputSourceFile.hpp>
+#include <pesto/byproduct/OutputSourceFile.hpp>
 
-using pesto::bundle::byproduct::OutputSourceFile;
+using pesto::byproduct::OutputSourceFile;
 
 OutputSourceFile::OutputSourceFile(std::filesystem::path path) : path_(std::move(path)) {}
 

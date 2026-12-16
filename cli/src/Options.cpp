@@ -10,24 +10,24 @@
 #include <assert.h>
 #include <getopt.h>
 
-#include <pesto/Options.hpp>
+#include "Options.hpp"
 
 using namespace pesto;
 
 Options::Options()
-	: configPath_(std::nullopt), readScop_(0), debug_(0), quiet_(0), printUsage_(0), printVersion_(0), indent_(0) {}
+	: config_path_(std::nullopt), read_scop_(0), debug_(0), quiet_(0), print_usage_(0), print_version_(0), indent_(0) {}
 
-bool Options::readScop() {
-	return this->readScop_ != 0;
+bool Options::read_scop() {
+	return this->read_scop_ != 0;
 }
-std::filesystem::path Options::inputPath() {
+std::filesystem::path Options::input_path() {
 	// input path is required, should have been checked in build()
 	if (!input_.has_value()) {
 		throw std::runtime_error("Input path is not set");
 	}
 	return this->input_.value();
 }
-std::filesystem::path Options::outputPath() {
+std::filesystem::path Options::output_path() {
 	// output path is optional, if not set it will be derived from input path
 	// this case should not exist at this point, as output path is set to a default value in build() if not provided by
 	// user
@@ -36,8 +36,8 @@ std::filesystem::path Options::outputPath() {
 	}
 	return this->output_.value();
 }
-std::optional<std::string> Options::configPath() {
-	return this->configPath_;
+std::optional<std::string> Options::config_path() {
+	return this->config_path_;
 }
 bool Options::debug() {
 	return this->debug_ != 0;
@@ -45,23 +45,23 @@ bool Options::debug() {
 bool Options::quiet() {
 	return this->quiet_ != 0;
 }
-bool Options::printUsage() {
-	return this->printUsage_ != 0;
+bool Options::print_usage() {
+	return this->print_usage_ != 0;
 }
-bool Options::printVersion() {
-	return this->printVersion_ != 0;
+bool Options::print_version() {
+	return this->print_version_ != 0;
 }
 
 bool Options::indent() {
 	return this->indent_ != 0;
 }
 
-bool Options::isValid() {
+bool Options::is_valid() {
 	if (this->input_.has_value()) {
 		return true;
 	}
 
-	if (this->printUsage() || this->printVersion()) {
+	if (this->print_usage() || this->print_version()) {
 		return true;
 	}
 
@@ -75,7 +75,7 @@ std::unique_ptr<Options> Options::build(int argc, char **argv) {
 	optind = 0;
 	int c;
 	while (1) {
-		struct option long_options[] = {{"readscop", no_argument, &opt->readScop_, 1},
+		struct option long_options[] = {{"readscop", no_argument, &opt->read_scop_, 1},
 										{"config", required_argument, 0, 'c'},
 										{"output", required_argument, 0, 'o'},
 										{"indent", no_argument, 0, 'i'},
@@ -97,7 +97,7 @@ std::unique_ptr<Options> Options::build(int argc, char **argv) {
 		case 0:
 			break;
 		case 'c':
-			opt->configPath_ = std::string(optarg);
+			opt->config_path_ = std::string(optarg);
 			break;
 		case 'o':
 			opt->output_ = optarg;
@@ -109,10 +109,10 @@ std::unique_ptr<Options> Options::build(int argc, char **argv) {
 			opt->quiet_ = 1;
 			break;
 		case 'h':
-			opt->printUsage_ = 1;
+			opt->print_usage_ = 1;
 			break;
 		case 'v':
-			opt->printVersion_ = 1;
+			opt->print_version_ = 1;
 			break;
 		case '?':
 			throw std::invalid_argument("Unknown option or missing option argument");

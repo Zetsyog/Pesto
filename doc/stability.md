@@ -98,11 +98,33 @@ A target only links what its library needs: new dependencies may appear. Which
 fork or revision of a polyhedral library is pinned, and so its API, follows
 that library, not pesto's version.
 
+### C++ API of libpesto
+
+The installed headers, `<pesto/...>` (`lib/include/pesto/` in the sources), described in
+[library.md](library.md): the bundle, IRs, pass manager and passes, their `Options`, metadata
+and by-products, `pipeline::load_pipeline`, `read_source` / `emit_source`, logging, and the C
+helpers of `<pesto/support/*.h>`.
+
+The promise is source compatibility: a program that builds against 1.x builds, and behaves the
+same, against a later 1.y. A minor release may add:
+
+- classes, functions, overloads, metadata and by-product types;
+- `Options` fields, with defaults that keep the previous behavior: set fields by name
+  (`options.should_tile_reduction = false;`), not by aggregate initialization in field order;
+- enumerators to an enum: a `switch` over a pesto enum needs a `default`;
+- virtual functions to `pass::IPass` and `ir::IR`, with a default implementation;
+- members to classes, and new IR ids.
+
+There is no ABI promise: libpesto is a static library, so rebuild against each release.
+
+`ParamTilingPass::TilingType::kScheduled` and `ParamTilingPass::SkewedTilesPolicy::kScheduled`
+are experimental, as their configuration keys are: they stay accepted, but the code they
+generate is not covered.
+
 ## Not stable
 
-- **The C++ API of libpesto** (headers in `lib/include/pesto/`, see
-  [library.md](library.md)). The library is installed and its CMake target is
-  stable, but its classes and functions can change in any release.
+- **libpesto's implementation**: the sources and headers of `lib/src/` (the pass builders of
+  `lib/src/pipeline/` included), which are not installed.
 - **Log messages**: their wording, levels and format. Use the exit status
   instead of parsing stderr.
 - **The test harness and the scripts in `utilities/`** (except the

@@ -1,18 +1,31 @@
 #include <gtest/gtest.h>
 
-#include <pesto/Logging.hpp>
-#include <pesto/Options.hpp>
+#include <cstdlib>
+#include <fstream>
+#include <iterator>
+
+#include "Options.hpp"
+#include "pipeline/param_constraint_json.hpp"
 #include <pesto/ParamConstraint.hpp>
 #include <pesto/PassManager.hpp>
-#include <pesto/Pluto.hpp>
+#include <pesto/PlutoWrapper.hpp>
+#include <pesto/ir/ClastIR.hpp>
 #include <pesto/ir/OpenScopIR.hpp>
+#include <pesto/log/logging.hpp>
+#include <pesto/metadata/FileInfo.hpp>
+#include <pesto/pass/GenClastPass.hpp>
+#include <pesto/pass/ParamTilingPass.hpp>
 #include <pesto/pass/SkewPass.hpp>
-#include <pesto/pass/clast/GenClast.hpp>
-#include <pesto/passbuilder/ParamConstraintJson.hpp>
+#include <pesto/pass/TpzTilingPass.hpp>
+#include <pesto/pipeline/load.hpp>
+#include <pesto/source.hpp>
+#include <pesto/util/TemporaryDirectory.hpp>
 
+#include <cloog/cloog.h>
 #include <osl/generic.h>
 #include <osl/macros.h>
 #include <osl/relation.h>
+#include <osl/scop.h>
 #include <osl/strings.h>
 #include <osl/util.h>
 
@@ -49,9 +62,9 @@ TEST(Logging, SetPatternFormatsEveryLine) {
 }
 
 TEST(Options, HelpAndVersionDoNotRequireAnInput) {
-	EXPECT_TRUE(parse({"pesto", "--help"})->printUsage());
-	EXPECT_TRUE(parse({"pesto", "--version"})->printVersion());
-	EXPECT_FALSE(parse({"pesto"})->isValid());
+	EXPECT_TRUE(parse({"pesto", "--help"})->print_usage());
+	EXPECT_TRUE(parse({"pesto", "--version"})->print_version());
+	EXPECT_FALSE(parse({"pesto"})->is_valid());
 }
 
 TEST(Options, RejectsInvalidArguments) {
@@ -63,93 +76,139 @@ TEST(Options, RejectsInvalidArguments) {
 TEST(Options, RepeatedParsesHaveIndependentFlags) {
 	auto first = parse({"pesto", "--debug", "--readscop", "first.scop"});
 	EXPECT_TRUE(first->debug());
-	EXPECT_TRUE(first->readScop());
+	EXPECT_TRUE(first->read_scop());
 	first.reset();
 	auto second = parse({"pesto", "--debug", "second.c"});
 	EXPECT_TRUE(second->debug());
-	EXPECT_FALSE(second->readScop());
-	EXPECT_EQ(second->outputPath(), "second.pesto.c");
+	EXPECT_FALSE(second->read_scop());
+	EXPECT_EQ(second->output_path(), "second.pesto.c");
 	EXPECT_FALSE(parse({"pesto", "third.c"})->debug());
 }
 
 class TestIR : public pesto::ir::IR {
   public:
-	const std::string &id() const override {
-		static const std::string name = "test-ir";
-		return name;
-	}
+	static constexpr std::string_view kId = "test-ir";
+	std::string_view id() const override { return kId; }
 };
 
 class RecordingPass : public pesto::pass::IPass {
   public:
-	RecordingPass(bool &called, std::string accepted)
-		: IPass("recording"), called_(called), accepted_(std::move(accepted)) {}
-	std::set<std::string> inputIR() const override { return {accepted_}; }
+	RecordingPass(bool &was_called, std::string accepted, std::optional<std::string> produced = std::nullopt)
+		: IPass("recording"), was_called_(was_called), accepted_(std::move(accepted)), produced_(std::move(produced)) {}
+	std::set<std::string_view> input_irs() const override { return {accepted_}; }
+	std::optional<std::string_view> output_ir() const override {
+		if (!produced_) {
+			return std::nullopt;
+		}
+		return *produced_;
+	}
 	pesto::Bundle apply(pesto::Bundle &&bundle) override {
-		called_ = true;
+		was_called_ = true;
 		return std::move(bundle);
 	}
 
   private:
-	bool &called_;
+	bool &was_called_;
 	std::string accepted_;
+	std::optional<std::string> produced_;
 };
 
 TEST(PassManager, RejectsIncompatibleIRBeforeApplyingPass) {
-	bool called = false;
+	bool was_called = false;
 	pesto::PassManager pm;
-	pm.addPass(std::make_unique<RecordingPass>(called, "different-ir"));
+	pm.add_pass(std::make_unique<RecordingPass>(was_called, "different-ir"));
 	EXPECT_THROW(pm.run(pesto::Bundle(std::make_unique<TestIR>())), std::runtime_error);
-	EXPECT_FALSE(called);
+	EXPECT_FALSE(was_called);
 }
 
 TEST(PassManager, RunsCompatiblePass) {
-	bool called = false;
+	bool was_called = false;
 	pesto::PassManager pm;
-	pm.addPass(std::make_unique<RecordingPass>(called, "test-ir"));
+	pm.add_pass(std::make_unique<RecordingPass>(was_called, "test-ir"));
 	auto result = pm.run(pesto::Bundle(std::make_unique<TestIR>()));
-	EXPECT_TRUE(called);
+	EXPECT_TRUE(was_called);
 	EXPECT_EQ(result.ir_id(), "test-ir");
 }
 
 TEST(PassManager, RejectsNullPass) {
 	pesto::PassManager pm;
-	EXPECT_THROW(pm.addPass(nullptr), std::invalid_argument);
+	EXPECT_THROW(pm.add_pass(nullptr), std::invalid_argument);
+}
+
+TEST(PassManager, RejectsAChainThatCannotRun) {
+	bool was_called = false;
+	pesto::PassManager pm;
+	pm.add_pass(std::make_unique<RecordingPass>(was_called, "test-ir", "other-ir"));
+	EXPECT_THROW(pm.add_pass(std::make_unique<RecordingPass>(was_called, "test-ir")), std::invalid_argument);
+	EXPECT_NO_THROW(pm.add_pass(std::make_unique<RecordingPass>(was_called, "other-ir")));
+}
+
+TEST(PassManager, AcceptsAnyPassAfterAnUnknownOutput) {
+	bool was_called = false;
+	pesto::PassManager pm;
+	pm.add_pass(std::make_unique<RecordingPass>(was_called, "test-ir"));
+	EXPECT_NO_THROW(pm.add_pass(std::make_unique<RecordingPass>(was_called, "other-ir")));
+}
+
+TEST(Bundle, TypedIRAccessChecksTheId) {
+	pesto::Bundle bundle(std::make_unique<TestIR>());
+	EXPECT_NE(bundle.ir_as<TestIR>(), nullptr);
+	EXPECT_EQ(bundle.ir_as<pesto::ir::OpenScopIR>(), nullptr);
+	EXPECT_NO_THROW(bundle.ir<TestIR>());
+	EXPECT_THROW(bundle.ir<pesto::ir::OpenScopIR>(), std::runtime_error);
+
+	pesto::Bundle empty;
+	EXPECT_EQ(empty.ir_id(), pesto::Bundle::kEmptyId);
+	EXPECT_EQ(empty.ir_as<TestIR>(), nullptr);
+	EXPECT_THROW(empty.ir<TestIR>(), std::runtime_error);
+}
+
+TEST(OpenScopIR, ReleaseGivesUpOwnership) {
+	osl_scop_p scop = osl_scop_malloc();
+	osl_scop_p released = nullptr;
+	{
+		pesto::ir::OpenScopIR ir(scop);
+		EXPECT_EQ(ir.scop(), scop);
+		released = ir.release();
+		EXPECT_EQ(ir.scop(), nullptr);
+	}
+	EXPECT_EQ(released, scop); // still alive after the IR is gone
+	osl_scop_free(released);
 }
 
 TEST(SkewPass, AcceptsTheOpenScopIRIdentifier) {
 	pesto::pass::SkewPass pass;
-	EXPECT_EQ(pass.inputIR().count(pesto::ir::OpenScopIR::getID()), 1u);
-	EXPECT_EQ(pass.outputIR(), pesto::ir::OpenScopIR::getID());
+	EXPECT_EQ(pass.input_irs().count(pesto::ir::OpenScopIR::kId), 1u);
+	EXPECT_EQ(pass.output_ir(), pesto::ir::OpenScopIR::kId);
 }
 
 TEST(SkewTransform, SubstitutesAnAbsentIterator) {
 	using pesto::pass::SkewTransform;
-	auto x = SkewTransform::parseLine("x = i + 2*j - 1");
-	auto j = SkewTransform::parseLine("j = i - N + 3");
+	auto x = SkewTransform::parse_line("x = i + 2*j - 1");
+	auto j = SkewTransform::parse_line("j = i - N + 3");
 	auto t = SkewTransform::substitute(x, {{"j", j}});
 	EXPECT_EQ(t.name, "x");
 	EXPECT_EQ(t.coeffs, (std::map<std::string, int>{{"N", -2}, {"i", 3}}));
 	EXPECT_EQ(t.constant, 5);
-	EXPECT_EQ(SkewTransform::exprToString(t), "-2*N + 3*i + 5");
+	EXPECT_EQ(SkewTransform::expr_to_string(t), "-2*N + 3*i + 5");
 
 	// A term that cancels out disappears; a target without the name is unchanged.
 	auto y =
-		SkewTransform::substitute(SkewTransform::parseLine("y = j - i"), {{"j", SkewTransform::parseLine("j = i")}});
+		SkewTransform::substitute(SkewTransform::parse_line("y = j - i"), {{"j", SkewTransform::parse_line("j = i")}});
 	EXPECT_TRUE(y.coeffs.empty());
-	EXPECT_EQ(SkewTransform::exprToString(y), "0");
-	auto z = SkewTransform::substitute(SkewTransform::parseLine("z = k"), {{"j", j}});
+	EXPECT_EQ(SkewTransform::expr_to_string(y), "0");
+	auto z = SkewTransform::substitute(SkewTransform::parse_line("z = k"), {{"j", j}});
 	EXPECT_EQ(z.coeffs, (std::map<std::string, int>{{"k", 1}}));
 }
 
 TEST(SkewTransform, AcceptsOneLeadingSign) {
 	using pesto::pass::SkewTransform;
-	auto t = SkewTransform::parseLine("x = -i + N");
+	auto t = SkewTransform::parse_line("x = -i + N");
 	EXPECT_EQ(t.coeffs, (std::map<std::string, int>{{"N", 1}, {"i", -1}}));
-	EXPECT_EQ(SkewTransform::parseLine("j = -1").constant, -1);
-	EXPECT_THROW(SkewTransform::parseLine("x = - - i"), std::runtime_error);
-	EXPECT_THROW(SkewTransform::parseLine("x = i + - j"), std::runtime_error);
-	EXPECT_THROW(SkewTransform::parseLine("x = -"), std::runtime_error);
+	EXPECT_EQ(SkewTransform::parse_line("j = -1").constant, -1);
+	EXPECT_THROW(SkewTransform::parse_line("x = - - i"), std::runtime_error);
+	EXPECT_THROW(SkewTransform::parse_line("x = i + - j"), std::runtime_error);
+	EXPECT_THROW(SkewTransform::parse_line("x = -"), std::runtime_error);
 }
 
 TEST(GenClast, RejectsStatementsWithoutBodies) {
@@ -161,7 +220,7 @@ TEST(GenClast, RejectsStatementsWithoutBodies) {
 }
 
 // A scop with parameters N and M and an unconstrained context.
-osl_scop_p makeParamScop() {
+osl_scop_p make_param_scop() {
 	osl_scop_p scop = osl_scop_malloc();
 	scop->context = osl_relation_pmalloc(osl_util_get_precision(), 0, 4);
 	osl_relation_set_attributes(scop->context, 0, 0, 0, 2);
@@ -176,13 +235,13 @@ osl_scop_p makeParamScop() {
 }
 
 // Evaluates every context row at (N, M).
-bool contextHolds(osl_scop_p scop, long n, long m) {
+bool context_holds(osl_scop_p scop, long n, long m) {
 	osl_relation_p rel = scop->context;
 	for (int r = 0; r < rel->nb_rows; r += 1) {
 		long v = osl_int_get_si(rel->precision, rel->m[r][1]) * n + osl_int_get_si(rel->precision, rel->m[r][2]) * m +
 				 osl_int_get_si(rel->precision, rel->m[r][3]);
-		bool eq = osl_int_zero(rel->precision, rel->m[r][0]);
-		if (eq ? v != 0 : v < 0) {
+		bool is_equality = osl_int_zero(rel->precision, rel->m[r][0]);
+		if (is_equality ? v != 0 : v < 0) {
 			return false;
 		}
 	}
@@ -190,45 +249,45 @@ bool contextHolds(osl_scop_p scop, long n, long m) {
 }
 
 struct ScopGuard {
-	osl_scop_p scop = makeParamScop();
+	osl_scop_p scop = make_param_scop();
 	~ScopGuard() { osl_scop_free(scop); }
 };
 
 TEST(ParamConstraint, DefaultIsNonNegativeParameters) {
 	ScopGuard g;
-	pesto::applyParamConstraint(g.scop, pesto::ParamConstraint());
-	EXPECT_TRUE(contextHolds(g.scop, 0, 0));
-	EXPECT_FALSE(contextHolds(g.scop, -1, 0));
-	EXPECT_FALSE(contextHolds(g.scop, 0, -1));
+	pesto::apply_param_constraint(g.scop, pesto::ParamConstraint());
+	EXPECT_TRUE(context_holds(g.scop, 0, 0));
+	EXPECT_FALSE(context_holds(g.scop, -1, 0));
+	EXPECT_FALSE(context_holds(g.scop, 0, -1));
 }
 
 TEST(ParamConstraint, NoneLeavesContextUntouched) {
 	ScopGuard g;
-	pesto::applyParamConstraint(g.scop, pesto::ParamConstraint::none());
+	pesto::apply_param_constraint(g.scop, pesto::ParamConstraint::none());
 	EXPECT_EQ(g.scop->context->nb_rows, 0);
 }
 
 TEST(ParamConstraint, PerParameterBoundsDefaultOthersToZero) {
 	ScopGuard g;
-	pesto::applyParamConstraint(g.scop, pesto::ParamConstraint(pesto::ParamConstraint::PerParam{{"N", 11}}));
-	EXPECT_TRUE(contextHolds(g.scop, 11, 0));
-	EXPECT_FALSE(contextHolds(g.scop, 10, 0));
-	EXPECT_FALSE(contextHolds(g.scop, 11, -1));
+	pesto::apply_param_constraint(g.scop, pesto::ParamConstraint(pesto::ParamConstraint::PerParam{{"N", 11}}));
+	EXPECT_TRUE(context_holds(g.scop, 11, 0));
+	EXPECT_FALSE(context_holds(g.scop, 10, 0));
+	EXPECT_FALSE(context_holds(g.scop, 11, -1));
 }
 
 TEST(ParamConstraint, IslExpression) {
 	ScopGuard g;
-	pesto::applyParamConstraint(g.scop, pesto::ParamConstraint(std::string("N > 10 and M > 25 and M >= N")));
-	EXPECT_TRUE(contextHolds(g.scop, 11, 26));
-	EXPECT_FALSE(contextHolds(g.scop, 10, 26));
-	EXPECT_FALSE(contextHolds(g.scop, 11, 25));
-	EXPECT_FALSE(contextHolds(g.scop, 30, 29));
+	pesto::apply_param_constraint(g.scop, pesto::ParamConstraint(std::string("N > 10 and M > 25 and M >= N")));
+	EXPECT_TRUE(context_holds(g.scop, 11, 26));
+	EXPECT_FALSE(context_holds(g.scop, 10, 26));
+	EXPECT_FALSE(context_holds(g.scop, 11, 25));
+	EXPECT_FALSE(context_holds(g.scop, 30, 29));
 	// every parameter is also >= 0
 	ScopGuard h;
-	pesto::applyParamConstraint(h.scop, pesto::ParamConstraint(std::string("N > -5")));
-	EXPECT_TRUE(contextHolds(h.scop, 0, 0));
-	EXPECT_FALSE(contextHolds(h.scop, -1, 0));
-	EXPECT_FALSE(contextHolds(h.scop, 0, -1));
+	pesto::apply_param_constraint(h.scop, pesto::ParamConstraint(std::string("N > -5")));
+	EXPECT_TRUE(context_holds(h.scop, 0, 0));
+	EXPECT_FALSE(context_holds(h.scop, -1, 0));
+	EXPECT_FALSE(context_holds(h.scop, 0, -1));
 }
 
 TEST(ParamConstraint, RejectsUnsupportedConstraints) {
@@ -237,44 +296,166 @@ TEST(ParamConstraint, RejectsUnsupportedConstraints) {
 						PC(PC::PerParam{{"N", -1}}), PC(std::string("N = -3")), PC(std::string("N % 2 = 0")),
 						PC(std::string("N >")), PC(std::string("N > 3 and N < 2"))}) {
 		ScopGuard g;
-		EXPECT_THROW(pesto::applyParamConstraint(g.scop, c), std::invalid_argument) << c.str();
+		EXPECT_THROW(pesto::apply_param_constraint(g.scop, c), std::invalid_argument) << c.str();
 	}
 }
 
 TEST(ParamConstraint, ParsesJsonForms) {
 	auto logger = pesto::log::get_logger("test");
-	using pesto::builder::parseParamConstraint;
-	EXPECT_TRUE(parseParamConstraint(nullptr, "k", *logger).isNone());
-	EXPECT_THROW(parseParamConstraint(-1, "k", *logger), std::invalid_argument);
-	EXPECT_EQ(std::get<int>(parseParamConstraint(10, "k", *logger).spec), 10);
-	EXPECT_EQ(std::get<int>(parseParamConstraint(0, "k", *logger).spec), 0);
-	EXPECT_THROW(parseParamConstraint(-2, "k", *logger), std::invalid_argument);
-	EXPECT_THROW(parseParamConstraint(json{{"N", -3}}, "k", *logger), std::invalid_argument);
-	auto per = parseParamConstraint(json{{"N", 11}, {"M", 26}}, "k", *logger);
+	using pesto::pipeline::Json;
+	using pesto::pipeline::parse_param_constraint;
+	EXPECT_TRUE(parse_param_constraint(nullptr, "k", *logger).is_none());
+	EXPECT_THROW(parse_param_constraint(-1, "k", *logger), std::invalid_argument);
+	EXPECT_EQ(std::get<int>(parse_param_constraint(10, "k", *logger).spec), 10);
+	EXPECT_EQ(std::get<int>(parse_param_constraint(0, "k", *logger).spec), 0);
+	EXPECT_THROW(parse_param_constraint(-2, "k", *logger), std::invalid_argument);
+	EXPECT_THROW(parse_param_constraint(Json{{"N", -3}}, "k", *logger), std::invalid_argument);
+	auto per = parse_param_constraint(Json{{"N", 11}, {"M", 26}}, "k", *logger);
 	EXPECT_EQ((std::get<pesto::ParamConstraint::PerParam>(per.spec)),
 			  (pesto::ParamConstraint::PerParam{{"N", 11}, {"M", 26}}));
-	EXPECT_EQ(std::get<std::string>(parseParamConstraint("N > 10", "k", *logger).spec), "N > 10");
-	EXPECT_THROW(parseParamConstraint(true, "k", *logger), std::invalid_argument);
-	EXPECT_THROW(parseParamConstraint(json{{"N", "x"}}, "k", *logger), std::invalid_argument);
-	EXPECT_THROW(parseParamConstraint(json::array({1}), "k", *logger), std::invalid_argument);
+	EXPECT_EQ(std::get<std::string>(parse_param_constraint("N > 10", "k", *logger).spec), "N > 10");
+	EXPECT_THROW(parse_param_constraint(true, "k", *logger), std::invalid_argument);
+	EXPECT_THROW(parse_param_constraint(Json{{"N", "x"}}, "k", *logger), std::invalid_argument);
+	EXPECT_THROW(parse_param_constraint(Json::array({1}), "k", *logger), std::invalid_argument);
 }
 
 TEST(GenClast, DefaultCodegenContextIsZero) {
 	pesto::pass::GenClastPass pass;
-	EXPECT_EQ(std::get<int>(pass.codegenContext.spec), 0);
+	EXPECT_EQ(std::get<int>(pass.options().codegen_context.spec), 0);
 }
 
 TEST(PlutoOptions, RejectsInvalidTileSizesWithoutChangingTheConfiguration) {
 	pesto::PlutoWrapper pluto;
-	pluto.setTileSizes({1, 3, 64});
-	EXPECT_THROW(pluto.setTileSizes({0}), std::invalid_argument);
-	EXPECT_THROW(pluto.setTileSizes({-1, 3}), std::invalid_argument);
-	EXPECT_THROW(pluto.setTileSizes(std::vector<int>{}), std::invalid_argument);
-	EXPECT_THROW(pluto.pushTileSize(0), std::invalid_argument);
-	EXPECT_EQ(pluto.getOptions().tile_sizes_len, 3);
-	EXPECT_EQ(pluto.getOptions().tile_sizes[0], 1);
-	EXPECT_EQ(pluto.getOptions().tile_sizes[1], 3);
-	EXPECT_EQ(pluto.getOptions().tile_sizes[2], 64);
+	pluto.set_tile_sizes({1, 3, 64});
+	EXPECT_THROW(pluto.set_tile_sizes({0}), std::invalid_argument);
+	EXPECT_THROW(pluto.set_tile_sizes({-1, 3}), std::invalid_argument);
+	EXPECT_THROW(pluto.set_tile_sizes(std::vector<int>{}), std::invalid_argument);
+	EXPECT_THROW(pluto.push_tile_size(0), std::invalid_argument);
+	EXPECT_EQ(pluto.get_options().tile_sizes_len, 3);
+	EXPECT_EQ(pluto.get_options().tile_sizes[0], 1);
+	EXPECT_EQ(pluto.get_options().tile_sizes[1], 3);
+	EXPECT_EQ(pluto.get_options().tile_sizes[2], 64);
+}
+
+// Post-Pluto scops of test/GTest/data, made by pesto with a dump-osl pass after Pluto.
+osl_scop_p read_scop(const std::string &name) {
+	const std::string path = std::string(PESTO_TEST_DATA_DIR) + "/" + name;
+	FILE *file = fopen(path.c_str(), "r");
+	if (!file) {
+		throw std::runtime_error("cannot open " + path);
+	}
+	osl_scop_p scop = osl_scop_read(file);
+	fclose(file);
+	return scop;
+}
+
+// Applies `pass` to a fresh bundle of `scop_name` and prints the resulting clast.
+std::string apply_and_print(pesto::pass::IPass &pass, const std::string &scop_name, const std::filesystem::path &dir) {
+	std::filesystem::create_directories(dir);
+	pesto::Bundle bundle(std::make_unique<pesto::ir::OpenScopIR>(read_scop(scop_name)));
+	bundle.metadata.set(pesto::metadata::FileInfo{dir / "input.c", dir / "output.c"});
+	pesto::Bundle result = pass.apply(std::move(bundle));
+
+	auto &clast = result.ir<pesto::ir::ClastIR>();
+	char *text = nullptr;
+	size_t size = 0;
+	FILE *stream = open_memstream(&text, &size);
+	clast_pprint(stream, clast.root(), 0, clast.get_cloog_options());
+	fclose(stream);
+	std::string printed(text, size);
+	free(text);
+	return printed;
+}
+
+pesto::pass::ParamTilingPass::Options algebraic_tiling() {
+	using pesto::pass::ParamTilingPass;
+	ParamTilingPass::Options options;
+	options.should_gen_trahrhe = true;
+	options.tiling_types = {ParamTilingPass::TilingType::kAlgebraic};
+	options.bound_correction_strategy = ParamTilingPass::BoundCorrectionStrategy::kShoutAndDie;
+	return options;
+}
+
+// A pass object gives the same result on its second bundle as a fresh object.
+template <class Pass> void expect_reusable(const typename Pass::Options &options, const std::string &scop_name) {
+	pesto::util::TemporaryDirectory dir;
+	Pass reused(options);
+	const std::string first = apply_and_print(reused, scop_name, dir.path() / "first");
+	const std::string second = apply_and_print(reused, scop_name, dir.path() / "second");
+	Pass fresh(options);
+	const std::string from_fresh = apply_and_print(fresh, scop_name, dir.path() / "fresh");
+
+	EXPECT_FALSE(first.empty());
+	EXPECT_EQ(first, second);
+	EXPECT_EQ(first, from_fresh);
+}
+
+TEST(PassReuse, ParamTilingKeepsNoStateBetweenRuns) {
+	expect_reusable<pesto::pass::ParamTilingPass>(algebraic_tiling(), "tri.scop");
+}
+
+TEST(PassReuse, TpzTilingKeepsNoStateBetweenRuns) {
+	expect_reusable<pesto::pass::TpzTilingPass>(pesto::pass::TpzTilingPass::Options(), "jac.scop");
+}
+
+TEST(PassReuse, ScheduledFallbackLeavesTheOptionsUnchanged) {
+	using pesto::pass::ParamTilingPass;
+	auto options = algebraic_tiling();
+	options.skewed_tiles_policy = ParamTilingPass::SkewedTilesPolicy::kScheduled;
+	ParamTilingPass pass(options);
+
+	pesto::util::TemporaryDirectory dir;
+	const std::string first = apply_and_print(pass, "jac.scop", dir.path() / "first");
+	EXPECT_EQ(pass.options().tiling_types, options.tiling_types);
+	EXPECT_EQ(apply_and_print(pass, "jac.scop", dir.path() / "second"), first);
+}
+
+TEST(Pipeline, RejectsInvalidConfigurations) {
+	using pesto::pipeline::load_pipeline;
+	using pesto::pipeline::load_pipeline_from_string;
+	EXPECT_THROW(load_pipeline_from_string("{"), std::invalid_argument);
+	EXPECT_THROW(load_pipeline_from_string(R"({"passes": [{"uuid": "no-such-pass"}]})"), std::invalid_argument);
+	EXPECT_THROW(load_pipeline_from_string(R"({"passes": [{"uuid": "pluto", "tile": 3}]})"), std::invalid_argument);
+	EXPECT_THROW(load_pipeline_from_string(R"({"passes": [{"uuid": "isl-tpz-tiling"}, {"uuid": "pluto"}]})"),
+				 std::invalid_argument);
+	EXPECT_THROW(load_pipeline("no-such-file.json"), std::runtime_error);
+	EXPECT_NO_THROW(load_pipeline_from_string(R"({"passes": [{"uuid": "pluto"}, {"uuid": "codegen-cloog"}]})"));
+}
+
+// The library calls of doc/library.md give the file the command line writes.
+TEST(Pipeline, LibraryRunMatchesTheCommandLine) {
+	const std::string config = R"({"passes": [
+		{"uuid": "pluto", "options": {"tile": true, "parallel": true}},
+		{"uuid": "param-tiling", "types": ["algebraic"]},
+		{"uuid": "codegen-cloog"}
+	]})";
+	pesto::util::TemporaryDirectory dir;
+	const auto input = std::filesystem::path(PESTO_TEST_DATA_DIR) / "tri.c";
+
+	const auto from_library = dir.path() / "library.c";
+	pesto::PassManager passes = pesto::pipeline::load_pipeline_from_string(config);
+	pesto::Bundle bundle = passes.run(pesto::read_source(input, from_library));
+	pesto::emit_source(bundle);
+
+	const auto config_file = dir.path() / "config.json";
+	std::ofstream(config_file) << config;
+	const auto from_cli = dir.path() / "cli.c";
+	const std::string command =
+		std::string(PESTO_CLI) + " -q -c " + config_file.string() + " -o " + from_cli.string() + " " + input.string();
+	ASSERT_EQ(std::system(command.c_str()), 0);
+
+	auto read = [](const std::filesystem::path &path) {
+		std::ifstream file(path);
+		return std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+	};
+	const std::string library_text = read(from_library);
+	EXPECT_NE(library_text.find("#pragma omp parallel for"), std::string::npos);
+	// The two runs differ only in the name of the output, which the tile headers are named after.
+	std::string cli_text = read(from_cli);
+	for (std::string::size_type at = 0; (at = cli_text.find("cli.", at)) != std::string::npos;) {
+		cli_text.replace(at, 4, "library.");
+	}
+	EXPECT_EQ(library_text, cli_text);
 }
 
 } // namespace

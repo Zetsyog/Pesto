@@ -142,3 +142,16 @@ coordinate.
 
 Any other key, a value of the wrong type, or an unknown `reductionExtent` value
 is rejected with an error that names it.
+
+## C++
+
+`pesto::pass::TpzTilingPass` takes these options as `TpzTilingPass::Options` fields ([library.md](../library.md)):
+
+| JSON key                | `Options` field                                                                 |
+| ----------------------- | ------------------------------------------------------------------------------- |
+| `useMinVolume`          | `should_use_min_volume`                                                         |
+| `tileReduction`         | `should_tile_reduction`                                                         |
+| `reductionTileAboveGap` | `should_tile_reduction_above_gap` (`std::optional`: unset lets the pass choose) |
+| `reductionExtent`       | `reduction_extent` (`ReductionExtent`)                                          |
+| `maxcut`                | `maxcut_source` (`MaxcutSource`)                                                |
+| `clast`                 | `gen_clast` (a `GenClastPass::Options`)                                         |

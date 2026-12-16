@@ -5,12 +5,12 @@
  * Copyright (c) 2024 Clément Rossetti
  */
 
-#include <pesto/CLI.hpp>
+#include "CLI.hpp"
 
 int main(int argc, char **argv) {
 	pesto::CLI cli;
 
-	int exitCode = cli.start(argc, argv);
+	int exit_code = cli.start(argc, argv);
 
-	return exitCode;
+	return exit_code;
 }

@@ -17,7 +17,7 @@
 
 namespace pesto {
 
-namespace ir::converter {
+namespace ir {
 
 class Scop2Isl {
 
@@ -31,31 +31,31 @@ class Scop2Isl {
 	 */
 	void convert(osl_scop_p scop);
 
-	__isl_give isl_space *getParamSpace() const;
-	__isl_give isl_set *getContext() const;
-	__isl_give isl_union_set *getDomains() const;
-	__isl_give isl_union_map *getSchedules() const;
-	__isl_give isl_union_map *getReads() const;
-	__isl_give isl_union_map *getWrites() const;
-	__isl_give isl_union_map *getMayWrites() const;
+	__isl_give isl_space *get_param_space() const;
+	__isl_give isl_set *get_context() const;
+	__isl_give isl_union_set *get_domains() const;
+	__isl_give isl_union_map *get_schedules() const;
+	__isl_give isl_union_map *get_reads() const;
+	__isl_give isl_union_map *get_writes() const;
+	__isl_give isl_union_map *get_may_writes() const;
 
   private:
-	isl_ctx *ctx;
-	osl_scop_p scop;
+	isl_ctx *ctx_;
+	osl_scop_p scop_;
 
-	isl_space *param_space;
-	isl_set *context;
-	isl_union_set *domain;
-	isl_union_map *schedule;
-	isl_union_map *reads;
-	isl_union_map *writes;
-	isl_union_map *may_writes;
+	isl_space *param_space_;
+	isl_set *context_;
+	isl_union_set *domain_;
+	isl_union_map *schedule_;
+	isl_union_map *reads_;
+	isl_union_map *writes_;
+	isl_union_map *may_writes_;
 
-	__isl_give isl_space *islDomainSpaceFromStatement(osl_statement_p stmt);
-	__isl_give isl_set *islSetFromStatement(osl_statement_p stmt);
-	__isl_give isl_map *islScheduleFromStatement(osl_statement_p stmt);
+	__isl_give isl_space *isl_domain_space_from_statement(osl_statement_p stmt);
+	__isl_give isl_set *isl_set_from_statement(osl_statement_p stmt);
+	__isl_give isl_map *isl_schedule_from_statement(osl_statement_p stmt);
 };
 
-} // namespace ir::converter
+} // namespace ir
 
 } // namespace pesto

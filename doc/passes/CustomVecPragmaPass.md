@@ -23,3 +23,11 @@ Required. A string: the text of the pragma, written after `#pragma ` in the
 generated code. For example `"GCC ivdep"`, `"omp simd"` or `"clang loop vectorize(enable)"`.
 
 No other key is accepted.
+
+## C++
+
+`pesto::pass::CustomVecPragmaPass` takes these options as `CustomVecPragmaPass::Options` fields ([library.md](../library.md)):
+
+| JSON key | `Options` field |
+| -------- | --------------- |
+| `pragma` | `pragma`        |

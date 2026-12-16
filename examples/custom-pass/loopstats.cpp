@@ -6,13 +6,13 @@
 
 #include <clan/clan.h>
 
-#include <pesto/Logging.hpp>
 #include <pesto/PassManager.hpp>
-#include <pesto/pass/Pluto.hpp>
+#include <pesto/log/logging.hpp>
+#include <pesto/pass/PlutoPass.hpp>
 
 #include "LoopStatsPass.hpp"
 
-int loopstats_run(const char *code, struct loopstats *stats) {
+int loopstats_run(const char *code, struct LoopStats *stats) {
 	pesto::log::set_level(spdlog::level::warn);
 
 	FILE *in = fmemopen(const_cast<char *>(code), std::strlen(code), "r");
@@ -27,15 +27,13 @@ int loopstats_run(const char *code, struct loopstats *stats) {
 		return 1;
 	}
 
-	auto statsPass = std::make_unique<LoopStatsPass>();
-	LoopStatsPass *statsView = statsPass.get(); // the PassManager owns the pass
-
 	pesto::PassManager passes;
-	passes.addPass(std::make_unique<pesto::pass::PlutoPass>());
-	passes.addPass(std::move(statsPass));
-	passes.run(pesto::Bundle(std::make_unique<pesto::ir::OpenScopIR>(scop)));
+	passes.add_pass(std::make_unique<pesto::pass::PlutoPass>());
+	passes.add_pass(std::make_unique<LoopStatsPass>());
+	pesto::Bundle result = passes.run(pesto::Bundle(std::make_unique<pesto::ir::OpenScopIR>(scop)));
 
-	stats->statements = statsView->statements();
-	stats->max_schedule_depth = statsView->maxScheduleDepth();
+	const auto &found = result.metadata.get<ScheduleStats>();
+	stats->statements = found.statements;
+	stats->max_schedule_depth = found.max_schedule_depth;
 	return 0;
 }

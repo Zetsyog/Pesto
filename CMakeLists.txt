@@ -75,6 +75,10 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # Everything built here can go into a consumer's shared library.
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+# compile_commands.json, for clang-tidy (utilities/check-style.sh) and editors.
+if(PROJECT_IS_TOP_LEVEL)
+	set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+endif()
 
 # Pinned dependency sources (and vendored-archive switch)
 include(cmake/deps.cmake)
@@ -87,8 +91,6 @@ find_package(Doxygen)
 if(PESTO_BUILD_LIB)
 	include(cmake/muparser.cmake)
 	include(cmake/spdlog.cmake)
-endif()
-if(PESTO_BUILD_CLI)
 	include(cmake/json.cmake)
 endif()
 if(PESTO_BUILD_TESTS)
@@ -108,10 +110,8 @@ if(PESTO_BUILD_LIB)
 		pluto
 		polylib
 		trahrhe
+		clan
 	)
-endif()
-if(PESTO_BUILD_CLI)
-	list(APPEND PESTO_POLYHEDRAL_REQUIRED clan)
 endif()
 if(PROJECT_IS_TOP_LEVEL)
 	set(PESTO_POLYHEDRAL_LIBS_DEFAULT all)

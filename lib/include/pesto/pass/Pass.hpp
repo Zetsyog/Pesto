@@ -7,64 +7,55 @@
 
 #pragma once
 
+#include <memory>
+#include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 
-#include <pluto/pluto.h>
-
-#include <pesto/Logging.hpp>
-#include <pesto/bundle/Bundle.hpp>
+#include <pesto/Bundle.hpp>
+#include <pesto/log/logging.hpp>
 
 namespace pesto {
 
 namespace pass {
 
 /**
- * Base interface for a pass that operates on a Program
- * A pass must have a name
- * A pass must implement the run method that will be called on the Program
- * by the PassManager
+ * Base interface of a pass: a transformation of a Bundle, run by a PassManager.
+ *
+ * Contract, for the passes of libpesto and expected from custom passes:
+ * - A pass object can be applied to any number of bundles, one after the other, and gives the
+ *   same result as a fresh object each time: apply() keeps no state between calls. State that
+ *   must follow a program through the pipeline belongs to the bundle's metadata.
+ * - apply() never changes the pass's options.
+ * - A pass object is not thread-safe: do not call apply() on one object from two threads.
+ * - A pass must have a name, used for logging.
  */
 class IPass {
   public:
-	IPass(std::string name);
+	explicit IPass(std::string name);
 	virtual ~IPass();
 
-	/**
-	 * @brief apply the pass on a Bundle
-	 * @param bundle the program to apply the pass on
-	 */
+	/** Applies the pass to `bundle` and returns it, changed or not. */
 	virtual Bundle apply(Bundle &&bundle) = 0;
 
-	/**
-	 * @brief get the input IR type
-	 * @return the input IR type
-	 */
-	virtual std::set<std::string> inputIR() const {
-		return {};
-	}
+	/** The ids (IR kId) of the IRs the pass accepts. The PassManager checks it before apply(). */
+	virtual std::set<std::string_view> input_irs() const = 0;
 
 	/**
-	 * @brief get the output IR type
-	 * @return the output IR type
+	 * The id of the IR apply() returns, or std::nullopt when it cannot be known in advance or the
+	 * pass leaves no IR. PassManager::add_pass() checks it against the next pass's input_irs().
 	 */
-	virtual std::string outputIR() const {
-		return "";
-	}
+	virtual std::optional<std::string_view> output_ir() const = 0;
 
-	/**
-	 * @brief get the name of the pass
-	 * Pass name should be unique
-	 * It is used for logging and debugging purposes
-	 * @return the name of the pass
-	 */
-	virtual std::string getName() const {
-		return name;
+	/** The name of the pass, used for logging. */
+	std::string_view name() const {
+		return name_;
 	}
 
   protected:
-	std::string name;
-	std::shared_ptr<spdlog::logger> logger;
+	std::string name_;
+	std::shared_ptr<spdlog::logger> logger_;
 };
 
 } // namespace pass

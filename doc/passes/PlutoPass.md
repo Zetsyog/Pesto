@@ -153,3 +153,13 @@ value of the wrong type. A typo never silently falls back to Pluto's default.
 - The pass operates on OpenScop IR.
 - Pluto is run in place on the scop.
 - `tile-sizes` defaults to `[32]` in the Pluto wrapper when not overridden.
+
+## C++
+
+`pesto::pass::PlutoPass` takes these options as `PlutoPass::Options` fields ([library.md](../library.md)):
+
+| JSON key                 | `Options` field         |
+| ------------------------ | ----------------------- |
+| `options.check_legality` | `should_check_legality` |
+
+Every other key of `options` is the Pluto option of the same name: set it on `pass.pluto().get_options()` (a `PlutoOptions`), or `pass.pluto().set_tile_sizes()` for `tile-sizes`.

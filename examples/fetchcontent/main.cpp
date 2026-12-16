@@ -10,13 +10,13 @@
 #include <clan/clan.h>
 #include <osl/osl.h>
 
-#include <pesto/Logging.hpp>
+#include <pesto/Bundle.hpp>
 #include <pesto/PassManager.hpp>
-#include <pesto/bundle/Bundle.hpp>
 #include <pesto/ir/OpenScopIR.hpp>
-#include <pesto/pass/Pluto.hpp>
+#include <pesto/log/logging.hpp>
+#include <pesto/pass/PlutoPass.hpp>
 
-static const char kernel[] = R"(
+static const char kKernel[] = R"(
 #pragma scop
 for (i = 1; i < N - 1; i++)
   for (j = 1; j < N - 1; j++)
@@ -40,7 +40,7 @@ static osl_scop_p extract_scop(const char *code) {
 int main() {
 	pesto::log::set_level(spdlog::level::warn);
 
-	osl_scop_p scop = extract_scop(kernel);
+	osl_scop_p scop = extract_scop(kKernel);
 	if (scop == nullptr) {
 		std::fprintf(stderr, "clan could not extract a SCoP\n");
 		return 1;
@@ -50,16 +50,16 @@ int main() {
 	pesto::Bundle bundle(std::make_unique<pesto::ir::OpenScopIR>(scop));
 
 	pesto::PassManager passes;
-	passes.addPass(std::make_unique<pesto::pass::PlutoPass>());
+	passes.add_pass(std::make_unique<pesto::pass::PlutoPass>());
 	bundle = passes.run(std::move(bundle));
 
-	auto *ir = dynamic_cast<pesto::ir::OpenScopIR *>(bundle.get_ir());
+	auto *ir = bundle.ir_as<pesto::ir::OpenScopIR>();
 	if (ir == nullptr) {
 		std::fprintf(stderr, "the pipeline did not produce OpenScop\n");
 		return 1;
 	}
 	int count = 0;
-	for (osl_statement_p s = ir->c_scop()->statement; s != nullptr; s = s->next) {
+	for (osl_statement_p s = ir->scop()->statement; s != nullptr; s = s->next) {
 		std::printf("statement %d, schedule after Pluto:\n", count++);
 		osl_relation_print(stdout, s->scattering);
 	}

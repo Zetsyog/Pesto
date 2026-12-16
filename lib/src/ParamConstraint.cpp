@@ -5,8 +5,8 @@
  * Copyright (c) 2024 Clément Rossetti
  */
 
-#include <pesto/Logging.hpp>
 #include <pesto/ParamConstraint.hpp>
+#include <pesto/log/logging.hpp>
 
 #include <sstream>
 #include <stdexcept>
@@ -30,12 +30,12 @@ namespace {
 
 /** One affine row over the parameters: sum(coeffs[i] * P_i) + cst (== | >=) 0. */
 struct ParamRow {
-	bool isEq = false;
+	bool is_equality = false;
 	std::vector<long> coeffs;
 	long cst = 0;
 };
 
-std::vector<std::string> scopParamNames(osl_scop_p scop) {
+std::vector<std::string> scop_param_names(osl_scop_p scop) {
 	std::vector<std::string> names;
 	int nparam = osl_scop_get_nb_parameters(scop);
 	if (nparam <= 0) {
@@ -51,7 +51,7 @@ std::vector<std::string> scopParamNames(osl_scop_p scop) {
 	return names;
 }
 
-std::string paramTuple(const std::vector<std::string> &names) {
+std::string param_tuple(const std::vector<std::string> &names) {
 	std::string s = "[";
 	for (size_t i = 0; i < names.size(); i += 1) {
 		s += (i ? ", " : "") + names[i];
@@ -59,7 +59,7 @@ std::string paramTuple(const std::vector<std::string> &names) {
 	return s + "]";
 }
 
-std::vector<ParamRow> lowerBoundRows(const std::vector<int> &bounds) {
+std::vector<ParamRow> lower_bound_rows(const std::vector<int> &bounds) {
 	std::vector<ParamRow> rows;
 	for (size_t i = 0; i < bounds.size(); i += 1) {
 		ParamRow row;
@@ -71,7 +71,7 @@ std::vector<ParamRow> lowerBoundRows(const std::vector<int> &bounds) {
 	return rows;
 }
 
-long valToLong(isl_val *v, const std::string &expr) {
+long val_to_long(isl_val *v, const std::string &expr) {
 	if (v == nullptr || !isl_val_is_int(v)) {
 		isl_val_free(v);
 		throw std::invalid_argument("param constraint \"" + expr + "\": non-integer coefficient");
@@ -81,11 +81,11 @@ long valToLong(isl_val *v, const std::string &expr) {
 	return r;
 }
 
-std::vector<ParamRow> exprRows(const std::vector<std::string> &names, const std::string &expr) {
+std::vector<ParamRow> expr_rows(const std::vector<std::string> &names, const std::string &expr) {
 	isl_ctx *ctx = isl_ctx_alloc();
 	isl_options_set_on_error(ctx, ISL_ON_ERROR_CONTINUE);
 
-	std::string str = paramTuple(names) + " -> { : " + expr + " }";
+	std::string str = param_tuple(names) + " -> { : " + expr + " }";
 	isl_set *set = isl_set_read_from_str(ctx, str.c_str());
 
 	auto fail = [&](const std::string &why) {
@@ -95,10 +95,10 @@ std::vector<ParamRow> exprRows(const std::vector<std::string> &names, const std:
 	};
 
 	if (set == nullptr) {
-		fail("cannot parse it (unknown parameter or invalid isl syntax); scop parameters are " + paramTuple(names));
+		fail("cannot parse it (unknown parameter or invalid isl syntax); scop parameters are " + param_tuple(names));
 	}
 	if ((int)isl_set_dim(set, isl_dim_param) != (int)names.size()) {
-		fail("it names parameters that are not in the scop " + paramTuple(names));
+		fail("it names parameters that are not in the scop " + param_tuple(names));
 	}
 	set = isl_set_coalesce(set);
 	isl_size nbset = isl_set_n_basic_set(set);
@@ -110,13 +110,13 @@ std::vector<ParamRow> exprRows(const std::vector<std::string> &names, const std:
 	}
 
 	// Parameters are sizes: every parameter is also >= 0.
-	std::string nonNegative;
+	std::string non_negative;
 	for (const std::string &name : names) {
-		nonNegative += (nonNegative.empty() ? "" : " and ") + name + " >= 0";
+		non_negative += (non_negative.empty() ? "" : " and ") + name + " >= 0";
 	}
-	if (!nonNegative.empty()) {
-		std::string nonNegativeStr = paramTuple(names) + " -> { : " + nonNegative + " }";
-		set = isl_set_intersect(set, isl_set_read_from_str(ctx, nonNegativeStr.c_str()));
+	if (!non_negative.empty()) {
+		std::string non_negative_str = param_tuple(names) + " -> { : " + non_negative + " }";
+		set = isl_set_intersect(set, isl_set_read_from_str(ctx, non_negative_str.c_str()));
 		set = isl_set_coalesce(set);
 		if (set == nullptr || isl_set_n_basic_set(set) != 1) {
 			fail("it allows no non-negative parameter values (parameters are >= 0)");
@@ -144,12 +144,12 @@ std::vector<ParamRow> exprRows(const std::vector<std::string> &names, const std:
 			auto *d = static_cast<Data *>(user);
 			try {
 				ParamRow row;
-				row.isEq = isl_constraint_is_equality(c);
+				row.is_equality = isl_constraint_is_equality(c);
 				for (size_t i = 0; i < d->names->size(); i += 1) {
 					row.coeffs.push_back(
-						valToLong(isl_constraint_get_coefficient_val(c, isl_dim_param, (int)i), *d->expr));
+						val_to_long(isl_constraint_get_coefficient_val(c, isl_dim_param, (int)i), *d->expr));
 				}
-				row.cst = valToLong(isl_constraint_get_constant_val(c), *d->expr);
+				row.cst = val_to_long(isl_constraint_get_constant_val(c), *d->expr);
 				d->rows.push_back(std::move(row));
 			} catch (const std::exception &e) {
 				d->error = e.what();
@@ -171,13 +171,13 @@ std::vector<ParamRow> exprRows(const std::vector<std::string> &names, const std:
 	return data.rows;
 }
 
-void appendRows(osl_relation_p rel, const std::vector<ParamRow> &rows) {
+void append_rows(osl_relation_p rel, const std::vector<ParamRow> &rows) {
 	int nparam = rel->nb_parameters;
 	int base = 1 + rel->nb_output_dims + rel->nb_input_dims + rel->nb_local_dims;
 	for (const ParamRow &row : rows) {
 		int r = rel->nb_rows;
 		osl_relation_insert_blank_row(rel, r);
-		osl_int_set_si(rel->precision, &rel->m[r][0], row.isEq ? 0 : 1);
+		osl_int_set_si(rel->precision, &rel->m[r][0], row.is_equality ? 0 : 1);
 		for (int i = 0; i < nparam; i += 1) {
 			osl_int_set_si(rel->precision, &rel->m[r][base + i], row.coeffs[i]);
 		}
@@ -186,27 +186,27 @@ void appendRows(osl_relation_p rel, const std::vector<ParamRow> &rows) {
 }
 
 /** Returns true if the context is known to be empty. */
-bool contextIsEmpty(osl_relation_p context, const std::vector<std::string> &names) {
+bool context_is_empty(osl_relation_p context, const std::vector<std::string> &names) {
 	std::ostringstream os;
-	os << paramTuple(names) << " -> { ";
-	bool firstPart = true;
+	os << param_tuple(names) << " -> { ";
+	bool is_first_part = true;
 	for (osl_relation_p rel = context; rel != nullptr; rel = rel->next) {
 		if (rel->nb_output_dims || rel->nb_input_dims || rel->nb_local_dims) {
 			return false; // not worth handling, just skip the check
 		}
-		os << (firstPart ? "" : "; ") << ": ";
-		firstPart = false;
-		bool firstRow = true;
+		os << (is_first_part ? "" : "; ") << ": ";
+		is_first_part = false;
+		bool is_first_row = true;
 		for (int r = 0; r < rel->nb_rows; r += 1) {
-			os << (firstRow ? "" : " and ") << "0";
-			firstRow = false;
+			os << (is_first_row ? "" : " and ") << "0";
+			is_first_row = false;
 			for (int i = 0; i < rel->nb_parameters; i += 1) {
 				os << " + (" << osl_int_get_si(rel->precision, rel->m[r][1 + i]) << ")*" << names[i];
 			}
 			os << " + (" << osl_int_get_si(rel->precision, rel->m[r][rel->nb_columns - 1]) << ")";
 			os << (osl_int_zero(rel->precision, rel->m[r][0]) ? " = 0" : " >= 0");
 		}
-		if (firstRow) {
+		if (is_first_row) {
 			os << "true";
 		}
 	}
@@ -215,10 +215,10 @@ bool contextIsEmpty(osl_relation_p context, const std::vector<std::string> &name
 	isl_ctx *ctx = isl_ctx_alloc();
 	isl_options_set_on_error(ctx, ISL_ON_ERROR_CONTINUE);
 	isl_set *set = isl_set_read_from_str(ctx, os.str().c_str());
-	bool empty = set != nullptr && isl_set_is_empty(set) == isl_bool_true;
+	bool is_empty = set != nullptr && isl_set_is_empty(set) == isl_bool_true;
 	isl_set_free(set);
 	isl_ctx_free(ctx);
-	return empty;
+	return is_empty;
 }
 
 } // namespace
@@ -240,8 +240,8 @@ std::string ParamConstraint::str() const {
 	return std::get<std::string>(spec);
 }
 
-void applyParamConstraint(osl_scop_p scop, const ParamConstraint &constraint) {
-	if (scop == nullptr || constraint.isNone()) {
+void apply_param_constraint(osl_scop_p scop, const ParamConstraint &constraint) {
+	if (scop == nullptr || constraint.is_none()) {
 		return;
 	}
 	auto logger = log::get_logger("param-constraint");
@@ -254,36 +254,36 @@ void applyParamConstraint(osl_scop_p scop, const ParamConstraint &constraint) {
 	std::vector<std::string> names;
 	std::vector<ParamRow> rows;
 
-	auto checkBound = [](int v, const std::string &what) {
+	auto check_bound = [](int v, const std::string &what) {
 		if (v < 0) {
 			throw std::invalid_argument("param constraint: " + what + " must be >= 0, got " + std::to_string(v));
 		}
 	};
 
 	if (auto *v = std::get_if<int>(&constraint.spec)) {
-		checkBound(*v, "the lower bound");
-		rows = lowerBoundRows(std::vector<int>(nparam, *v));
+		check_bound(*v, "the lower bound");
+		rows = lower_bound_rows(std::vector<int>(nparam, *v));
 	} else if (auto *m = std::get_if<ParamConstraint::PerParam>(&constraint.spec)) {
-		names = scopParamNames(scop);
+		names = scop_param_names(scop);
 		std::vector<int> bounds(nparam, 0);
 		for (auto &[name, v] : *m) {
-			checkBound(v, "the lower bound of '" + name + "'");
-			bool found = false;
+			check_bound(v, "the lower bound of '" + name + "'");
+			bool is_found = false;
 			for (int i = 0; i < nparam; i += 1) {
 				if (names[i] == name) {
 					bounds[i] = v;
-					found = true;
+					is_found = true;
 				}
 			}
-			if (!found) {
+			if (!is_found) {
 				throw std::invalid_argument("param constraint: unknown parameter '" + name + "'; scop parameters are " +
-											paramTuple(names));
+											param_tuple(names));
 			}
 		}
-		rows = lowerBoundRows(bounds);
+		rows = lower_bound_rows(bounds);
 	} else {
-		names = scopParamNames(scop);
-		rows = exprRows(names, std::get<std::string>(constraint.spec));
+		names = scop_param_names(scop);
+		rows = expr_rows(names, std::get<std::string>(constraint.spec));
 	}
 
 	if (scop->context == nullptr) {
@@ -295,7 +295,7 @@ void applyParamConstraint(osl_scop_p scop, const ParamConstraint &constraint) {
 		if (rel->nb_parameters != nparam) {
 			throw std::runtime_error("param constraint: scop context has an unexpected number of parameters");
 		}
-		appendRows(rel, rows);
+		append_rows(rel, rows);
 	}
 
 	logger->debug("Added parameter constraint to the scop context: {}", constraint.str());
@@ -303,12 +303,12 @@ void applyParamConstraint(osl_scop_p scop, const ParamConstraint &constraint) {
 	if (nparam > 0) {
 		if (names.empty()) {
 			try {
-				names = scopParamNames(scop);
+				names = scop_param_names(scop);
 			} catch (const std::exception &) {
 				return;
 			}
 		}
-		if (contextIsEmpty(scop->context, names)) {
+		if (context_is_empty(scop->context, names)) {
 			logger->warn("Parameter constraint '{}' makes the scop context empty: no code will be generated.",
 						 constraint.str());
 		}

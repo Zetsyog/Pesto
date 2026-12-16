@@ -23,3 +23,11 @@ lower bounds (`{"N": 11}`, others `>= 0`), or an affine constraint in isl syntax
 
 To constrain only code generation, set `codegenContext` on `codegen-cloog`, or
 in the `clast` option of `param-tiling` and `isl-tpz-tiling`, instead.
+
+## C++
+
+`pesto::pass::ParamContextPass` takes these options as `ParamContextPass::Options` fields ([library.md](../library.md)):
+
+| JSON key | `Options` field                    |
+| -------- | ---------------------------------- |
+| `value`  | `constraint` (a `ParamConstraint`) |

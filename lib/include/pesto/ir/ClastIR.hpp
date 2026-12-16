@@ -8,64 +8,82 @@
 #pragma once
 
 #include <memory>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include <cloog/cloog.h>
 
 #include <pesto/ir/IR.hpp>
 
-namespace pesto {
-namespace ir {
+namespace pesto::ir {
 
+/**
+ * A CLooG AST (clast) and the CLooG objects it was generated with: the IR of the tiling passes
+ * and of code generation.
+ *
+ * The IR owns the state, options, program and root it is given, and frees them in its
+ * destructor. Strings the clast points to (iterator or bound names added by a pass) must live
+ * as long as it: store them with keep_alive().
+ */
 class ClastIR : public IR {
   public:
-	static const std::string &getID() {
-		const static std::string ID = "clast";
-		return ID;
-	}
+	static constexpr std::string_view kId = "clast";
 
-	std::vector<std::shared_ptr<std::string>> names;
-
-	ClastIR(CloogState *cloogState, CloogOptions *cloogOptions, CloogProgram *cloogProgram, struct clast_stmt *root,
-			unsigned int stmtsNb)
-		: names()
-		, cloogState_(cloogState)
-		, cloogOptions_(cloogOptions)
-		, cloogProgram_(cloogProgram)
+	/** Takes ownership of every argument. */
+	ClastIR(CloogState *cloog_state, CloogOptions *cloog_options, CloogProgram *cloog_program, struct clast_stmt *root,
+			unsigned int stmts_nb)
+		: cloog_state_(cloog_state)
+		, cloog_options_(cloog_options)
+		, cloog_program_(cloog_program)
 		, root_(root)
-		, stmtsNb_(stmtsNb) {}
-	virtual ~ClastIR();
+		, stmts_nb_(stmts_nb) {}
+	~ClastIR() override;
 
-	const std::string &id() const override {
-		return ClastIR::getID();
+	ClastIR(const ClastIR &) = delete;
+	ClastIR &operator=(const ClastIR &) = delete;
+
+	std::string_view id() const override {
+		return kId;
 	}
 
-	CloogState *getCloogState() const {
-		return cloogState_;
+	CloogState *get_cloog_state() const {
+		return cloog_state_;
 	}
-	CloogOptions *getCloogOptions() const {
-		return cloogOptions_;
+	CloogOptions *get_cloog_options() const {
+		return cloog_options_;
 	}
-	CloogProgram *getCloogProgram() const {
-		return cloogProgram_;
+	CloogProgram *get_cloog_program() const {
+		return cloog_program_;
 	}
-	struct clast_stmt *get() const {
+	/** The root of the clast. */
+	struct clast_stmt *root() const {
 		return root_;
 	}
 
-	unsigned int getStmtsNb() const {
-		return stmtsNb_;
+	unsigned int get_stmts_nb() const {
+		return stmts_nb_;
+	}
+
+	/**
+	 * Stores `text` for the lifetime of this IR and returns its characters, to put in the clast
+	 * (as a clast_name or an iterator). The pointer stays valid until the IR is destroyed.
+	 */
+	const char *keep_alive(std::string text) {
+		kept_alive_.push_back(std::make_unique<std::string>(std::move(text)));
+		return kept_alive_.back()->c_str();
 	}
 
   private:
-	CloogState *cloogState_;
-	CloogOptions *cloogOptions_;
-	CloogProgram *cloogProgram_;
+	CloogState *cloog_state_;
+	CloogOptions *cloog_options_;
+	CloogProgram *cloog_program_;
 
 	struct clast_stmt *root_;
 
-	unsigned int stmtsNb_;
+	unsigned int stmts_nb_;
+
+	std::vector<std::unique_ptr<std::string>> kept_alive_;
 };
 
-} // namespace ir
-} // namespace pesto
+} // namespace pesto::ir

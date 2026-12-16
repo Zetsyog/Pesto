@@ -41,7 +41,7 @@ struct ParamConstraint {
 		return ParamConstraint(std::monostate{});
 	}
 
-	bool isNone() const {
+	bool is_none() const {
 		return std::holds_alternative<std::monostate>(spec);
 	}
 
@@ -55,6 +55,6 @@ struct ParamConstraint {
  * expression, or a constraint that cannot be represented in an osl context.
  * Only the first scop of the list is updated.
  */
-void applyParamConstraint(osl_scop_p scop, const ParamConstraint &constraint);
+void apply_param_constraint(osl_scop_p scop, const ParamConstraint &constraint);
 
 } // namespace pesto

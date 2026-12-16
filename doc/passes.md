@@ -59,16 +59,19 @@ Example pipelines are in
 
 ## Using passes from C++
 
-The library (`lib/`) is not installed and its C++ API is not stable yet (see
-[stability.md](stability.md)). The CLI in [cli/src/CLI.cpp](../cli/src/CLI.cpp)
-and the pass builders in [cli/src/passbuilder/](../cli/src/passbuilder/) show
-how a bundle is built from a C file, how passes are created and run through a
-`pesto::PassManager`, and how the output is written.
+Every pass is a class of libpesto, configured by its `Options` struct (each page of
+[passes/](passes/) maps its JSON keys to the fields; a JSON enum value such as
+`"shout-and-die"` is the enumerator `kShoutAndDie`), and
+`pesto::pipeline::load_pipeline()` builds the pipeline of a configuration file
+as the command line does. See [library.md](library.md).
 
 ## Write your own pass
 
-A pass derives from `pesto::pass::IPass` and implements `apply`, `inputIR` and
-`outputIR`. To make it available in configurations, write a pass builder
-(derive from `pesto::builder::IPassBuilder`, validate the options with its
-`checkKeys` / `getBool` / `getEnum` helpers) and register it in
-`PassManagerBuilder::createDefault` ([PMBuilder.cpp](../cli/src/passbuilder/PMBuilder.cpp)).
+A pass derives from `pesto::pass::IPass` and implements `apply`, `input_irs` and
+`output_ir` ([library.md](library.md#writing-a-pass)). To make a pass of pesto
+itself available in configurations, write a pass builder in
+[lib/src/pipeline/](../lib/src/pipeline/) (derive from
+`pesto::pipeline::IPassBuilder`, validate the options with its `check_keys` /
+`get_bool` / `get_enum` helpers) and register it in
+`PassManagerBuilder::create_default`
+([PassManagerBuilder.cpp](../lib/src/pipeline/PassManagerBuilder.cpp)).
