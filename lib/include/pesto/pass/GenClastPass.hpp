@@ -23,41 +23,64 @@ namespace pesto {
 namespace pass {
 
 /**
- * A pass that generates a clast from an openscop representation
- * The clast is stored in a ClastHolder for each OslScop
+ * Generates a CLooG AST (clast) from the OpenScop IR (`clast-gen`).
+ * Its options are those of CLooG, see doc/passes/GenClastPass.md.
  */
 class GenClastPass : public IPass {
   public:
-	// constraint added to the parameter context before code generation
-	ParamConstraint codegen_context; // default: every parameter >= 0
-	int cloog_l;					 // cloog last optimization level
-	int cloog_f;					 // cloog first optimization level
-	int cloog_stop;					 // level to stop code generation
-	int cloog_sh;					 // 1 for computing simple hulls
-	int cloog_first_unroll;			 // The first dimension to unroll
-	int cloog_backtrack;			 // 1 to use backtrack
-	int cloog_no_simplify;			 // 1 to not simplify the polyhedra
-	int cloog_esp;
-	/** isl convex hull algorithm used by CLooG: true = Fourier-Motzkin, false =
-	 *  wrapping (isl's default). Both are exact; wrapping blows up on the
-	 *  high-dimensional unions of tiled multi-statement schedules (3mm: 50 s
-	 *  vs 0.5 s, identical code). */
-	bool should_use_convex_hull_fm = true;
-	// last level to optimize, statement-wise.
-	std::vector<int> stmt_last_opt_level;
-	// first level to optimize, statement-wise.
-	std::vector<int> stmt_first_opt_level;
+	/** One field per JSON key of doc/passes/GenClastPass.md. */
+	struct Options {
+		/** "codegenContext": constraint added to the parameter context. Default: every parameter >= 0. */
+		ParamConstraint codegen_context = ParamConstraint(0);
+		/** "optFirstLevel", as a number: first level CLooG optimizes (-f). */
+		int opt_first_level = 1;
+		/** "optLastLevel", as a number: last level CLooG optimizes (-l), -1 for all. */
+		int opt_last_level = -1;
+		/** "optFirstLevel", one level per statement. When set, it replaces opt_first_level. */
+		std::vector<int> stmt_opt_first_levels;
+		/** "optLastLevel", one level per statement. When set, it replaces opt_last_level. */
+		std::vector<int> stmt_opt_last_levels;
+		/** "stopLevel": level at which code generation stops (-stop), -1 for none. */
+		int stop_level = -1;
+		/** "simpleHulls": compute simple hulls (-sh). */
+		bool should_compute_simple_hulls = false;
+		/** "firstUnrollDimension": first dimension to unroll (-first-unroll), -1 for none. */
+		int first_unroll_dimension = -1;
+		/** "backtrack": use backtracking (-backtrack). */
+		bool should_backtrack = false;
+		/** "spreadEqualities": spread equalities (-esp). */
+		bool should_spread_equalities = true;
+		/** CLooG's polyhedra simplification (no JSON key; false is -nosimplify). */
+		bool should_simplify = true;
+		/**
+		 * "convexHull": isl's convex hull algorithm, "fm" (true, Fourier-Motzkin) or "wrap" (false, isl's
+		 * default). Both are exact; wrapping blows up on the high-dimensional unions of tiled multi-statement
+		 * schedules (3mm: 50 s vs 0.5 s, identical code).
+		 */
+		bool should_use_convex_hull_fm = true;
+
+		/** The options the tiling passes start from: optFirstLevel -1, optLastLevel 1. */
+		static Options for_tiling();
+	};
 
 	GenClastPass();
-	virtual ~GenClastPass();
+	explicit GenClastPass(Options options);
+	~GenClastPass() override;
 
-	virtual Bundle apply(Bundle &&bundle) override;
-	virtual std::set<std::string> input_ir() const override {
+	const Options &options() const {
+		return options_;
+	}
+
+	Bundle apply(Bundle &&bundle) override;
+	std::set<std::string> input_ir() const override {
 		return {pesto::ir::OpenScopIR::get_id()};
-	};
-	virtual std::string output_ir() const override {
+	}
+	std::string output_ir() const override {
 		return pesto::ir::ClastIR::get_id();
 	}
+
+  private:
+	Options options_;
 };
 
 } // namespace pass

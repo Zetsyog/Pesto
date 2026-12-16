@@ -42,6 +42,21 @@
 namespace {
 // Turns on Pluto's own debug output (to stdout), for debugging pesto.
 constexpr bool kIsPlutoDebugOn = false;
+
+// Puts an int back to its value when the scope ends, exception or not.
+class RestoreOnExit {
+  public:
+	explicit RestoreOnExit(int &value) : value_(value), saved_(value) {}
+	~RestoreOnExit() {
+		value_ = saved_;
+	}
+	RestoreOnExit(const RestoreOnExit &) = delete;
+	RestoreOnExit &operator=(const RestoreOnExit &) = delete;
+
+  private:
+	int &value_;
+	int saved_;
+};
 } // namespace
 
 using namespace pesto::pass;
@@ -121,18 +136,20 @@ isl_stat build_proj(__isl_take isl_set *new_set, void *user) {
 
 } // namespace
 
-PlutoPass::PlutoPass() : IPass("pluto"), pluto_() {
-	this->pluto_ = this->pluto_.silent(!kIsPlutoDebugOn)
-					   .quiet(!kIsPlutoDebugOn)
-					   .debug(kIsPlutoDebugOn)
-					   .more_debug(kIsPlutoDebugOn)
-					   .identity(false)
-					   .isl_dep(true)
-					   .tile(false)
-					   .diamond_tile(false)
-					   .parallel(false)
-					   .prevector(false)
-					   .unroll_jam(false);
+PlutoPass::PlutoPass() : PlutoPass(Options()) {}
+
+PlutoPass::PlutoPass(Options options) : IPass("pluto"), options_(options) {
+	this->pluto_.silent(!kIsPlutoDebugOn)
+		.quiet(!kIsPlutoDebugOn)
+		.debug(kIsPlutoDebugOn)
+		.more_debug(kIsPlutoDebugOn)
+		.identity(false)
+		.isl_dep(true)
+		.tile(false)
+		.diamond_tile(false)
+		.parallel(false)
+		.prevector(false)
+		.unroll_jam(false);
 }
 
 PlutoPass::~PlutoPass() {
@@ -340,7 +357,7 @@ pesto::Bundle PlutoPass::apply(pesto::Bundle &&bundle) {
 	isl_ctx *ctx = isl_ctx_alloc();
 	isl_union_map *deps = nullptr;
 	isl_union_set *orig_domains = nullptr;
-	if (this->should_check_legality_) {
+	if (options_.should_check_legality) {
 		{
 			pesto::ir::Scop2Isl conv(ctx);
 			conv.convert(c_scop);
@@ -349,12 +366,17 @@ pesto::Bundle PlutoPass::apply(pesto::Bundle &&bundle) {
 		deps = this->compute_deps(ctx, c_scop);
 	}
 
-	// --quiet (info logging off) wins over the pipeline's "silent": false.
-	if (!logger_->should_log(spdlog::level::info)) {
-		this->pluto_.get_options().silent = 1;
-		this->pluto_.get_options().quiet = 1;
+	// --quiet (info logging off) wins over the pipeline's "silent": false, for this run only.
+	{
+		PlutoOptions &pluto_options = this->pluto_.get_options();
+		RestoreOnExit restore_silent(pluto_options.silent);
+		RestoreOnExit restore_quiet(pluto_options.quiet);
+		if (!logger_->should_log(spdlog::level::info)) {
+			pluto_options.silent = 1;
+			pluto_options.quiet = 1;
+		}
+		this->pluto_.run(c_scop);
 	}
-	this->pluto_.run(c_scop);
 
 	osl_loop_p ll = (osl_loop_p)osl_generic_lookup(c_scop->extension, OSL_URI_LOOP);
 	if (ll == nullptr) {
@@ -453,8 +475,4 @@ pesto::Bundle PlutoPass::apply(pesto::Bundle &&bundle) {
 	var_decl.add_var("lb, ub");
 
 	return std::move(bundle);
-}
-
-pesto::PlutoWrapper &PlutoPass::get_pluto() {
-	return this->pluto_;
 }

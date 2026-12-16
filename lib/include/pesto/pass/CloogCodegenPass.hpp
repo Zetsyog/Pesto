@@ -28,17 +28,26 @@ namespace pass {
  */
 class CloogCodegenPass : public IPass {
   public:
+	/** The JSON keys of `codegen-cloog` are those of GenClastPass. */
+	struct Options {
+		/** Clast generation, when the input is still OpenScop. */
+		GenClastPass::Options gen_clast;
+	};
+
 	CloogCodegenPass();
-	virtual ~CloogCodegenPass();
+	explicit CloogCodegenPass(Options options);
+	~CloogCodegenPass() override;
 
-	virtual Bundle apply(Bundle &&bundle) override;
-	virtual std::set<std::string> input_ir() const override;
-	virtual std::string output_ir() const override;
+	const Options &options() const {
+		return options_;
+	}
 
-	void set_gen_clast_pass(std::unique_ptr<pass::GenClastPass> pass);
+	Bundle apply(Bundle &&bundle) override;
+	std::set<std::string> input_ir() const override;
+	std::string output_ir() const override;
 
   private:
-	std::unique_ptr<pass::GenClastPass> gen_clast_pass_;
+	Options options_;
 };
 
 } // namespace pass

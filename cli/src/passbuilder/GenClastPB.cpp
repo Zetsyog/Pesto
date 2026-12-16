@@ -20,13 +20,13 @@ GenClastPB::~GenClastPB() {}
 std::unique_ptr<pesto::pass::IPass> GenClastPB::build(PassManagerBuilder &builder, const Json &j) {
 	(void)builder;
 
-	auto pass = std::make_unique<pass::GenClastPass>();
-	this->configure(*pass, j);
-	return pass;
+	pass::GenClastPass::Options options;
+	this->configure(options, j);
+	return std::make_unique<pass::GenClastPass>(std::move(options));
 }
 
-void GenClastPB::configure(pass::GenClastPass &pass_ref, const Json &j) {
-	auto *pass = &pass_ref;
+void GenClastPB::configure(pass::GenClastPass::Options &options, const Json &j) {
+	auto *opts = &options;
 
 	for (auto &[key, val] : j.items()) {
 		// ignore uuid
@@ -35,11 +35,11 @@ void GenClastPB::configure(pass::GenClastPass &pass_ref, const Json &j) {
 		}
 		if (key == "optLastLevel") {
 			if (val.is_number_integer()) {
-				pass->cloog_l = val.get<int>();
+				opts->opt_last_level = val.get<int>();
 				continue;
 			}
 			if (val.is_array()) {
-				val.get_to(pass->stmt_last_opt_level);
+				val.get_to(opts->stmt_opt_last_levels);
 				continue;
 			}
 			if (val.is_object()) {
@@ -60,10 +60,10 @@ void GenClastPB::configure(pass::GenClastPass &pass_ref, const Json &j) {
 						throw std::invalid_argument("optLastLevel statement ids must be positive");
 					}
 					unsigned long stmt_id = (unsigned long)parsed_stmt_id;
-					if (stmt_id >= pass->stmt_last_opt_level.size()) {
-						pass->stmt_last_opt_level.resize(stmt_id, -1);
+					if (stmt_id >= opts->stmt_opt_last_levels.size()) {
+						opts->stmt_opt_last_levels.resize(stmt_id, -1);
 					}
-					pass->stmt_last_opt_level[stmt_id - 1] = level.get<int>();
+					opts->stmt_opt_last_levels[stmt_id - 1] = level.get<int>();
 				}
 				continue;
 			}
@@ -72,11 +72,11 @@ void GenClastPB::configure(pass::GenClastPass &pass_ref, const Json &j) {
 		}
 		if (key == "optFirstLevel") {
 			if (val.is_number_integer()) {
-				pass->cloog_f = val.get<int>();
+				opts->opt_first_level = val.get<int>();
 				continue;
 			}
 			if (val.is_array()) {
-				val.get_to(pass->stmt_first_opt_level);
+				val.get_to(opts->stmt_opt_first_levels);
 				continue;
 			}
 			if (val.is_object()) {
@@ -97,10 +97,10 @@ void GenClastPB::configure(pass::GenClastPass &pass_ref, const Json &j) {
 						throw std::invalid_argument("optFirstLevel statement ids must be positive");
 					}
 					unsigned long stmt_id = (unsigned long)parsed_stmt_id;
-					if (stmt_id >= pass->stmt_first_opt_level.size()) {
-						pass->stmt_first_opt_level.resize(stmt_id, -1);
+					if (stmt_id >= opts->stmt_opt_first_levels.size()) {
+						opts->stmt_opt_first_levels.resize(stmt_id, -1);
 					}
-					pass->stmt_first_opt_level[stmt_id - 1] = level.get<int>();
+					opts->stmt_opt_first_levels[stmt_id - 1] = level.get<int>();
 				}
 				continue;
 			}
@@ -112,7 +112,7 @@ void GenClastPB::configure(pass::GenClastPass &pass_ref, const Json &j) {
 				logger_->error("{} must be an integer.", key.c_str());
 				throw std::invalid_argument(key + " must be an integer");
 			}
-			pass->cloog_stop = val.get<int>();
+			opts->stop_level = val.get<int>();
 			continue;
 		}
 		if (key == "simpleHulls") {
@@ -120,7 +120,7 @@ void GenClastPB::configure(pass::GenClastPass &pass_ref, const Json &j) {
 				logger_->error("{} must be a boolean.", key.c_str());
 				throw std::invalid_argument(key + " must be a boolean");
 			}
-			pass->cloog_sh = val.get<bool>() ? 1 : 0;
+			opts->should_compute_simple_hulls = val.get<bool>();
 			continue;
 		}
 		if (key == "firstUnrollDimension") {
@@ -128,7 +128,7 @@ void GenClastPB::configure(pass::GenClastPass &pass_ref, const Json &j) {
 				logger_->error("{} must be an integer.", key.c_str());
 				throw std::invalid_argument(key + " must be an integer");
 			}
-			pass->cloog_first_unroll = val.get<int>();
+			opts->first_unroll_dimension = val.get<int>();
 			continue;
 		}
 		if (key == "backtrack") {
@@ -136,7 +136,7 @@ void GenClastPB::configure(pass::GenClastPass &pass_ref, const Json &j) {
 				logger_->error("{} must be a boolean.", key.c_str());
 				throw std::invalid_argument(key + " must be a boolean");
 			}
-			pass->cloog_backtrack = val.get<bool>() ? 1 : 0;
+			opts->should_backtrack = val.get<bool>();
 			continue;
 		}
 		if (key == "convexHull") {
@@ -144,11 +144,11 @@ void GenClastPB::configure(pass::GenClastPass &pass_ref, const Json &j) {
 				logger_->error("{} must be \"fm\" or \"wrap\".", key.c_str());
 				throw std::invalid_argument(key + " must be \"fm\" or \"wrap\"");
 			}
-			pass->should_use_convex_hull_fm = val.get<std::string>() == "fm";
+			opts->should_use_convex_hull_fm = val.get<std::string>() == "fm";
 			continue;
 		}
 		if (key == "codegenContext") {
-			pass->codegen_context = parse_param_constraint(val, key, *logger_);
+			opts->codegen_context = parse_param_constraint(val, key, *logger_);
 			continue;
 		}
 		if (key == "spreadEqualities") {
@@ -156,7 +156,7 @@ void GenClastPB::configure(pass::GenClastPass &pass_ref, const Json &j) {
 				logger_->error("{} must be a boolean.", key.c_str());
 				throw std::invalid_argument(key + " must be a boolean");
 			}
-			pass->cloog_esp = val.get<bool>() ? 1 : 0;
+			opts->should_spread_equalities = val.get<bool>();
 			continue;
 		}
 

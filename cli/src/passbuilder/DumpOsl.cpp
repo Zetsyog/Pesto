@@ -19,5 +19,5 @@ OslDumpPB::~OslDumpPB() {}
 std::unique_ptr<pesto::pass::IPass> OslDumpPB::build(PassManagerBuilder &builder, const Json &j) {
 	(void)builder;
 	check_keys(get_id(), j, {});
-	return std::make_unique<pesto::pass::DumpOslPass>("dump.osl");
+	return std::make_unique<pesto::pass::DumpOslPass>();
 }

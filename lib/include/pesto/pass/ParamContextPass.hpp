@@ -23,19 +23,30 @@ namespace pass {
  */
 class ParamContextPass : public IPass {
   public:
-	explicit ParamContextPass(ParamConstraint constraint);
-	virtual ~ParamContextPass();
+	/** One field per JSON key of doc/passes/ParamContextPass.md. */
+	struct Options {
+		/** "value": the constraint added to the scop context. Default: every parameter >= 0. */
+		ParamConstraint constraint;
+	};
 
-	virtual Bundle apply(Bundle &&bundle) override;
-	virtual std::set<std::string> input_ir() const override {
+	ParamContextPass();
+	explicit ParamContextPass(Options options);
+	~ParamContextPass() override;
+
+	const Options &options() const {
+		return options_;
+	}
+
+	Bundle apply(Bundle &&bundle) override;
+	std::set<std::string> input_ir() const override {
 		return {pesto::ir::OpenScopIR::get_id()};
-	};
-	virtual std::string output_ir() const override {
-		return {pesto::ir::OpenScopIR::get_id()};
-	};
+	}
+	std::string output_ir() const override {
+		return pesto::ir::OpenScopIR::get_id();
+	}
 
   private:
-	ParamConstraint constraint_;
+	Options options_;
 };
 
 } // namespace pass

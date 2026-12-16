@@ -23,6 +23,10 @@ class PlutoWrapper {
 	PlutoWrapper();
 	~PlutoWrapper();
 
+	// It owns its PlutoContext.
+	PlutoWrapper(const PlutoWrapper &) = delete;
+	PlutoWrapper &operator=(const PlutoWrapper &) = delete;
+
 	PlutoWrapper &tile(bool should_tile);
 	PlutoWrapper &diamond_tile(bool should_diamond_tile);
 	PlutoWrapper &parallel(bool is_parallel);

@@ -125,23 +125,9 @@ __isl_give isl_set *isl_set_prefix(__isl_keep isl_set *set, isl_size n) {
 
 } // namespace
 
-pesto::pass::ParamTilingPass::ParamTilingPass()
-	: IPass("param-tiling")
-	, should_gen_trahrhe(false)
-	, should_use_trahrhe_dichotomy(true)
-	, tiling_types_()
-	, bound_compute_method_(pass::BoundComputeMethod::kFillLast)
-	, bound_correction_strategy_(pass::BoundCorrectionStrategy::kNoCorrection)
-	, volume_check_strategy_(pass::VolumeCheckStrategy::kDynamicTileUntilThreshold)
-	, volume_check_trigger_(VolumeCheckTrigger::kFirstOuterIteratorDependency)
-	, volume_check_threshold_(std::nullopt)
-	, skewed_tiles_policy_(SkewedTilesPolicy::kError) {
-	this->gen_clast_pass_ = std::make_unique<GenClastPass>();
-	this->gen_clast_pass_->cloog_f = -1;
-	this->gen_clast_pass_->cloog_l = 1;
-	// Keep guards for empty parameter domains; generated counting functions
-	// are only defined where the iteration domain is nonempty.
+pesto::pass::ParamTilingPass::ParamTilingPass() : ParamTilingPass(Options()) {}
 
+pesto::pass::ParamTilingPass::ParamTilingPass(Options options) : IPass("param-tiling"), options_(std::move(options)) {
 	this->ctx_ = isl_ctx_alloc();
 	this->printer_ = isl_printer_to_str(this->ctx_);
 }
@@ -169,12 +155,15 @@ Bundle pesto::pass::ParamTilingPass::apply(Bundle &&bundle) {
 		output_file = file_info.output;
 	}
 
+	// The run works on a copy: the scheduled fallback below must not change the options.
+	this->tiling_types_ = options_.tiling_types;
+
 	if (this->are_tile_skewed(scop)) {
 		// With skewed tile loops the tiles of a level depend on each other, and only
 		// run-time scheduling of the two outer levels keeps the parallel tile loop
 		// legal. That scheduled tiling is an abandoned experiment (barely tested, no
 		// speedup measured): it must be asked for explicitly.
-		if (this->skewed_tiles_policy_ == SkewedTilesPolicy::kError) {
+		if (options_.skewed_tiles_policy == SkewedTilesPolicy::kError) {
 			std::string msg =
 				"Parameter tiling: the tile loops are skewed. param-tiling only supports this with the "
 				"experimental run-time scheduled tiling, which is disabled by default. Use isl-tpz-tiling "
@@ -186,9 +175,9 @@ Bundle pesto::pass::ParamTilingPass::apply(Bundle &&bundle) {
 					  "EXPERIMENTAL, barely tested, and not expected to be faster. Prefer isl-tpz-tiling.");
 
 		this->clear_tiling_types();
-		this->push_tiling_type(ParamTilingType::kScheduled);
-		this->push_tiling_type(ParamTilingType::kScheduled);
-		this->push_tiling_type(ParamTilingType::kRectangular);
+		this->push_tiling_type(TilingType::kScheduled);
+		this->push_tiling_type(TilingType::kScheduled);
+		this->push_tiling_type(TilingType::kRectangular);
 
 		// Undo tile skewing ?
 		this->undo_tile_skewing(scop);
@@ -197,7 +186,7 @@ Bundle pesto::pass::ParamTilingPass::apply(Bundle &&bundle) {
 	// generate the clast
 	logger_->info("Generating clast");
 
-	bundle = this->gen_clast_pass_->apply(std::move(bundle));
+	bundle = GenClastPass(options_.gen_clast).apply(std::move(bundle));
 	if (bundle.empty()) {
 		logger_->error("Clast generation failed");
 		throw std::runtime_error("Clast generation failed");
@@ -263,8 +252,7 @@ Bundle pesto::pass::ParamTilingPass::apply(Bundle &&bundle) {
 	// tiled loops of a group at run time: a group with fewer tiled levels cannot
 	// get its schedule header. Fail now, before any code is generated, instead
 	// of emitting calls to schedule functions that are never defined.
-	if (this->get_tiling_type(0) == ParamTilingType::kScheduled &&
-		this->get_tiling_type(1) == ParamTilingType::kScheduled) {
+	if (this->get_tiling_type(0) == TilingType::kScheduled && this->get_tiling_type(1) == TilingType::kScheduled) {
 		for (auto &group : stmt_groups) {
 			bool has_depth0 = std::any_of(group->tiling_data.begin(), group->tiling_data.end(),
 										  [](const std::unique_ptr<TilingData> &d) { return d->tiling_depth == 0; });
@@ -316,7 +304,7 @@ Bundle pesto::pass::ParamTilingPass::apply(Bundle &&bundle) {
 												"#endif");
 	}
 
-	if (this->should_gen_trahrhe) {
+	if (options_.should_gen_trahrhe) {
 		int domain_count = 0;
 
 		std::filesystem::path output_dir = ".";
@@ -332,7 +320,7 @@ Bundle pesto::pass::ParamTilingPass::apply(Bundle &&bundle) {
 			std::string header_filename = filename + "trahrhe." + std::to_string(domain_count) + ".h";
 
 			trahrhe_context_t *trahrhe_ctx = trahrhe_context_alloc();
-			trahrhe_context_use_dichotomy(trahrhe_ctx, this->should_use_trahrhe_dichotomy);
+			trahrhe_context_use_dichotomy(trahrhe_ctx, options_.should_use_trahrhe_dichotomy);
 			trahrhe_context_set_verbosity(trahrhe_ctx, TRAHRHE_VERBOSITY_INFO);
 			trahrhe_context_parse_input_domain(trahrhe_ctx, (char *)pair.second.c_str());
 			trahrhe_context_set_tile_level(trahrhe_ctx, pair.first);
@@ -389,8 +377,7 @@ Bundle pesto::pass::ParamTilingPass::apply(Bundle &&bundle) {
 		}
 	}
 	// Tile scheduling
-	if (this->get_tiling_type(0) == ParamTilingType::kScheduled &&
-		this->get_tiling_type(1) == ParamTilingType::kScheduled) {
+	if (this->get_tiling_type(0) == TilingType::kScheduled && this->get_tiling_type(1) == TilingType::kScheduled) {
 		std::filesystem::path output_dir = ".";
 		std::string filename = "anonymous";
 		if (!output_file.stem().string().empty()) {
@@ -414,28 +401,6 @@ Bundle pesto::pass::ParamTilingPass::apply(Bundle &&bundle) {
 		logger_->info("Generated schedule file: {}", schedule_filename.c_str());
 	}
 	return std::move(bundle);
-}
-
-void pesto::pass::ParamTilingPass::set_bound_compute_method(pass::BoundComputeMethod method) {
-	this->bound_compute_method_ = method;
-}
-void pesto::pass::ParamTilingPass::set_bound_correction_strategy(pass::BoundCorrectionStrategy strategy) {
-	this->bound_correction_strategy_ = strategy;
-}
-void pesto::pass::ParamTilingPass::set_volume_check_strategy(pass::VolumeCheckStrategy strategy) {
-	this->volume_check_strategy_ = strategy;
-}
-
-void pesto::pass::ParamTilingPass::set_volume_check_trigger(VolumeCheckTrigger trigger) {
-	this->volume_check_trigger_ = trigger;
-}
-
-void pesto::pass::ParamTilingPass::set_volume_check_threshold(std::string threshold) {
-	this->volume_check_threshold_ = threshold;
-}
-
-void pesto::pass::ParamTilingPass::set_skewed_tiles_policy(SkewedTilesPolicy policy) {
-	this->skewed_tiles_policy_ = policy;
 }
 
 bool pesto::pass::ParamTilingPass::are_tile_skewed(osl_scop_p &scop) {
@@ -860,14 +825,14 @@ void ParamTilingPass::associate_tiling_for(struct clast_root *root, StmtGroup &g
 	}
 }
 
-void ParamTilingPass::push_tiling_type(ParamTilingType type) {
+void ParamTilingPass::push_tiling_type(TilingType type) {
 	this->tiling_types_.push_back(type);
 }
 
-pesto::pass::ParamTilingType ParamTilingPass::get_tiling_type(std::size_t depth) {
+ParamTilingPass::TilingType ParamTilingPass::get_tiling_type(std::size_t depth) {
 	// default is algebraic
 	if (this->tiling_types_.size() == 0) {
-		return ParamTilingType::kAlgebraic;
+		return TilingType::kAlgebraic;
 	}
 	if (depth < this->tiling_types_.size()) {
 		return this->tiling_types_[depth];
@@ -980,8 +945,8 @@ void ParamTilingPass::generate_statements(StmtGroup &group) {
 				std::make_pair(i == 0 ? data->head_stmt_id : data->body_stmt_id, std::string(oss.str())));
 		}
 
-		if (this->get_tiling_type(data->tiling_depth) == ParamTilingType::kScheduled &&
-			this->get_tiling_type(data->tiling_depth + 1) == ParamTilingType::kScheduled) {
+		if (this->get_tiling_type(data->tiling_depth) == TilingType::kScheduled &&
+			this->get_tiling_type(data->tiling_depth + 1) == TilingType::kScheduled) {
 			// Every scheduled group adds its own init function; the template part is
 			// include-guarded, so concatenating the groups is fine.
 			codegen.set_endline("\n");
@@ -1065,7 +1030,7 @@ void ParamTilingPass::update_omp_pragma(StmtGroup &group) {
 
 		std::string user_directive_str = "omp parallel for firstprivate(";
 		user_directive_str += name_helper->outer_for_ub_name();
-		if (this->get_tiling_type(tiling_depth) != ParamTilingType::kRectangular) {
+		if (this->get_tiling_type(tiling_depth) != TilingType::kRectangular) {
 			user_directive_str += ", " + name_helper->pc_max_name();
 			user_directive_str += ", " + name_helper->target_vol_name();
 		}
@@ -1108,8 +1073,8 @@ void ParamTilingPass::update_omp_pragma(StmtGroup &group) {
 		add_private(parallel_data->name_helper->inner_for_lb_name());
 		add_private(parallel_data->name_helper->inner_for_ub_name());
 
-		if (this->get_tiling_type(tiling_depth) == ParamTilingType::kScheduled &&
-			this->get_tiling_type(tiling_depth - 1) == ParamTilingType::kScheduled) {
+		if (this->get_tiling_type(tiling_depth) == TilingType::kScheduled &&
+			this->get_tiling_type(tiling_depth - 1) == TilingType::kScheduled) {
 			auto all = group.all_tiling_data();
 			auto outer_it = std::find_if(all.begin(), all.end(),
 										 [&](TilingData *d) { return d->tiling_depth == tiling_depth - 1; });
@@ -1312,20 +1277,20 @@ __isl_give isl_set *ParamTilingPass::move_non_tiled_dimensions_to_parameters(__i
 
 pesto::ptile::ParamTilingCodegen ParamTilingPass::get_codegen(StmtGroup &group, TilingData &data) {
 	ptile::ParamTilingCodegen codegen(group, data, this->id_, isl_set_copy(group.untiled_domain));
-	codegen.set_bound_compute_method(this->bound_compute_method_);
-	codegen.set_bound_correction_strategy(this->bound_correction_strategy_);
+	codegen.set_bound_compute_method(options_.bound_compute_method);
+	codegen.set_bound_correction_strategy(options_.bound_correction_strategy);
 	codegen.set_tiling_type(this->get_tiling_type(data.tiling_depth));
-	if (this->volume_check_threshold_.has_value() && !this->volume_check_threshold_.value().empty()) {
-		codegen.set_volume_check_threshold(this->volume_check_threshold_.value());
+	if (options_.volume_check_threshold.has_value() && !options_.volume_check_threshold.value().empty()) {
+		codegen.set_volume_check_threshold(options_.volume_check_threshold.value());
 	}
 
-	if (this->volume_check_trigger_ == VolumeCheckTrigger::kAlways) {
-		codegen.set_volume_check_strategy(this->volume_check_strategy_);
-	} else if (this->volume_check_trigger_ == VolumeCheckTrigger::kFirstOuterIteratorDependency) {
+	if (options_.volume_check_trigger == VolumeCheckTrigger::kAlways) {
+		codegen.set_volume_check_strategy(options_.volume_check_strategy);
+	} else if (options_.volume_check_trigger == VolumeCheckTrigger::kFirstOuterIteratorDependency) {
 		size_t moved_dim_count = group.moved_dimensions_count;
 		this->logger_->debug("Moved dimensions count: {}", moved_dim_count);
 		if (moved_dim_count == 0) {
-			codegen.set_volume_check_strategy(pass::VolumeCheckStrategy::kNoCheck);
+			codegen.set_volume_check_strategy(VolumeCheckStrategy::kNoCheck);
 		} else {
 			bool is_first_dependency = true;
 			for (auto &tdata : group.tiling_data) {
@@ -1339,10 +1304,10 @@ pesto::ptile::ParamTilingCodegen ParamTilingPass::get_codegen(StmtGroup &group, 
 				}
 			}
 			if (is_first_dependency) {
-				codegen.set_volume_check_strategy(this->volume_check_strategy_);
+				codegen.set_volume_check_strategy(options_.volume_check_strategy);
 				this->logger_->debug("Volume check strategy triggered !");
 			} else {
-				codegen.set_volume_check_strategy(pass::VolumeCheckStrategy::kNoCheck);
+				codegen.set_volume_check_strategy(VolumeCheckStrategy::kNoCheck);
 				this->logger_->debug("Volume check strategy not triggered !");
 			}
 		}
@@ -1629,10 +1594,6 @@ void ParamTilingPass::check_stale_tile_references(struct clast_root *root) {
 	};
 
 	visit(&(root->stmt), {});
-}
-
-void ParamTilingPass::set_gen_clast_pass(std::unique_ptr<GenClastPass> pass) {
-	this->gen_clast_pass_ = std::move(pass);
 }
 
 pesto::ptile::StmtGroup::~StmtGroup() {

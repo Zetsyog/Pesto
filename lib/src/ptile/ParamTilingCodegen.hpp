@@ -21,6 +21,12 @@ namespace pesto::ptile {
 struct TilingData;
 struct StmtGroup;
 
+// The tiling options, under short names.
+using TilingType = pass::ParamTilingPass::TilingType;
+using BoundComputeMethod = pass::ParamTilingPass::BoundComputeMethod;
+using BoundCorrectionStrategy = pass::ParamTilingPass::BoundCorrectionStrategy;
+using VolumeCheckStrategy = pass::ParamTilingPass::VolumeCheckStrategy;
+
 class NameHelper {
   public:
 	NameHelper(int depth, std::string outer_for_it, std::string inner_for_it);
@@ -71,10 +77,10 @@ class ParamTilingCodegen {
 
 	void set_endline(std::string endline);
 
-	void set_tiling_type(pass::ParamTilingType type);
-	void set_bound_compute_method(pass::BoundComputeMethod method);
-	void set_bound_correction_strategy(pass::BoundCorrectionStrategy strategy);
-	void set_volume_check_strategy(pass::VolumeCheckStrategy strategy);
+	void set_tiling_type(TilingType type);
+	void set_bound_compute_method(BoundComputeMethod method);
+	void set_bound_correction_strategy(BoundCorrectionStrategy strategy);
+	void set_volume_check_strategy(VolumeCheckStrategy strategy);
 	void set_volume_check_threshold(std::string threshold);
 
 	void gen_schedule_header_file(std::ostream &os);
@@ -84,15 +90,15 @@ class ParamTilingCodegen {
 
 	StmtGroup &group_;
 	TilingData &data_;
-	pass::ParamTilingType tiling_type_;
+	TilingType tiling_type_;
 	struct clast_for &outer_for_;
 	std::size_t tiling_depth_;
 	isl_set *inner_domain_;
 
-	pass::BoundComputeMethod bound_compute_method_;
+	BoundComputeMethod bound_compute_method_;
 	std::string endline_;
-	pass::BoundCorrectionStrategy bound_correction_strategy_;
-	pass::VolumeCheckStrategy volume_check_strategy_;
+	BoundCorrectionStrategy bound_correction_strategy_;
+	VolumeCheckStrategy volume_check_strategy_;
 	std::string volume_check_threshold_;
 
 	NameHelper &name_helper_;

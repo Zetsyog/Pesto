@@ -21,8 +21,6 @@ std::unique_ptr<pesto::pass::IPass> SkewPB::build(PassManagerBuilder &builder, c
 
 	(void)builder;
 
-	std::unique_ptr<SkewPass> pass = std::make_unique<SkewPass>();
-
 	check_keys(get_id(), j, {"transform", "substitute"});
 	if (!j.contains("transform") || !j["transform"].is_array()) {
 		config_error(get_id(), "option 'transform' is required and must be an array of strings");
@@ -30,11 +28,8 @@ std::unique_ptr<pesto::pass::IPass> SkewPB::build(PassManagerBuilder &builder, c
 	std::vector<std::string> lines;
 	for (const auto &line : j["transform"])
 		lines.push_back(get_string(get_id(), "transform", line));
-	try {
-		pass->set_transform(lines);
-	} catch (const std::runtime_error &e) {
-		config_error(get_id(), e.what());
-	}
+	SkewPass::Options options;
+	options.transform = std::move(lines);
 
 	if (j.contains("substitute")) {
 		const Json &subs = j["substitute"];
@@ -57,7 +52,11 @@ std::unique_ptr<pesto::pass::IPass> SkewPB::build(PassManagerBuilder &builder, c
 			}
 			all.push_back(std::move(s));
 		}
-		pass->set_substitutions(std::move(all));
+		options.substitutions = std::move(all);
 	}
-	return pass;
+	try {
+		return std::make_unique<SkewPass>(std::move(options));
+	} catch (const std::runtime_error &e) {
+		config_error(get_id(), e.what());
+	}
 }

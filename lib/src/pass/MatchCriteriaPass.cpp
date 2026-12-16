@@ -15,7 +15,9 @@ using pesto::Bundle;
 using pesto::pass::IPass;
 using pesto::pass::MatchCriteriaPass;
 
-MatchCriteriaPass::MatchCriteriaPass() : pesto::pass::IPass("if") {
+MatchCriteriaPass::MatchCriteriaPass() : MatchCriteriaPass(Options()) {}
+
+MatchCriteriaPass::MatchCriteriaPass(Options options) : pesto::pass::IPass("if"), options_(std::move(options)) {
 	this->variables_ = {{"scop_max_it", 0}, {"stmt_nb", 0}};
 
 	// Add the variables to the parser
@@ -26,6 +28,12 @@ MatchCriteriaPass::MatchCriteriaPass() : pesto::pass::IPass("if") {
 	} catch (mu::Parser::exception_type &e) {
 		logger_->error("Error defining variables: {}", e.GetMsg().c_str());
 	}
+	try {
+		parser_.SetExpr(options_.criteria);
+	} catch (mu::Parser::exception_type &e) {
+		logger_->error("Error parsing criteria: {}", e.GetMsg().c_str());
+	}
+	logger_->debug("criteria: {}", options_.criteria.c_str());
 }
 
 MatchCriteriaPass::~MatchCriteriaPass() {}
@@ -36,18 +44,6 @@ void MatchCriteriaPass::add_then_pass(std::unique_ptr<IPass> pass) {
 
 void MatchCriteriaPass::add_else_pass(std::unique_ptr<IPass> pass) {
 	this->else_pass_manager_.add_pass(std::move(pass));
-}
-
-void MatchCriteriaPass::set_criteria(std::string criteria) {
-	this->criteria_ = criteria;
-
-	try {
-		parser_.SetExpr(this->criteria_);
-	} catch (mu::Parser::exception_type &e) {
-		logger_->error("Error parsing criteria: {}", e.GetMsg().c_str());
-	}
-
-	logger_->debug("criteria: {}", this->criteria_.c_str());
 }
 
 Bundle MatchCriteriaPass::apply(Bundle &&bundle) {

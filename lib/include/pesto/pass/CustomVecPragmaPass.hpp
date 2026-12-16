@@ -24,22 +24,27 @@ namespace pass {
  * and will add the appropriate pragmas
  */
 class CustomVecPragmaPass : public IPass {
-  private:
-	std::string pragma_;
-
   public:
+	/** One field per JSON key of doc/passes/CustomVecPragmaPass.md. */
+	struct Options {
+		/** "pragma": the pragma put before each loop marked for vectorization. */
+		std::string pragma = "GCC ivdep";
+	};
+
 	CustomVecPragmaPass();
-	virtual ~CustomVecPragmaPass();
+	explicit CustomVecPragmaPass(Options options);
+	~CustomVecPragmaPass() override;
 
-	virtual Bundle apply(Bundle &&bundle) override;
+	const Options &options() const {
+		return options_;
+	}
 
+	Bundle apply(Bundle &&bundle) override;
 	std::set<std::string> input_ir() const override;
 	std::string output_ir() const override;
 
-	/**
-	 * @brief set the pragma to add to the clast
-	 */
-	void set_pragma(std::string pragma);
+  private:
+	Options options_;
 };
 
 } // namespace pass

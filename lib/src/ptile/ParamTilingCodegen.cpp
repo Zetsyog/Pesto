@@ -34,13 +34,12 @@ void indent_tabs(std::ostream &os, int n) {
 } // namespace
 
 using namespace pesto::ptile;
-using namespace pesto::pass;
 
 ParamTilingCodegen::ParamTilingCodegen(StmtGroup &group, TilingData &data, int nest_id,
 									   __isl_take isl_set *inner_domain)
 	: group_(group)
 	, data_(data)
-	, tiling_type_(ParamTilingType::kAlgebraic)
+	, tiling_type_(TilingType::kAlgebraic)
 	, outer_for_(*data.outer_for)
 	, tiling_depth_(data.tiling_depth)
 	, inner_domain_(nullptr)
@@ -99,7 +98,7 @@ ParamTilingCodegen::~ParamTilingCodegen() {
 	this->inner_domain_ = nullptr;
 }
 
-void ParamTilingCodegen::set_tiling_type(pesto::pass::ParamTilingType type) {
+void ParamTilingCodegen::set_tiling_type(pesto::ptile::TilingType type) {
 	this->tiling_type_ = type;
 }
 
@@ -115,16 +114,16 @@ void ParamTilingCodegen::set_volume_check_strategy(VolumeCheckStrategy strategy)
 
 void ParamTilingCodegen::gen_stmt(std::ostream &os, StmtType type) {
 	switch (this->tiling_type_) {
-	case pesto::pass::ParamTilingType::kRectangular:
+	case pesto::ptile::TilingType::kRectangular:
 		this->gen_stmt_rectangular(os, type);
 		break;
-	case pesto::pass::ParamTilingType::kAlgebraic:
+	case pesto::ptile::TilingType::kAlgebraic:
 		this->gen_stmt_algebraic(os, type);
 		break;
-	case pesto::pass::ParamTilingType::kScheduled:
+	case pesto::ptile::TilingType::kScheduled:
 		this->gen_stmt_scheduled(os, type);
 		break;
-	case pesto::pass::ParamTilingType::kLastDimRect: {
+	case pesto::ptile::TilingType::kLastDimRect: {
 		int outer_depth = pesto_clast_for_depth(&group_.outermost_for->stmt, group_.first_inner_for);
 		int inner_depth = pesto_clast_for_depth(&group_.outermost_for->stmt, data_.inner_for);
 		int max_depth = 0;
@@ -453,7 +452,7 @@ void ParamTilingCodegen::gen_schedule_header_file(std::ostream &os) {
 	if (this->group_.tiling_data.size() < 2) {
 		unsupported("a statement group has a single tiled loop, two are needed");
 	}
-	if (this->tiling_type_ != ParamTilingType::kScheduled) {
+	if (this->tiling_type_ != TilingType::kScheduled) {
 		unsupported("the tiling type of the outermost level is not 'scheduled'");
 	}
 	// done sanity check

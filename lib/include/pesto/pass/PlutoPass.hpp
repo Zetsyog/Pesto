@@ -25,22 +25,38 @@ namespace pass {
  */
 class PlutoPass : public IPass {
   public:
+	/**
+	 * pesto's own options of the pass. Pluto's options (the "options" object of the JSON configuration,
+	 * named as in Pluto) are set on pluto().
+	 */
+	struct Options {
+		/** "check_legality": check that Pluto's schedule respects the dependences of the original one. */
+		bool should_check_legality = true;
+	};
+
 	PlutoPass();
-	virtual ~PlutoPass();
+	explicit PlutoPass(Options options);
+	~PlutoPass() override;
 
-	virtual Bundle apply(Bundle &&bundle) override;
-	virtual std::set<std::string> input_ir() const override;
-	virtual std::string output_ir() const override;
-
-	PlutoWrapper &get_pluto();
-
-	void set_check_legality(bool should_check) {
-		this->should_check_legality_ = should_check;
+	const Options &options() const {
+		return options_;
 	}
 
+	/** Pluto and its options (PlutoOptions, pluto/pluto.h). */
+	PlutoWrapper &pluto() {
+		return pluto_;
+	}
+	const PlutoWrapper &pluto() const {
+		return pluto_;
+	}
+
+	Bundle apply(Bundle &&bundle) override;
+	std::set<std::string> input_ir() const override;
+	std::string output_ir() const override;
+
   private:
+	Options options_;
 	PlutoWrapper pluto_;
-	bool should_check_legality_ = true;
 
 	__isl_give isl_union_map *compute_deps(isl_ctx *ctx, osl_scop_p scop);
 	__isl_give isl_union_map *violated_deps(isl_ctx *ctx, osl_scop_p scop, __isl_keep isl_union_map *deps,

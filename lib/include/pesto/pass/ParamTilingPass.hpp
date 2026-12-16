@@ -37,93 +37,99 @@ namespace pesto {
 
 namespace pass {
 
-enum class ParamTilingType { kRectangular, kAlgebraic, kScheduled, kLastDimRect };
-
-/** What param-tiling does when Pluto skewed the tile loops. */
-enum class SkewedTilesPolicy {
-	kError,		/**< reject the scop (default) */
-	kScheduled, /**< experimental run-time scheduled tiling of the two outermost tiled levels */
-};
-
-enum class VolumeCheckTrigger {
-	kNever,
-	kAlways,
-	kFirstOuterIteratorDependency,
-};
-
-enum class BoundComputeMethod {
-	kFillLast,
-	kFillFirst,
-};
-
-enum class BoundCorrectionStrategy {
-	kNoCorrection,
-	kShoutAndDie,
-	kShoutAndContinue,
-	kCorrect,
-};
-
-enum class VolumeCheckStrategy {
-	kNoCheck,
-	kCheckAndWarn,
-	kCheckAndDie,
-	kNoTileUntilThreshold,
-	kDynamicTileUntilThreshold,
-};
-
 /**
- * A pass that performs a parametric tiling over the Clast of each OslScop
+ * Parametric tiling of the clast (`param-tiling`): tile sizes are the DIV0, DIV1, ... macros of the
+ * generated code. See doc/passes/ParamTilingPass.md.
  */
 class ParamTilingPass : public IPass {
   public:
-	bool should_gen_trahrhe;
-	bool should_use_trahrhe_dichotomy;
+	/** How a tiled level is tiled ("types"). */
+	enum class TilingType { kRectangular, kAlgebraic, kScheduled, kLastDimRect };
+
+	/** What the pass does when Pluto skewed the tile loops ("skewed-tiles"). */
+	enum class SkewedTilesPolicy {
+		kError,		/**< reject the scop (default) */
+		kScheduled, /**< experimental run-time scheduled tiling of the two outermost tiled levels */
+	};
+
+	/** "volumeCheck.trigger". */
+	enum class VolumeCheckTrigger {
+		kNever,
+		kAlways,
+		kFirstOuterIteratorDependency,
+	};
+
+	/** "bound-compute-method". */
+	enum class BoundComputeMethod {
+		kFillLast,
+		kFillFirst,
+	};
+
+	/** "boundCorrectionStrategy". */
+	enum class BoundCorrectionStrategy {
+		kNoCorrection,
+		kShoutAndDie,
+		kShoutAndContinue,
+		kCorrect,
+	};
+
+	/** "volumeCheck.strategy". */
+	enum class VolumeCheckStrategy {
+		kNoCheck,
+		kCheckAndWarn,
+		kCheckAndDie,
+		kNoTileUntilThreshold,
+		kDynamicTileUntilThreshold,
+	};
+
+	/** One field per JSON key of doc/passes/ParamTilingPass.md. */
+	struct Options {
+		/** "gen-trahrhe": write the trahrhe headers of the algebraic tiles. */
+		bool should_gen_trahrhe = false;
+		/** "trahrhe-use-dichotomy". */
+		bool should_use_trahrhe_dichotomy = true;
+		/** "bound-compute-method". */
+		BoundComputeMethod bound_compute_method = BoundComputeMethod::kFillLast;
+		/** "types": one per tiled level, the last one for the deeper levels. Empty: algebraic. */
+		std::vector<TilingType> tiling_types;
+		/** "boundCorrectionStrategy". */
+		BoundCorrectionStrategy bound_correction_strategy = BoundCorrectionStrategy::kNoCorrection;
+		/** "volumeCheck.strategy". */
+		VolumeCheckStrategy volume_check_strategy = VolumeCheckStrategy::kDynamicTileUntilThreshold;
+		/** "volumeCheck.trigger". */
+		VolumeCheckTrigger volume_check_trigger = VolumeCheckTrigger::kFirstOuterIteratorDependency;
+		/** "volumeCheck.threshold". */
+		std::optional<std::string> volume_check_threshold;
+		/** "skewed-tiles". */
+		SkewedTilesPolicy skewed_tiles_policy = SkewedTilesPolicy::kError;
+		/** "clast": clast generation before tiling. */
+		GenClastPass::Options gen_clast = GenClastPass::Options::for_tiling();
+	};
 
 	ParamTilingPass();
-	virtual ~ParamTilingPass();
+	explicit ParamTilingPass(Options options);
+	~ParamTilingPass() override;
 
-	virtual Bundle apply(Bundle &&bundle) override;
-
-	virtual std::set<std::string> input_ir() const override;
-	virtual std::string output_ir() const override;
-
-	/**
-	 * @brief given a depth, return the tiling type
-	 * @param depth the depth of the loop to tile
-	 * @return the tiling type
-	 */
-	pesto::pass::ParamTilingType get_tiling_type(size_t depth);
-
-	/**
-	 * @brief push a tiling type to the list of tiling types
-	 * @param type the tiling type to push
-	 */
-	void push_tiling_type(pesto::pass::ParamTilingType type);
-
-	void set_gen_clast_pass(std::unique_ptr<GenClastPass> pass);
-	/** Clast generation used before tiling (preset with optFirstLevel=-1, optLastLevel=1). */
-	GenClastPass &get_gen_clast_pass() {
-		return *this->gen_clast_pass_;
+	const Options &options() const {
+		return options_;
 	}
 
-	/**
-	 * @brief clear the list of tiling types
-	 */
-	void clear_tiling_types();
-
-	void set_bound_compute_method(pesto::pass::BoundComputeMethod method);
-	void set_bound_correction_strategy(pesto::pass::BoundCorrectionStrategy strategy);
-	void set_volume_check_strategy(pesto::pass::VolumeCheckStrategy strategy);
-	void set_volume_check_trigger(pesto::pass::VolumeCheckTrigger trigger);
-	void set_volume_check_threshold(std::string threshold);
-	void set_skewed_tiles_policy(pesto::pass::SkewedTilesPolicy policy);
+	Bundle apply(Bundle &&bundle) override;
+	std::set<std::string> input_ir() const override;
+	std::string output_ir() const override;
 
   private:
+	Options options_;
+
 	/* polyhedral stuff */
 	isl_ctx *ctx_;		   /* isl context */
 	isl_printer *printer_; /* isl printer, used to print isl objects to string */
 
-	std::vector<ParamTilingType> tiling_types_;
+	/* the tiling types of the current run: the options', or the scheduled fallback */
+	std::vector<TilingType> tiling_types_;
+	TilingType get_tiling_type(std::size_t depth);
+	void push_tiling_type(TilingType type);
+	void clear_tiling_types();
 
 	/* stmt utilities */
 	int inserted_stmts_;
@@ -150,15 +156,6 @@ class ParamTilingPass : public IPass {
 	/* Runtime schedule header (scheduled tiling): the init functions of every group, written once next to
 	 * the output file. */
 	std::string schedule_header_;
-
-	pesto::pass::BoundComputeMethod bound_compute_method_;
-	pesto::pass::BoundCorrectionStrategy bound_correction_strategy_;
-	pesto::pass::VolumeCheckStrategy volume_check_strategy_;
-	VolumeCheckTrigger volume_check_trigger_;
-	std::optional<std::string> volume_check_threshold_;
-	SkewedTilesPolicy skewed_tiles_policy_;
-
-	std::unique_ptr<GenClastPass> gen_clast_pass_;
 
 	bool are_tile_skewed(osl_scop_p &scop);
 	std::optional<std::pair<int, int>> get_skewed_tiling_dimensions(osl_statement_p stmt);

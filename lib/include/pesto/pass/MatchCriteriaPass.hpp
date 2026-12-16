@@ -22,23 +22,35 @@ namespace pass {
 
 class MatchCriteriaPass : public IPass {
   public:
+	/** One field per JSON key of doc/passes/MatchCriteriaPass.md; "then" and "else" are add_*_pass(). */
+	struct Options {
+		/** "criteria": a muparser expression of scop_max_it and stmt_nb. */
+		std::string criteria;
+	};
+
 	MatchCriteriaPass();
-	virtual ~MatchCriteriaPass();
+	explicit MatchCriteriaPass(Options options);
+	~MatchCriteriaPass() override;
 
-	virtual Bundle apply(Bundle &&bundle) override;
-	virtual std::set<std::string> input_ir() const override {
-		return {pesto::ir::OpenScopIR::get_id()};
-	};
-	virtual std::string output_ir() const override {
-		return {pesto::ir::OpenScopIR::get_id()};
-	};
+	const Options &options() const {
+		return options_;
+	}
 
-	void set_criteria(std::string criteria);
+	/** Appends a pass to the pipeline run when the criteria holds ("then"). */
 	void add_then_pass(std::unique_ptr<IPass> pass);
+	/** Appends a pass to the pipeline run when it does not ("else"). */
 	void add_else_pass(std::unique_ptr<IPass> pass);
 
+	Bundle apply(Bundle &&bundle) override;
+	std::set<std::string> input_ir() const override {
+		return {pesto::ir::OpenScopIR::get_id()};
+	}
+	std::string output_ir() const override {
+		return pesto::ir::OpenScopIR::get_id();
+	}
+
   private:
-	std::string criteria_;
+	Options options_;
 	pesto::PassManager then_pass_manager_;
 	pesto::PassManager else_pass_manager_;
 

@@ -26,19 +26,30 @@ namespace pass {
  */
 class DumpOslPass : public IPass {
   public:
-	DumpOslPass(std::string prefix);
-	virtual ~DumpOslPass();
+	/** The pass has no JSON key. */
+	struct Options {
+		/** The files are <path_prefix>.0.scop, <path_prefix>.1.scop, ... */
+		std::string path_prefix = "dump.osl";
+	};
 
-	virtual Bundle apply(Bundle &&bundle) override;
-	virtual std::set<std::string> input_ir() const override {
+	DumpOslPass();
+	explicit DumpOslPass(Options options);
+	~DumpOslPass() override;
+
+	const Options &options() const {
+		return options_;
+	}
+
+	Bundle apply(Bundle &&bundle) override;
+	std::set<std::string> input_ir() const override {
 		return {pesto::ir::OpenScopIR::get_id()};
-	};
-	virtual std::string output_ir() const override {
+	}
+	std::string output_ir() const override {
 		return pesto::ir::OpenScopIR::get_id();
-	};
+	}
 
   private:
-	std::string path_prefix_;
+	Options options_;
 	int dump_count_ = 0;
 };
 

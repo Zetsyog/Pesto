@@ -21,7 +21,9 @@
 using namespace pesto;
 using namespace pesto::pass;
 
-CloogCodegenPass::CloogCodegenPass() : IPass("codegen-cloog"), gen_clast_pass_(std::make_unique<GenClastPass>()) {}
+CloogCodegenPass::CloogCodegenPass() : CloogCodegenPass(Options()) {}
+
+CloogCodegenPass::CloogCodegenPass(Options options) : IPass("codegen-cloog"), options_(std::move(options)) {}
 
 CloogCodegenPass::~CloogCodegenPass() {}
 
@@ -44,7 +46,7 @@ Bundle CloogCodegenPass::apply(Bundle &&bundle) {
 
 	if (bundle.ir_id() == pesto::ir::OpenScopIR::get_id()) {
 		logger_->info("Applying GenClastPass to generate Cloog AST from OpenScopIR");
-		bundle = this->gen_clast_pass_->apply(std::move(bundle));
+		bundle = GenClastPass(options_.gen_clast).apply(std::move(bundle));
 	}
 
 	if (bundle.ir_id() != pesto::ir::ClastIR::get_id()) {
@@ -95,11 +97,4 @@ Bundle CloogCodegenPass::apply(Bundle &&bundle) {
 	bundle.set_ir(nullptr);
 	bundle.add_byproduct(std::make_unique<pesto::byproduct::OutputSourceFile>(output_path));
 	return std::move(bundle);
-}
-
-void pesto::pass::CloogCodegenPass::set_gen_clast_pass(std::unique_ptr<pesto::pass::GenClastPass> pass) {
-	if (!pass) {
-		throw std::invalid_argument("CloogCodegenPass: cannot use a null GenClastPass");
-	}
-	this->gen_clast_pass_ = std::move(pass);
 }

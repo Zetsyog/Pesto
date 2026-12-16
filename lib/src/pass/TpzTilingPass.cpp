@@ -49,9 +49,9 @@ using pesto::Bundle;
 using pesto::pass::TpzTilingPass;
 using pesto::ptile::ClastTilingPair;
 
-TpzTilingPass::TpzTilingPass() : IPass("tpz-tiling"), gen_clast_pass_(std::make_unique<GenClastPass>()) {
-	this->gen_clast_pass_->cloog_f = -1;
-	this->gen_clast_pass_->cloog_l = 1;
+TpzTilingPass::TpzTilingPass() : TpzTilingPass(Options()) {}
+
+TpzTilingPass::TpzTilingPass(Options options) : IPass("tpz-tiling"), options_(std::move(options)) {
 	this->ctx_ = isl_ctx_alloc();
 	isl_options_set_on_error(this->ctx_, ISL_ON_ERROR_ABORT);
 	this->printer_ = isl_printer_to_str(this->ctx_);
@@ -60,13 +60,6 @@ TpzTilingPass::TpzTilingPass() : IPass("tpz-tiling"), gen_clast_pass_(std::make_
 TpzTilingPass::~TpzTilingPass() {
 	isl_printer_free(this->printer_);
 	isl_ctx_free(this->ctx_);
-}
-
-void TpzTilingPass::set_gen_clast_pass(std::unique_ptr<GenClastPass> pass) {
-	if (!pass) {
-		throw std::invalid_argument("TpzTilingPass: cannot use a null GenClastPass");
-	}
-	this->gen_clast_pass_ = std::move(pass);
 }
 
 namespace pesto::pass {} // namespace pesto::pass
@@ -134,7 +127,7 @@ Bundle TpzTilingPass::apply(Bundle &&bundle) {
 	this->logger_->debug("Trapezoidal tiling slope: {}", slope->y / slope->x);
 
 	// Generate a Cloog ast from the scop
-	bundle = this->gen_clast_pass_->apply(std::move(bundle));
+	bundle = GenClastPass(options_.gen_clast).apply(std::move(bundle));
 	if (bundle.empty()) {
 		logger_->error("Clast generation failed");
 		throw std::runtime_error("Clast generation failed");
@@ -627,7 +620,7 @@ std::vector<pesto::ptile::ClastTilingPair> TpzTilingPass::compute_tiling_pairs(p
 				}
 		}
 
-		if (!this->should_tile_reduction_) {
+		if (!options_.should_tile_reduction) {
 			// Choix de configuration : sans tuilage de la reduction, pas de
 			// scission, donc le corps du point reste d'un seul tenant et ses
 			// accumulateurs peuvent rester en registre. Sur nw et sw la scission
@@ -638,8 +631,8 @@ std::vector<pesto::ptile::ClastTilingPair> TpzTilingPass::compute_tiling_pairs(p
 		} else if (this->has_scalar_in_reduction_) {
 			// Correctness, not a placement preference: no form of z tiling works.
 			clast_tiling_pairs.resize(2);
-		} else if (this->reduction_above_gap_.has_value()) {
-			if (*this->reduction_above_gap_ && needs_body_split) {
+		} else if (options_.should_tile_reduction_above_gap.has_value()) {
+			if (*options_.should_tile_reduction_above_gap && needs_body_split) {
 				// nw et sw y produisaient une sortie fausse en silence : chaque
 				// tuile reinitialisait l'accumulateur et ecrasait la finalisation
 				// a partir d'une somme partielle.
@@ -647,8 +640,8 @@ std::vector<pesto::ptile::ClastTilingPair> TpzTilingPass::compute_tiling_pairs(p
 							  "body needs a split; reduction not tiled");
 				clast_tiling_pairs.resize(2);
 			} else {
-				clast_tiling_pairs[2].is_under_gap = !(*this->reduction_above_gap_);
-				if (!*this->reduction_above_gap_ && !this->is_under_gap_legal_)
+				clast_tiling_pairs[2].is_under_gap = !(*options_.should_tile_reduction_above_gap);
+				if (!*options_.should_tile_reduction_above_gap && !this->is_under_gap_legal_)
 					logger_->warn("reductionTileAboveGap=false forces the reduction tile under "
 								  "the gap although the legality test says otherwise");
 			}
@@ -920,7 +913,7 @@ void TpzTilingPass::codegen(Bundle &bundle, std::vector<pesto::ptile::ClastTilin
 			gap_stride = s;
 	}
 
-	if (this->maxcut_source_ == MaxcutSource::kTrahrhe) {
+	if (options_.maxcut_source == MaxcutSource::kTrahrhe) {
 		const std::string maxcut_header = this->generate_maxcut_header(bundle, inner_domain);
 		macro_data.non_processed_list.push_back("#include \"" + maxcut_header + "\"");
 	} else {
@@ -1136,7 +1129,7 @@ void TpzTilingPass::codegen(Bundle &bundle, std::vector<pesto::ptile::ClastTilin
 			// DIV0: it only takes the band. Trahrhe's takes the parameters and
 			// the band height too.
 			std::string maxcut_args;
-			if (this->maxcut_source_ == MaxcutSource::kTrahrhe) {
+			if (options_.maxcut_source == MaxcutSource::kTrahrhe) {
 				for (isl_size i = 0; i < npar; ++i) {
 					maxcut_args += isl_set_get_dim_name(inner_domain, isl_dim_param, i);
 					maxcut_args += ", ";
@@ -1565,7 +1558,7 @@ __isl_give isl_set *TpzTilingPass::compute_inner_domain(pesto::ir::ClastIR &clas
 		//  - auto:  intersect only where the reduction covers the whole outer
 		//           domain (nw), fall back to the interval otherwise;
 		//  - tight: always intersect, and warn when that drops outer points.
-		if (n_red > 0 && dp.acc && this->reduction_extent_ == ReductionExtent::kWide) {
+		if (n_red > 0 && dp.acc && options_.reduction_extent == ReductionExtent::kWide) {
 			logger_->debug("inner domain: reductionExtent=wide, using 0 <= t_red <= t_outer");
 			isl_set_free(dp.acc);
 			dp.acc = nullptr;
@@ -1582,7 +1575,7 @@ __isl_give isl_set *TpzTilingPass::compute_inner_domain(pesto::ir::ClastIR &clas
 			isl_set_free(deep_outer);
 			isl_set_free(outer_no_name);
 			if (covers != isl_bool_true) {
-				if (this->reduction_extent_ == ReductionExtent::kTight) {
+				if (options_.reduction_extent == ReductionExtent::kTight) {
 					logger_->warn("reductionExtent=tight: the reduction is empty on part of the outer domain, "
 								  "so the tight extent drops those points and the generated code may miss "
 								  "iterations (cholesky's t2 = 0 column). Use \"reductionExtent\": \"auto\" or "

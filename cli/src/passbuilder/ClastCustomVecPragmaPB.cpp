@@ -21,13 +21,11 @@ std::unique_ptr<pesto::pass::IPass> ClastCustomVecPragmaPB::build(PassManagerBui
 
 	(void)builder;
 
-	std::unique_ptr<CustomVecPragmaPass> pass = std::make_unique<CustomVecPragmaPass>();
-
 	check_keys(get_id(), j, {"pragma"});
 	if (!j.contains("pragma")) {
 		config_error(get_id(), "option 'pragma' is required");
 	}
-	pass->set_pragma(get_string(get_id(), "pragma", j["pragma"]));
-
-	return pass;
+	CustomVecPragmaPass::Options options;
+	options.pragma = get_string(get_id(), "pragma", j["pragma"]);
+	return std::make_unique<CustomVecPragmaPass>(std::move(options));
 }

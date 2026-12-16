@@ -16,7 +16,10 @@ using pesto::Bundle;
 using pesto::ir::ClastIR;
 using pesto::pass::CustomVecPragmaPass;
 
-CustomVecPragmaPass::CustomVecPragmaPass() : pesto::pass::IPass("clast-vec-pragma"), pragma_("GCC ivdep") {}
+CustomVecPragmaPass::CustomVecPragmaPass() : CustomVecPragmaPass(Options()) {}
+
+CustomVecPragmaPass::CustomVecPragmaPass(Options options)
+	: pesto::pass::IPass("clast-vec-pragma"), options_(std::move(options)) {}
 
 CustomVecPragmaPass::~CustomVecPragmaPass() {}
 
@@ -59,12 +62,8 @@ Bundle CustomVecPragmaPass::apply(Bundle &&bundle) {
 			if (for_stmt->user_directive != nullptr) {
 				free(for_stmt->user_directive);
 			}
-			for_stmt->user_directive = strdup(pragma_.c_str());
+			for_stmt->user_directive = strdup(options_.pragma.c_str());
 		},
 		root);
 	return std::move(bundle);
-}
-
-void CustomVecPragmaPass::set_pragma(std::string pragma) {
-	this->pragma_ = pragma;
 }

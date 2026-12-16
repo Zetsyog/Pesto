@@ -19,8 +19,6 @@ MatchCriteriaPB::MatchCriteriaPB() {
 MatchCriteriaPB::~MatchCriteriaPB() {}
 
 std::unique_ptr<pesto::pass::IPass> MatchCriteriaPB::build(PassManagerBuilder &builder, const Json &j) {
-	auto pass = std::make_unique<MatchCriteriaPass>();
-
 	check_keys(get_id(), j, {"criteria", "then", "else"});
 	if (!j.contains("criteria")) {
 		config_error(get_id(), "option 'criteria' is required");
@@ -30,7 +28,9 @@ std::unique_ptr<pesto::pass::IPass> MatchCriteriaPB::build(PassManagerBuilder &b
 			config_error(get_id(), "option '" + std::string(branch) + "' must be an array of passes");
 		}
 	}
-	pass->set_criteria(get_string(get_id(), "criteria", j["criteria"]));
+	MatchCriteriaPass::Options options;
+	options.criteria = get_string(get_id(), "criteria", j["criteria"]);
+	auto pass = std::make_unique<MatchCriteriaPass>(std::move(options));
 	if (j.contains("then")) {
 		for (auto &then_pass : j["then"]) {
 			pass->add_then_pass(builder.build_pass(then_pass));

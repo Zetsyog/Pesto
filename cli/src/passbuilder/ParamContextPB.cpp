@@ -25,7 +25,7 @@ std::unique_ptr<pesto::pass::IPass> ParamContextPB::build(PassManagerBuilder &bu
 		config_error(get_id(), "option 'value' is required");
 	}
 
-	auto pass = std::make_unique<pesto::pass::ParamContextPass>(parse_param_constraint(j["value"], "value", *logger_));
-
-	return pass;
+	pesto::pass::ParamContextPass::Options options;
+	options.constraint = parse_param_constraint(j["value"], "value", *logger_);
+	return std::make_unique<pesto::pass::ParamContextPass>(std::move(options));
 }

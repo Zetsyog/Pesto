@@ -34,7 +34,7 @@ class GenClastPB : public IPassBuilder {
 	 * Applies the options of j on an existing pass. Options absent from j keep
 	 * their current value, so passes embedding a GenClastPass can preset it.
 	 */
-	void configure(pesto::pass::GenClastPass &pass, const Json &j);
+	void configure(pesto::pass::GenClastPass::Options &options, const Json &j);
 };
 
 } // namespace builder

@@ -21,7 +21,14 @@
 
 using namespace pesto::pass;
 
-SkewPass::SkewPass() : IPass("skew") {}
+SkewPass::SkewPass() : SkewPass(Options()) {}
+
+SkewPass::SkewPass(Options options) : IPass("skew"), options_(std::move(options)) {
+	if (!options_.transform.empty()) {
+		transform_ = SkewTransform::parse(options_.transform);
+		has_transform_ = true;
+	}
+}
 SkewPass::~SkewPass() {}
 
 std::set<std::string> SkewPass::input_ir() const {
@@ -29,16 +36,6 @@ std::set<std::string> SkewPass::input_ir() const {
 }
 std::string SkewPass::output_ir() const {
 	return pesto::ir::OpenScopIR::get_id();
-}
-
-void SkewPass::set_transform(const std::vector<std::string> &lines) {
-	transform_ = SkewTransform::parse(lines);
-	has_transform_ = true;
-}
-
-void SkewPass::set_substitutions(std::vector<Substitution> subs) {
-	substitutions_ = std::move(subs);
-	has_substitutions_ = true;
 }
 
 namespace {
@@ -485,8 +482,8 @@ pesto::Bundle SkewPass::apply(pesto::Bundle &&bundle) {
 	std::vector<osl_statement_p> stmts;
 	for (osl_statement_p stmt = scop->statement; stmt; stmt = stmt->next)
 		stmts.push_back(stmt);
-	if (has_substitutions_ && substitutions_.size() != stmts.size()) {
-		std::string msg = "skew: 'substitute' has " + std::to_string(substitutions_.size()) +
+	if (options_.substitutions && options_.substitutions->size() != stmts.size()) {
+		std::string msg = "skew: 'substitute' has " + std::to_string(options_.substitutions->size()) +
 						  " entries, but the scop has " + std::to_string(stmts.size()) +
 						  " statements (one entry per statement, {} for none)";
 		logger_->error("{}", msg);
@@ -502,8 +499,8 @@ pesto::Bundle SkewPass::apply(pesto::Bundle &&bundle) {
 	try {
 		for (int k = 0; k < (int)stmts.size(); k++) {
 			std::vector<std::string> iters = statement_iterators(stmts[k]);
-			if (has_substitutions_) {
-				subs[k] = substitutions_[k];
+			if (options_.substitutions) {
+				subs[k] = (*options_.substitutions)[k];
 				for (const auto &[name, expr] : subs[k]) {
 					if (is_in(iters, name))
 						throw std::runtime_error("skew: statement " + statement_label(k) + " has an iterator '" + name +

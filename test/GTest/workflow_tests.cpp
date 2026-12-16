@@ -261,7 +261,7 @@ TEST(ParamConstraint, ParsesJsonForms) {
 
 TEST(GenClast, DefaultCodegenContextIsZero) {
 	pesto::pass::GenClastPass pass;
-	EXPECT_EQ(std::get<int>(pass.codegen_context.spec), 0);
+	EXPECT_EQ(std::get<int>(pass.options().codegen_context.spec), 0);
 }
 
 TEST(PlutoOptions, RejectsInvalidTileSizesWithoutChangingTheConfiguration) {

@@ -108,17 +108,16 @@ void rename_clashing_scatnames(osl_scop_p scop, std::shared_ptr<spdlog::logger> 
 
 } // namespace
 
-GenClastPass::GenClastPass()
-	: IPass("clast-gen")
-	, codegen_context(0)
-	, cloog_l(-1)
-	, cloog_f(1)
-	, cloog_stop(-1)
-	, cloog_sh(0)
-	, cloog_first_unroll(-1)
-	, cloog_backtrack(0)
-	, cloog_no_simplify(0)
-	, cloog_esp(1) {}
+GenClastPass::Options GenClastPass::Options::for_tiling() {
+	Options options;
+	options.opt_first_level = -1;
+	options.opt_last_level = 1;
+	return options;
+}
+
+GenClastPass::GenClastPass() : GenClastPass(Options()) {}
+
+GenClastPass::GenClastPass(Options options) : IPass("clast-gen"), options_(std::move(options)) {}
 
 GenClastPass::~GenClastPass() {}
 
@@ -172,7 +171,7 @@ Bundle GenClastPass::apply(Bundle &&bundle) {
 	{
 		// isl has no public setter for its convex hull algorithm: go through its
 		// option parser, as the isl command-line tools do.
-		const char *argv[] = {"pesto", this->should_use_convex_hull_fm ? "--convex-hull=fm" : "--convex-hull=wrap"};
+		const char *argv[] = {"pesto", options_.should_use_convex_hull_fm ? "--convex-hull=fm" : "--convex-hull=wrap"};
 		if (isl_ctx_parse_options(cloog_state->backend->ctx, 2, (char **)argv, ISL_ARG_ALL) < 0) {
 			logger_->warn("could not set the isl convex hull algorithm, keeping isl's default");
 		}
@@ -184,28 +183,28 @@ Bundle GenClastPass::apply(Bundle &&bundle) {
 	unsigned int stmts_nb = osl_statement_number(scop->statement);
 
 	// Sanity checks for statement-wise optimization levels
-	if (this->stmt_first_opt_level.size() > 0) {
-		if (this->stmt_last_opt_level.size() != stmts_nb) {
+	if (options_.stmt_opt_first_levels.size() > 0) {
+		if (options_.stmt_opt_last_levels.size() != stmts_nb) {
 			logger_->error(
 				"stmtLastOptLevel size must be equal to the number of statements in the scop. Found {}, expected {}.",
-				this->stmt_last_opt_level.size(), stmts_nb);
+				options_.stmt_opt_last_levels.size(), stmts_nb);
 			throw std::invalid_argument("stmtLastOptLevel size must be equal to the number of statements in the scop.");
 		}
-		if (this->stmt_first_opt_level.size() != stmts_nb) {
+		if (options_.stmt_opt_first_levels.size() != stmts_nb) {
 			logger_->error(
 				"stmtFirstOptLevel size must be equal to the number of statements in the scop. Found {}, expected {}.",
-				this->stmt_first_opt_level.size(), stmts_nb);
+				options_.stmt_opt_first_levels.size(), stmts_nb);
 			throw std::invalid_argument("stmtFirstOptLevel size must be equal to the number of statements in the scop");
 		}
-		if (this->stmt_first_opt_level.size() != this->stmt_last_opt_level.size()) {
+		if (options_.stmt_opt_first_levels.size() != options_.stmt_opt_last_levels.size()) {
 			logger_->error("stmtFirstOptLevel and stmtLastOptLevel must have the same size. First: {}, Last: {}.",
-						   this->stmt_first_opt_level.size(), this->stmt_last_opt_level.size());
+						   options_.stmt_opt_first_levels.size(), options_.stmt_opt_last_levels.size());
 			throw std::invalid_argument("stmtFirstOptLevel and stmtLastOptLevel must have the same size");
 		}
-		if (this->stmt_first_opt_level.size() != stmts_nb) {
+		if (options_.stmt_opt_first_levels.size() != stmts_nb) {
 			logger_->error("stmtFirstOptLevel and stmtLastOptLevel size must be equal to the number of statements in "
 						   "the scop. Found {}, expected {}.",
-						   this->stmt_first_opt_level.size(), stmts_nb);
+						   options_.stmt_opt_first_levels.size(), stmts_nb);
 			throw std::invalid_argument(
 				"stmtFirstOptLevel and stmtLastOptLevel size must be equal to the number of statements in the scop");
 		}
@@ -214,27 +213,27 @@ Bundle GenClastPass::apply(Bundle &&bundle) {
 	}
 
 	// Use statement-wise optimization levels if provided, otherwise use the global ones
-	if (this->stmt_first_opt_level.size() > 0) {
-		cloog_options->fs_ls_size = this->stmt_first_opt_level.size();
+	if (options_.stmt_opt_first_levels.size() > 0) {
+		cloog_options->fs_ls_size = options_.stmt_opt_first_levels.size();
 
 		cloog_options->ls = (int *)malloc(cloog_options->fs_ls_size * sizeof(int));
 		cloog_options->fs = (int *)malloc(cloog_options->fs_ls_size * sizeof(int));
 
 		for (int i = 0; i < cloog_options->fs_ls_size; i++) {
-			cloog_options->fs[i] = this->stmt_first_opt_level[i];
-			cloog_options->ls[i] = this->stmt_last_opt_level[i];
+			cloog_options->fs[i] = options_.stmt_opt_first_levels[i];
+			cloog_options->ls[i] = options_.stmt_opt_last_levels[i];
 		}
 	} else {
-		cloog_options->l = cloog_l;
-		cloog_options->f = cloog_f;
+		cloog_options->l = options_.opt_last_level;
+		cloog_options->f = options_.opt_first_level;
 	}
 
-	cloog_options->stop = cloog_stop;
-	cloog_options->sh = cloog_sh;
-	cloog_options->first_unroll = cloog_first_unroll;
-	cloog_options->backtrack = cloog_backtrack;
-	cloog_options->nosimplify = cloog_no_simplify;
-	cloog_options->esp = cloog_esp;
+	cloog_options->stop = options_.stop_level;
+	cloog_options->sh = options_.should_compute_simple_hulls ? 1 : 0;
+	cloog_options->first_unroll = options_.first_unroll_dimension;
+	cloog_options->backtrack = options_.should_backtrack ? 1 : 0;
+	cloog_options->nosimplify = options_.should_simplify ? 0 : 1;
+	cloog_options->esp = options_.should_spread_equalities ? 1 : 0;
 	cloog_options->strides = 1;
 
 	// data.cloogOptions->override = 1;
@@ -243,7 +242,7 @@ Bundle GenClastPass::apply(Bundle &&bundle) {
 	cloog_options->openscop = 1;
 	cloog_options->language = CLOOG_LANGUAGE_C;
 
-	apply_param_constraint(scop, this->codegen_context);
+	apply_param_constraint(scop, options_.codegen_context);
 
 	CloogInput *input = cloog_input_from_osl_scop(cloog_state, scop);
 	// input is freed by cloog_clast_create_from_input
