@@ -35,8 +35,7 @@ void indent_tabs(std::ostream &os, int n) {
 
 using namespace pesto::ptile;
 
-ParamTilingCodegen::ParamTilingCodegen(StmtGroup &group, TilingData &data, int nest_id,
-									   __isl_take isl_set *inner_domain)
+ParamTilingCodegen::ParamTilingCodegen(StmtGroup &group, TilingData &data, __isl_take isl_set *inner_domain)
 	: group_(group)
 	, data_(data)
 	, tiling_type_(TilingType::kAlgebraic)
@@ -50,7 +49,6 @@ ParamTilingCodegen::ParamTilingCodegen(StmtGroup &group, TilingData &data, int n
 	, volume_check_threshold_("")
 	, name_helper_(*data.name_helper)
 	, trahrhe_name_helper_(*data.trahrhe_name_helper) {
-	(void)nest_id;
 	this->inner_domain_ = isl_set_copy(inner_domain);
 	isl_set_free(inner_domain);
 	this->inner_domain_ = isl_set_copy(inner_domain);

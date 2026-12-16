@@ -11,10 +11,9 @@
 #include <pesto/ir/OpenScopIR.hpp>
 #include <pesto/pass/Pass.hpp>
 
-#include <map>
-#include <unordered_map>
-
-#include <muParser.h>
+#include <memory>
+#include <set>
+#include <string>
 
 namespace pesto {
 
@@ -53,9 +52,6 @@ class MatchCriteriaPass : public IPass {
 	Options options_;
 	pesto::PassManager then_pass_manager_;
 	pesto::PassManager else_pass_manager_;
-
-	std::unordered_map<std::string, double> variables_;
-	mu::Parser parser_;
 };
 
 } // namespace pass

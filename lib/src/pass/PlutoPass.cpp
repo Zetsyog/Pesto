@@ -156,7 +156,7 @@ PlutoPass::~PlutoPass() {
 	// nothing to do
 }
 
-__isl_give isl_union_map *PlutoPass::compute_deps(isl_ctx *ctx, osl_scop_p scop) {
+static __isl_give isl_union_map *compute_deps(isl_ctx *ctx, osl_scop_p scop) {
 	pesto::ir::Scop2Isl conv(ctx);
 	conv.convert(scop);
 
@@ -185,8 +185,10 @@ __isl_give isl_union_map *PlutoPass::compute_deps(isl_ctx *ctx, osl_scop_p scop)
 	return deps;
 }
 
-__isl_give isl_union_map *PlutoPass::projected_schedule(isl_ctx *ctx, osl_scop_p scop,
-														__isl_keep isl_union_set *orig_domains, bool *reliable) {
+/** Post-pluto schedule, re-expressed on the ORIGINAL (pre-pluto) statement
+ *  domains: { D_orig -> Scat }. Returns nullptr if the projection fails. */
+static __isl_give isl_union_map *projected_schedule(spdlog::logger &logger, isl_ctx *ctx, osl_scop_p scop,
+													__isl_keep isl_union_set *orig_domains, bool *reliable) {
 	*reliable = true;
 
 	pesto::ir::Scop2Isl conv(ctx);
@@ -208,7 +210,7 @@ __isl_give isl_union_map *PlutoPass::projected_schedule(isl_ctx *ctx, osl_scop_p
 
 	isl_union_set *covered = isl_union_map_domain(isl_union_map_copy(sched_proj));
 	if (isl_union_set_is_equal(covered, orig_domains) != isl_bool_true) {
-		logger_->warn("legality check: projected schedule does not cover all original domains");
+		logger.warn("legality check: projected schedule does not cover all original domains");
 		*reliable = false;
 	}
 	isl_union_set_free(covered);
@@ -218,9 +220,10 @@ __isl_give isl_union_map *PlutoPass::projected_schedule(isl_ctx *ctx, osl_scop_p
 	return sched_proj;
 }
 
-__isl_give isl_union_map *PlutoPass::violated_deps(isl_ctx *ctx, osl_scop_p scop, __isl_keep isl_union_map *deps,
-												   __isl_keep isl_union_set *orig_domains, bool *reliable) {
-	isl_union_map *sched_proj = this->projected_schedule(ctx, scop, orig_domains, reliable);
+static __isl_give isl_union_map *violated_deps(spdlog::logger &logger, isl_ctx *ctx, osl_scop_p scop,
+											   __isl_keep isl_union_map *deps, __isl_keep isl_union_set *orig_domains,
+											   bool *reliable) {
+	isl_union_map *sched_proj = projected_schedule(logger, ctx, scop, orig_domains, reliable);
 
 	isl_union_map *before =
 		isl_union_map_lex_lt_union_map(isl_union_map_copy(sched_proj), isl_union_map_copy(sched_proj));
@@ -231,12 +234,15 @@ __isl_give isl_union_map *PlutoPass::violated_deps(isl_ctx *ctx, osl_scop_p scop
 	return violated;
 }
 
-int PlutoPass::find_parallel_dim(isl_ctx *ctx, osl_scop_p scop, __isl_keep isl_union_map *deps,
-								 __isl_keep isl_union_set *orig_domains) {
+/** Outermost scattering dimension that is a real loop AND carries no dependence.
+ *  Returns -1 if there is none. Scattering dims are 0-based; the CLooG iterator
+ *  for dim d is "t<d+1>". */
+static int find_parallel_dim(spdlog::logger &logger, isl_ctx *ctx, osl_scop_p scop, __isl_keep isl_union_map *deps,
+							 __isl_keep isl_union_set *orig_domains) {
 	bool is_reliable = false;
-	isl_union_map *sched_proj = this->projected_schedule(ctx, scop, orig_domains, &is_reliable);
+	isl_union_map *sched_proj = projected_schedule(logger, ctx, scop, orig_domains, &is_reliable);
 	if (!is_reliable) {
-		logger_->warn("parallelism detection: unreliable schedule projection, giving up");
+		logger.warn("parallelism detection: unreliable schedule projection, giving up");
 		isl_union_map_free(sched_proj);
 		return -1;
 	}
@@ -265,7 +271,7 @@ int PlutoPass::find_parallel_dim(isl_ctx *ctx, osl_scop_p scop, __isl_keep isl_u
 		p = isl_printer_set_output_format(p, ISL_FORMAT_ISL);
 		p = isl_printer_print_map(p, deps_map);
 		char *s = isl_printer_get_str(p);
-		logger_->debug("scattering deps:\n{}", s);
+		logger.debug("scattering deps:\n{}", s);
 		free(s);
 		isl_printer_free(p);
 	}
@@ -302,7 +308,7 @@ int PlutoPass::find_parallel_dim(isl_ctx *ctx, osl_scop_p scop, __isl_keep isl_u
 			},
 			&lp);
 		if (!lp.is_loop) {
-			logger_->debug("  dim {} (t{}): scalar, skipped", d, d + 1);
+			logger.debug("  dim {} (t{}): scalar, skipped", d, d + 1);
 			continue;
 		}
 
@@ -319,7 +325,7 @@ int PlutoPass::find_parallel_dim(isl_ctx *ctx, osl_scop_p scop, __isl_keep isl_u
 			isl_map_free(carried);
 		}
 
-		logger_->debug("  dim {} (t{}): loop, {}", d, d + 1, is_parallel ? "PARALLEL" : "carries dependences");
+		logger.debug("  dim {} (t{}): loop, {}", d, d + 1, is_parallel ? "PARALLEL" : "carries dependences");
 		if (is_parallel) {
 			found = d;
 		}
@@ -363,7 +369,7 @@ pesto::Bundle PlutoPass::apply(pesto::Bundle &&bundle) {
 			conv.convert(c_scop);
 			orig_domains = conv.get_domains();
 		}
-		deps = this->compute_deps(ctx, c_scop);
+		deps = compute_deps(ctx, c_scop);
 	}
 
 	// --quiet (info logging off) wins over the pipeline's "silent": false, for this run only.
@@ -390,7 +396,7 @@ pesto::Bundle PlutoPass::apply(pesto::Bundle &&bundle) {
 	/* ---- verify AFTER pluto ---- */
 	if (deps != nullptr) {
 		bool is_reliable = false;
-		isl_union_map *violated = this->violated_deps(ctx, c_scop, deps, orig_domains, &is_reliable);
+		isl_union_map *violated = violated_deps(*logger_, ctx, c_scop, deps, orig_domains, &is_reliable);
 		bool is_illegal = (isl_union_map_is_empty(violated) == isl_bool_false);
 
 		std::string report;
@@ -404,7 +410,7 @@ pesto::Bundle PlutoPass::apply(pesto::Bundle &&bundle) {
 			isl_printer_free(p);
 		}
 
-		int pd = this->find_parallel_dim(ctx, c_scop, deps, orig_domains);
+		int pd = find_parallel_dim(*logger_, ctx, c_scop, deps, orig_domains);
 		osl_loop_p ll = (osl_loop_p)osl_generic_lookup(c_scop->extension, OSL_URI_LOOP);
 
 		if (pd >= 0) {

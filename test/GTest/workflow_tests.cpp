@@ -5,14 +5,21 @@
 #include <pesto/ParamConstraint.hpp>
 #include <pesto/PassManager.hpp>
 #include <pesto/PlutoWrapper.hpp>
+#include <pesto/ir/ClastIR.hpp>
 #include <pesto/ir/OpenScopIR.hpp>
 #include <pesto/log/logging.hpp>
+#include <pesto/metadata/FileInfo.hpp>
 #include <pesto/pass/GenClastPass.hpp>
+#include <pesto/pass/ParamTilingPass.hpp>
 #include <pesto/pass/SkewPass.hpp>
+#include <pesto/pass/TpzTilingPass.hpp>
+#include <pesto/util/TemporaryDirectory.hpp>
 
+#include <cloog/cloog.h>
 #include <osl/generic.h>
 #include <osl/macros.h>
 #include <osl/relation.h>
+#include <osl/scop.h>
 #include <osl/strings.h>
 #include <osl/util.h>
 
@@ -275,6 +282,79 @@ TEST(PlutoOptions, RejectsInvalidTileSizesWithoutChangingTheConfiguration) {
 	EXPECT_EQ(pluto.get_options().tile_sizes[0], 1);
 	EXPECT_EQ(pluto.get_options().tile_sizes[1], 3);
 	EXPECT_EQ(pluto.get_options().tile_sizes[2], 64);
+}
+
+// Post-Pluto scops of test/GTest/data, made by pesto with a dump-osl pass after Pluto.
+osl_scop_p read_scop(const std::string &name) {
+	const std::string path = std::string(PESTO_TEST_DATA_DIR) + "/" + name;
+	FILE *file = fopen(path.c_str(), "r");
+	if (!file) {
+		throw std::runtime_error("cannot open " + path);
+	}
+	osl_scop_p scop = osl_scop_read(file);
+	fclose(file);
+	return scop;
+}
+
+// Applies `pass` to a fresh bundle of `scop_name` and prints the resulting clast.
+std::string apply_and_print(pesto::pass::IPass &pass, const std::string &scop_name, const std::filesystem::path &dir) {
+	std::filesystem::create_directories(dir);
+	pesto::Bundle bundle(std::make_unique<pesto::ir::OpenScopIR>(read_scop(scop_name)));
+	bundle.metadata.set(pesto::metadata::FileInfo{dir / "input.c", dir / "output.c"});
+	pesto::Bundle result = pass.apply(std::move(bundle));
+
+	auto &clast = dynamic_cast<pesto::ir::ClastIR &>(*result.get_ir());
+	char *text = nullptr;
+	size_t size = 0;
+	FILE *stream = open_memstream(&text, &size);
+	clast_pprint(stream, clast.get(), 0, clast.get_cloog_options());
+	fclose(stream);
+	std::string printed(text, size);
+	free(text);
+	return printed;
+}
+
+pesto::pass::ParamTilingPass::Options algebraic_tiling() {
+	using pesto::pass::ParamTilingPass;
+	ParamTilingPass::Options options;
+	options.should_gen_trahrhe = true;
+	options.tiling_types = {ParamTilingPass::TilingType::kAlgebraic};
+	options.bound_correction_strategy = ParamTilingPass::BoundCorrectionStrategy::kShoutAndDie;
+	return options;
+}
+
+// A pass object gives the same result on its second bundle as a fresh object.
+template <class Pass> void expect_reusable(const typename Pass::Options &options, const std::string &scop_name) {
+	pesto::util::TemporaryDirectory dir;
+	Pass reused(options);
+	const std::string first = apply_and_print(reused, scop_name, dir.path() / "first");
+	const std::string second = apply_and_print(reused, scop_name, dir.path() / "second");
+	Pass fresh(options);
+	const std::string from_fresh = apply_and_print(fresh, scop_name, dir.path() / "fresh");
+
+	EXPECT_FALSE(first.empty());
+	EXPECT_EQ(first, second);
+	EXPECT_EQ(first, from_fresh);
+}
+
+TEST(PassReuse, ParamTilingKeepsNoStateBetweenRuns) {
+	expect_reusable<pesto::pass::ParamTilingPass>(algebraic_tiling(), "tri.scop");
+}
+
+TEST(PassReuse, TpzTilingKeepsNoStateBetweenRuns) {
+	expect_reusable<pesto::pass::TpzTilingPass>(pesto::pass::TpzTilingPass::Options(), "jac.scop");
+}
+
+TEST(PassReuse, ScheduledFallbackLeavesTheOptionsUnchanged) {
+	using pesto::pass::ParamTilingPass;
+	auto options = algebraic_tiling();
+	options.skewed_tiles_policy = ParamTilingPass::SkewedTilesPolicy::kScheduled;
+	ParamTilingPass pass(options);
+
+	pesto::util::TemporaryDirectory dir;
+	const std::string first = apply_and_print(pass, "jac.scop", dir.path() / "first");
+	EXPECT_EQ(pass.options().tiling_types, options.tiling_types);
+	EXPECT_EQ(apply_and_print(pass, "jac.scop", dir.path() / "second"), first);
 }
 
 } // namespace

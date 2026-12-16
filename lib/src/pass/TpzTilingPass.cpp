@@ -49,20 +49,105 @@ using pesto::Bundle;
 using pesto::pass::TpzTilingPass;
 using pesto::ptile::ClastTilingPair;
 
+namespace pesto::pass {
+namespace {
+
+/** The state of one TpzTilingPass::apply call. */
+class TpzTilingRun {
+  public:
+	TpzTilingRun(const TpzTilingPass::Options &options, std::shared_ptr<spdlog::logger> logger);
+	~TpzTilingRun();
+	TpzTilingRun(const TpzTilingRun &) = delete;
+	TpzTilingRun &operator=(const TpzTilingRun &) = delete;
+
+	Bundle apply(Bundle &&bundle);
+
+  private:
+	using ReductionExtent = TpzTilingPass::ReductionExtent;
+	using MaxcutSource = TpzTilingPass::MaxcutSource;
+	using Options = TpzTilingPass::Options;
+
+	const Options &options_;
+	std::shared_ptr<spdlog::logger> logger_;
+
+	isl_ctx *ctx_;
+	isl_printer *printer_ = nullptr;
+
+	// Strings the clast points to; handed to the ClastIR at the end of apply().
+	std::vector<std::shared_ptr<std::string>> string_keep_alive_;
+	int inserted_stmts_ = 0;
+
+	void tile_clast_for(Bundle &bundle, struct clast_for *loop, pesto::maths::Vec2i slope);
+
+	std::vector<ptile::ClastTilingPair> compute_tiling_pairs(pesto::ir::ClastIR &clast_ir, struct clast_for *loop);
+
+	void insert_outer_for_loop(pesto::Bundle &bundle, std::vector<ptile::ClastTilingPair> &clast_tiling_pairs);
+
+	__isl_give isl_set *compute_inner_domain(pesto::ir::ClastIR &clast_ir,
+											 std::vector<ptile::ClastTilingPair> &clast_tiling_pairs);
+
+	void generate_trahrhe_headers(pesto::Bundle &bundle, isl_set *inner_domain);
+
+	/** Writes <output>.maxcut.h (max_cut_volume) with Trahrhe and returns its file name. Throws on failure. */
+	std::string generate_maxcut_header(pesto::Bundle &bundle, isl_set *inner_domain);
+
+	void codegen(Bundle &bundle, std::vector<ptile::ClastTilingPair> &clast_tiling_pairs, isl_set *inner_domain,
+				 pesto::maths::Vec2i slope);
+
+	void insert_inner_loop_bounds(std::vector<ptile::ClastTilingPair> &clast_tiling_pairs);
+
+	std::pair<std::string, std::string> compute_inner_min_max_str(isl_set *inner_domain, unsigned dim_idx);
+
+	// The point coordinate (second scattering dimension) of the statements in
+	// a gap-body tail, as a C expression of the gap iterator. Empty when the
+	// statements do not all sit at one affine, single-valued coordinate.
+	std::string tail_point_expr(pesto::ir::ClastIR &clast_ir, struct clast_stmt *tail, const char *gap_it);
+
+	void insert_omp_pragmas(pesto::ir::ClastIR &clast_ir, std::vector<ptile::ClastTilingPair> &clast_tiling_pairs);
+
+	std::optional<pesto::maths::Vec2i> compute_dep_distance_vector(osl_scop_p scop);
+
+	bool is_z_tileable_ = true;
+	bool is_reduction_tileable(osl_scop_p scop);
+	bool is_hoisting_legal_ = true;
+	bool is_hoisting_legal(osl_scop_p scop);
+	bool is_under_gap_legal_ = true;
+	bool has_reduction_ = false;
+
+	bool is_canonical_layout(__isl_keep isl_union_set *deltas, __isl_keep isl_union_map *schedules);
+
+	struct clast_stmt *diag_tail_ = nullptr;
+
+	bool has_scalar_in_reduction_ = false;
+
+	std::vector<std::string> scalar_writes_;
+};
+
+} // namespace
+} // namespace pesto::pass
+
+using pesto::pass::TpzTilingRun;
+
 TpzTilingPass::TpzTilingPass() : TpzTilingPass(Options()) {}
 
-TpzTilingPass::TpzTilingPass(Options options) : IPass("tpz-tiling"), options_(std::move(options)) {
-	this->ctx_ = isl_ctx_alloc();
+TpzTilingPass::TpzTilingPass(Options options) : IPass("tpz-tiling"), options_(std::move(options)) {}
+
+TpzTilingPass::~TpzTilingPass() = default;
+
+Bundle TpzTilingPass::apply(Bundle &&bundle) {
+	return TpzTilingRun(options_, logger_).apply(std::move(bundle));
+}
+
+TpzTilingRun::TpzTilingRun(const Options &options, std::shared_ptr<spdlog::logger> logger)
+	: options_(options), logger_(std::move(logger)), ctx_(isl_ctx_alloc()) {
 	isl_options_set_on_error(this->ctx_, ISL_ON_ERROR_ABORT);
 	this->printer_ = isl_printer_to_str(this->ctx_);
 }
 
-TpzTilingPass::~TpzTilingPass() {
+TpzTilingRun::~TpzTilingRun() {
 	isl_printer_free(this->printer_);
 	isl_ctx_free(this->ctx_);
 }
-
-namespace pesto::pass {} // namespace pesto::pass
 
 static bool has_scalar_write(osl_statement_p stmt);
 static void collect_scalar_writes(osl_scop_p scop, std::vector<std::string> &names);
@@ -102,7 +187,7 @@ static struct clast_for *find_loop_on(struct clast_stmt *s, const char *it) {
 	return nullptr;
 }
 
-Bundle TpzTilingPass::apply(Bundle &&bundle) {
+Bundle TpzTilingRun::apply(Bundle &&bundle) {
 	auto *scop_ir = dynamic_cast<pesto::ir::OpenScopIR *>(bundle.get_ir());
 	osl_scop_p scop = scop_ir->c_scop();
 
@@ -186,10 +271,13 @@ Bundle TpzTilingPass::apply(Bundle &&bundle) {
 	}
 	tile_clast_for(bundle, loop, slope.value());
 
+	for (auto &name : this->string_keep_alive_) {
+		clast_ir->names.push_back(std::move(name));
+	}
 	return std::move(bundle);
 }
 
-bool TpzTilingPass::is_hoisting_legal(osl_scop_p scop) {
+bool TpzTilingRun::is_hoisting_legal(osl_scop_p scop) {
 	using pesto::ir::Scop2Isl;
 	Scop2Isl ir_helper(this->ctx_);
 	ir_helper.convert(scop);
@@ -297,7 +385,7 @@ bool TpzTilingPass::is_hoisting_legal(osl_scop_p scop) {
 	return is_legal;
 }
 
-void TpzTilingPass::tile_clast_for(Bundle &bundle, struct clast_for *loop, pesto::maths::Vec2i slope) {
+void TpzTilingRun::tile_clast_for(Bundle &bundle, struct clast_for *loop, pesto::maths::Vec2i slope) {
 	using pesto::ptile::ClastTilingPair;
 
 	assert(bundle.get_ir()->id() == pesto::ir::ClastIR::get_id());
@@ -554,8 +642,8 @@ void TpzTilingPass::tile_clast_for(Bundle &bundle, struct clast_for *loop, pesto
 	isl_set_free(inner_domain);
 }
 
-std::vector<pesto::ptile::ClastTilingPair> TpzTilingPass::compute_tiling_pairs(pesto::ir::ClastIR &clast_ir,
-																			   struct clast_for *loop) {
+std::vector<pesto::ptile::ClastTilingPair> TpzTilingRun::compute_tiling_pairs(pesto::ir::ClastIR &clast_ir,
+																			  struct clast_for *loop) {
 	using pesto::ptile::ClastTilingPair;
 
 	struct clast_root *root = (struct clast_root *)clast_ir.get();
@@ -686,7 +774,7 @@ static bool contains_reduction_loop(struct clast_stmt *s, const char *red_it) {
 	return false;
 }
 
-void TpzTilingPass::insert_outer_for_loop(Bundle &bundle, std::vector<ptile::ClastTilingPair> &clast_tiling_pairs) {
+void TpzTilingRun::insert_outer_for_loop(Bundle &bundle, std::vector<ptile::ClastTilingPair> &clast_tiling_pairs) {
 	using pesto::ptile::NameHelper;
 	assert(bundle.get_ir()->id() == pesto::ir::ClastIR::get_id());
 	auto *clast_ir = dynamic_cast<pesto::ir::ClastIR *>(bundle.get_ir());
@@ -894,8 +982,8 @@ void TpzTilingPass::insert_outer_for_loop(Bundle &bundle, std::vector<ptile::Cla
 		cloog_domain_free(inner_enclosing_domain);
 }
 
-void TpzTilingPass::codegen(Bundle &bundle, std::vector<pesto::ptile::ClastTilingPair> &clast_tiling_pairs,
-							isl_set *inner_domain, pesto::maths::Vec2i slope) {
+void TpzTilingRun::codegen(Bundle &bundle, std::vector<pesto::ptile::ClastTilingPair> &clast_tiling_pairs,
+						   isl_set *inner_domain, pesto::maths::Vec2i slope) {
 
 	using pesto::ptile::NameHelper;
 
@@ -1381,8 +1469,8 @@ void TpzTilingPass::codegen(Bundle &bundle, std::vector<pesto::ptile::ClastTilin
 	}
 }
 
-__isl_give isl_set *TpzTilingPass::compute_inner_domain(pesto::ir::ClastIR &clast_ir,
-														std::vector<ptile::ClastTilingPair> &clast_tiling_pairs) {
+__isl_give isl_set *TpzTilingRun::compute_inner_domain(pesto::ir::ClastIR &clast_ir,
+													   std::vector<ptile::ClastTilingPair> &clast_tiling_pairs) {
 
 	CloogProgram *cloog_program = clast_ir.get_cloog_program();
 	struct clast_for *root_for = clast_tiling_pairs[0].inner_for;
@@ -1737,7 +1825,7 @@ __isl_give isl_set *TpzTilingPass::compute_inner_domain(pesto::ir::ClastIR &clas
 	return set;
 }
 
-void TpzTilingPass::generate_trahrhe_headers(pesto::Bundle &bundle, isl_set *inner_domain) {
+void TpzTilingRun::generate_trahrhe_headers(pesto::Bundle &bundle, isl_set *inner_domain) {
 	auto &macro_data = bundle.metadata.get<pesto::metadata::Macro>();
 
 	std::filesystem::path output_dir = ".";
@@ -1795,7 +1883,7 @@ void TpzTilingPass::generate_trahrhe_headers(pesto::Bundle &bundle, isl_set *inn
 	trahrhe_context_free(trahrhe_ctx);
 }
 
-std::string TpzTilingPass::generate_maxcut_header(pesto::Bundle &bundle, isl_set *inner_domain) {
+std::string TpzTilingRun::generate_maxcut_header(pesto::Bundle &bundle, isl_set *inner_domain) {
 	std::filesystem::path output_dir = ".";
 	std::string filename = "header.";
 	if (bundle.metadata.has<pesto::metadata::FileInfo>()) {
@@ -1832,7 +1920,7 @@ std::string TpzTilingPass::generate_maxcut_header(pesto::Bundle &bundle, isl_set
 	return header_filename;
 }
 
-void TpzTilingPass::insert_inner_loop_bounds(std::vector<ptile::ClastTilingPair> &clast_tiling_pairs) {
+void TpzTilingRun::insert_inner_loop_bounds(std::vector<ptile::ClastTilingPair> &clast_tiling_pairs) {
 	using pesto::ptile::NameHelper;
 
 	int nclastloops, nclaststmts;
@@ -1902,8 +1990,8 @@ void TpzTilingPass::insert_inner_loop_bounds(std::vector<ptile::ClastTilingPair>
 	}
 }
 
-void TpzTilingPass::insert_omp_pragmas(pesto::ir::ClastIR &clast_ir,
-									   std::vector<ptile::ClastTilingPair> &clast_tiling_pairs) {
+void TpzTilingRun::insert_omp_pragmas(pesto::ir::ClastIR &clast_ir,
+									  std::vector<ptile::ClastTilingPair> &clast_tiling_pairs) {
 	using pesto::ptile::NameHelper;
 
 	(void)clast_ir; // Unused parameter
@@ -2054,7 +2142,7 @@ void TpzTilingPass::insert_omp_pragmas(pesto::ir::ClastIR &clast_ir,
 	free(clastloops);
 }
 
-std::optional<pesto::maths::Vec2i> TpzTilingPass::compute_dep_distance_vector(osl_scop_p scop) {
+std::optional<pesto::maths::Vec2i> TpzTilingRun::compute_dep_distance_vector(osl_scop_p scop) {
 	using pesto::ir::Scop2Isl;
 
 	Scop2Isl ir_helper(this->ctx_);
@@ -2335,8 +2423,8 @@ std::optional<pesto::maths::Vec2i> TpzTilingPass::compute_dep_distance_vector(os
 	return std::make_optional(best_vec);
 }
 
-std::pair<std::string, std::string> TpzTilingPass::compute_inner_min_max_str(__isl_keep isl_set *inner_domain,
-																			 unsigned dim_idx) {
+std::pair<std::string, std::string> TpzTilingRun::compute_inner_min_max_str(__isl_keep isl_set *inner_domain,
+																			unsigned dim_idx) {
 	using pesto::ptile::NameHelper;
 
 	// compute bounds of the inner loop for the current loop
@@ -2370,7 +2458,7 @@ std::pair<std::string, std::string> TpzTilingPass::compute_inner_min_max_str(__i
 	return min_max_pair;
 }
 
-std::string TpzTilingPass::tail_point_expr(pesto::ir::ClastIR &clast_ir, struct clast_stmt *tail, const char *gap_it) {
+std::string TpzTilingRun::tail_point_expr(pesto::ir::ClastIR &clast_ir, struct clast_stmt *tail, const char *gap_it) {
 	CloogProgram *cloog_program = clast_ir.get_cloog_program();
 
 	// Only this statement, not its following siblings.
@@ -2485,7 +2573,7 @@ static bool schedule_has_canonical_shape(__isl_keep isl_union_map *schedules) {
 	return is_canonical;
 }
 
-bool TpzTilingPass::is_canonical_layout(__isl_keep isl_union_set *deltas, __isl_keep isl_union_map *schedules) {
+bool TpzTilingRun::is_canonical_layout(__isl_keep isl_union_set *deltas, __isl_keep isl_union_map *schedules) {
 	if (!schedule_has_canonical_shape(schedules))
 		return false;
 	struct Probe {
@@ -2605,7 +2693,7 @@ static __isl_give isl_set *project_deltas_xyz(__isl_take isl_union_set *deltas, 
 	return p.acc;
 }
 
-bool TpzTilingPass::is_reduction_tileable(osl_scop_p scop) {
+bool TpzTilingRun::is_reduction_tileable(osl_scop_p scop) {
 
 	for (osl_statement_p s = scop->statement; s; s = s->next) {
 		std::string acc;

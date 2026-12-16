@@ -18,4 +18,5 @@ pipeline; each run writes the next file.
 ```
 
 The files are `dump.osl.0.scop`, `dump.osl.1.scop`, ... in the current working
-directory (one counter per `dump-osl` entry). The pass takes no option.
+directory, numbered in the order they are written across all `dump-osl`
+entries of the pipeline. The pass takes no option.

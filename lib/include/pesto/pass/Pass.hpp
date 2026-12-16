@@ -7,10 +7,9 @@
 
 #pragma once
 
+#include <memory>
 #include <set>
 #include <string>
-
-#include <pluto/pluto.h>
 
 #include <pesto/Bundle.hpp>
 #include <pesto/log/logging.hpp>
@@ -20,10 +19,15 @@ namespace pesto {
 namespace pass {
 
 /**
- * Base interface for a pass that operates on a Program
- * A pass must have a name
- * A pass must implement the run method that will be called on the Program
- * by the PassManager
+ * Base interface of a pass: a transformation of a Bundle, run by a PassManager.
+ *
+ * Contract, for the passes of libpesto and expected from custom passes:
+ * - A pass object can be applied to any number of bundles, one after the other, and gives the
+ *   same result as a fresh object each time: apply() keeps no state between calls. State that
+ *   must follow a program through the pipeline belongs to the bundle's metadata.
+ * - apply() never changes the pass's options.
+ * - A pass object is not thread-safe: do not call apply() on one object from two threads.
+ * - A pass must have a name, used for logging.
  */
 class IPass {
   public:

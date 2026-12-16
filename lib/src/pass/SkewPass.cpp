@@ -162,12 +162,13 @@ SiblingLoop find_sibling_loop(osl_scop_p scop, int stmt_idx, const std::string &
 
 } // namespace
 
-osl_relation_p SkewPass::skew_statement_scattering(osl_statement_p stmt, const std::vector<std::string> &param_names,
-												   const Substitution &subs) {
+static osl_relation_p skew_statement_scattering(spdlog::logger &logger, const SkewTransform &transform,
+												osl_statement_p stmt, const std::vector<std::string> &param_names,
+												const SkewPass::Substitution &subs) {
 	// original loop iterators, in domain order
 	std::vector<std::string> domain_iters = statement_iterators(stmt);
 	if (domain_iters.empty()) {
-		logger_->error("skew: statement has no named iterators");
+		logger.error("skew: statement has no named iterators");
 		return nullptr;
 	}
 
@@ -207,15 +208,15 @@ osl_relation_p SkewPass::skew_statement_scattering(osl_statement_p stmt, const s
 	int loop_idx = 0;
 	for (int o = 1; o < n_out; o += 2, loop_idx++) {
 		bool is_own_dim = loop_idx < n_loop_dims;
-		if (loop_idx >= (int)transform_.targets().size()) {
+		if (loop_idx >= (int)transform.targets().size()) {
 			if (is_own_dim) {
-				logger_->error("skew: more loop dims than transform targets");
+				logger.error("skew: more loop dims than transform targets");
 				osl_relation_free(scat);
 				return nullptr;
 			}
 			break;
 		}
-		SkewTarget t = SkewTransform::substitute(transform_.targets().at(loop_idx), subs);
+		SkewTarget t = SkewTransform::substitute(transform.targets().at(loop_idx), subs);
 		if (!is_own_dim) {
 			if (subs.empty())
 				break; // remaining odd slots are scalars for this statement
@@ -237,7 +238,7 @@ osl_relation_p SkewPass::skew_statement_scattering(osl_statement_p stmt, const s
 			}
 		}
 		if (row < 0) {
-			logger_->error("skew: could not find the row defining output dim {}", o);
+			logger.error("skew: could not find the row defining output dim {}", o);
 			osl_relation_free(scat);
 			return nullptr;
 		}
@@ -253,7 +254,7 @@ osl_relation_p SkewPass::skew_statement_scattering(osl_statement_p stmt, const s
 			if (idx < 0 && index_of(param_names, kv.first) >= 0 && index_of(param_names, kv.first) < n_param)
 				idx = n_in + index_of(param_names, kv.first);
 			if (idx < 0 || idx >= n_in + n_param) {
-				logger_->error("skew: iterator '{}' is not a loop iterator of this statement", kv.first);
+				logger.error("skew: iterator '{}' is not a loop iterator of this statement", kv.first);
 				osl_relation_free(scat);
 				return nullptr;
 			}
@@ -266,7 +267,7 @@ osl_relation_p SkewPass::skew_statement_scattering(osl_statement_p stmt, const s
 	return scat;
 }
 
-SkewTarget SkewPass::infer_substitution(isl_ctx *ctx, osl_scop_p scop, int stmt_idx, const std::string &iter) {
+static SkewTarget infer_substitution(isl_ctx *ctx, osl_scop_p scop, int stmt_idx, const std::string &iter) {
 	std::vector<osl_statement_p> stmts;
 	for (osl_statement_p st = scop->statement; st; st = st->next)
 		stmts.push_back(st);
@@ -367,7 +368,7 @@ SkewTarget SkewPass::infer_substitution(isl_ctx *ctx, osl_scop_p scop, int stmt_
 	return t;
 }
 
-void SkewPass::check_cone(isl_ctx *ctx, osl_scop_p scop) {
+static void check_cone(spdlog::logger &logger, isl_ctx *ctx, osl_scop_p scop) {
 	using pesto::ir::Scop2Isl;
 	Scop2Isl ir_helper(ctx);
 	ir_helper.convert(scop);
@@ -421,7 +422,7 @@ void SkewPass::check_cone(isl_ctx *ctx, osl_scop_p scop) {
 	isl_union_map_free(writes);
 
 	if (!acc.set) {
-		logger_->warn("skew: no dependence vectors found; cannot verify the cone");
+		logger.warn("skew: no dependence vectors found; cannot verify the cone");
 		return;
 	}
 	acc.set = isl_set_coalesce(acc.set);
@@ -450,12 +451,12 @@ void SkewPass::check_cone(isl_ctx *ctx, osl_scop_p scop) {
 		free(s);
 		isl_set_free(outside);
 		isl_set_free(acc.set);
-		logger_->warn("{}", msg);
+		logger.warn("{}", msg);
 		return; // ne bloque plus
 	}
 	isl_set_free(outside);
 	isl_set_free(acc.set);
-	logger_->info("skew: all distance vectors lie in the (1,0)-(1,1) cone");
+	logger.info("skew: all distance vectors lie in the (1,0)-(1,1) cone");
 }
 
 pesto::Bundle SkewPass::apply(pesto::Bundle &&bundle) {
@@ -598,7 +599,7 @@ pesto::Bundle SkewPass::apply(pesto::Bundle &&bundle) {
 	}
 
 	for (size_t k = 0; k < stmts.size(); k++) {
-		osl_relation_p new_scat = skew_statement_scattering(stmts[k], param_names, subs[k]);
+		osl_relation_p new_scat = skew_statement_scattering(*logger_, transform_, stmts[k], param_names, subs[k]);
 		if (!new_scat) {
 			isl_ctx_free(ctx);
 			throw std::runtime_error("skew: failed to skew a statement scattering");
@@ -641,7 +642,7 @@ pesto::Bundle SkewPass::apply(pesto::Bundle &&bundle) {
 		}
 	}
 
-	check_cone(ctx, scop);
+	check_cone(*logger_, ctx, scop);
 
 	isl_ctx_free(ctx);
 	return std::move(bundle);

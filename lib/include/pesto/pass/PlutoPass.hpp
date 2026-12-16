@@ -57,19 +57,6 @@ class PlutoPass : public IPass {
   private:
 	Options options_;
 	PlutoWrapper pluto_;
-
-	__isl_give isl_union_map *compute_deps(isl_ctx *ctx, osl_scop_p scop);
-	__isl_give isl_union_map *violated_deps(isl_ctx *ctx, osl_scop_p scop, __isl_keep isl_union_map *deps,
-											__isl_keep isl_union_set *orig_domains, bool *reliable);
-	/** Post-pluto schedule, re-expressed on the ORIGINAL (pre-pluto) statement
-	 *  domains: { D_orig -> Scat }. Returns nullptr if the projection fails. */
-	__isl_give isl_union_map *projected_schedule(isl_ctx *ctx, osl_scop_p scop, __isl_keep isl_union_set *orig_domains,
-												 bool *reliable);
-	/** Outermost scattering dimension that is a real loop AND carries no dependence.
-	 *  Returns -1 if there is none. Scattering dims are 0-based; the CLooG iterator
-	 *  for dim d is "t<d+1>". */
-	int find_parallel_dim(isl_ctx *ctx, osl_scop_p scop, __isl_keep isl_union_map *deps,
-						  __isl_keep isl_union_set *orig_domains);
 };
 
 } // namespace pass

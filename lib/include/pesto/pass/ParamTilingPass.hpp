@@ -7,31 +7,13 @@
 
 #pragma once
 
-#include <filesystem>
-#include <map>
 #include <optional>
-#include <vector>
-
-#include <memory>
 #include <set>
 #include <string>
-#include <utility>
-
-#include <cloog/cloog.h>
-#include <isl/ctx.h>
-#include <isl/printer.h>
+#include <vector>
 
 #include <pesto/pass/GenClastPass.hpp>
 #include <pesto/pass/Pass.hpp>
-#include <pesto/pass/PlutoPass.hpp>
-
-#include <isl/set.h>
-
-namespace pesto::ptile {
-struct StmtGroup;
-struct TilingData;
-class ParamTilingCodegen;
-} // namespace pesto::ptile
 
 namespace pesto {
 
@@ -120,105 +102,6 @@ class ParamTilingPass : public IPass {
 
   private:
 	Options options_;
-
-	/* polyhedral stuff */
-	isl_ctx *ctx_;		   /* isl context */
-	isl_printer *printer_; /* isl printer, used to print isl objects to string */
-
-	/* the tiling types of the current run: the options', or the scheduled fallback */
-	std::vector<TilingType> tiling_types_;
-	TilingType get_tiling_type(std::size_t depth);
-	void push_tiling_type(TilingType type);
-	void clear_tiling_types();
-
-	/* stmt utilities */
-	int inserted_stmts_;
-
-	/* str utilities */
-	std::vector<std::shared_ptr<std::string>> names_; /* those string should survive till the end of pesto */
-
-	std::vector<std::pair<int, std::string>> trahrhe_domain_list_; /* trahrhe domains */
-
-	/**
-	 * Tiling dimensions already claimed, keyed by their tile loop.
-	 * Non-owning: the ptile::TilingData lives in the owning group's vector.
-	 * Several groups can share one tile loop (Pluto emits a single t4 loop
-	 * enclosing both the init loop and the compute nest); they must share
-	 * ONE partition, otherwise the OpenMP loop bound and the tile bounds
-	 * come from different Ehrhart polynomials.
-	 */
-	std::map<struct clast_for *, ptile::TilingData *> shared_tiling_data_;
-
-	/* code gen */
-	int id_;
-	std::vector<std::pair<int, std::string>> statements_; /* list of statements id and their content */
-	std::vector<std::string> var_list_;
-	/* Runtime schedule header (scheduled tiling): the init functions of every group, written once next to
-	 * the output file. */
-	std::string schedule_header_;
-
-	bool are_tile_skewed(osl_scop_p &scop);
-	std::optional<std::pair<int, int>> get_skewed_tiling_dimensions(osl_statement_p stmt);
-
-	void undo_tile_skewing(osl_scop_p &scop);
-
-	/* param tiling methods */
-	std::vector<std::unique_ptr<ptile::StmtGroup>> compute_stmt_groups(CloogProgram *cloog_program,
-																	   struct clast_root *root);
-
-	void tile_group(CloogProgram *cloog_program, CloogOptions *cloog_options, struct clast_root *root,
-					ptile::StmtGroup &group);
-
-	void associate_tiling_for(struct clast_root *root, ptile::StmtGroup &group);
-
-	int isl_first_tiling_dim_idx(ptile::StmtGroup &group);
-
-	void insert_statements(CloogOptions *cloog_options, struct clast_root *root, ptile::TilingData &data);
-
-	void replace_inner_for_bounds(CloogProgram *cloog_program, ptile::StmtGroup &group, ptile::TilingData &data);
-
-	void replace_outer_for_bounds(ptile::StmtGroup &group, ptile::TilingData &data);
-
-	void generate_statements(ptile::StmtGroup &group);
-
-	__isl_give isl_set *drop_tiling_constraints(__isl_take isl_set *set, ptile::StmtGroup &group);
-
-	__isl_give isl_set *move_non_tiled_dimensions_to_parameters(__isl_take isl_set *set, ptile::StmtGroup &group);
-
-	void declare_variable(std::string var_name);
-
-	void declare_group_variables(ptile::StmtGroup &group);
-
-	void compute_trahrhe_domain(ptile::StmtGroup &group);
-
-	void update_omp_pragma(ptile::StmtGroup &group);
-
-	__isl_give isl_set *remove_tiling_dimensions(ptile::StmtGroup &group, __isl_take isl_set *domain);
-
-	pesto::ptile::ParamTilingCodegen get_codegen(ptile::StmtGroup &group, ptile::TilingData &data);
-
-	void compute_tiling_data_bound_expr(CloogProgram *cloog_program, ptile::StmtGroup &group, ptile::TilingData &data);
-
-	int compute_data_tiling_depth(struct clast_root *root, ptile::StmtGroup &group, ptile::TilingData &data);
-
-	void compute_untiled_domain(CloogProgram *cloog_program, ptile::StmtGroup &group);
-
-	/**
-	 * Throws when the tile bounds of `group` would not cover every statement of
-	 * the group. The tile volumes and bounds are computed on the domain of the
-	 * innermost loop around the group's deepest statement: a statement of the
-	 * group with a larger domain on the tiled dimensions would lose its first
-	 * iterations.
-	 */
-	void check_group_coverage(struct clast_root *root, ptile::StmtGroup &group);
-
-	/**
-	 * Throws when an expression the pass does not rewrite (a guard, the bounds of
-	 * an untiled loop, an assignment) still uses the iterator of a
-	 * tile loop that the pass replaces: the iterator then counts parametric
-	 * tiles, and the expression no longer means what CLooG generated it for.
-	 */
-	void check_stale_tile_references(struct clast_root *root);
 };
 
 } // namespace pass

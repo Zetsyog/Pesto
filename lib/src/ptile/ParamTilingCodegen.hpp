@@ -70,7 +70,7 @@ enum class StmtType {
 
 class ParamTilingCodegen {
   public:
-	ParamTilingCodegen(StmtGroup &group, TilingData &data, int nest_id, __isl_take isl_set *inner_domain);
+	ParamTilingCodegen(StmtGroup &group, TilingData &data, __isl_take isl_set *inner_domain);
 	~ParamTilingCodegen();
 
 	void gen_stmt(std::ostream &os, StmtType type);

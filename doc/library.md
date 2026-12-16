@@ -45,8 +45,9 @@ The complete program is [examples/fetchcontent/main.cpp](../examples/fetchconten
   passes in order. Before each pass, it checks that the pass accepts the bundle's current IR, and
   throws `std::runtime_error` if not.
 - **The passes** are the classes of `pesto/pass/`: `PlutoPass`, `TpzTilingPass`,
-  `ParamTilingPass`, `CloogCodegenPass`, ... Their options are the setters of each class, the
-  same options as the JSON keys of [passes.md](passes.md).
+  `ParamTilingPass`, `CloogCodegenPass`, ... Each takes its configuration as a nested `Options`
+  struct, `XPass(XPass::Options)`, with one field per JSON key of [passes.md](passes.md).
+  A pass object can run on any number of bundles, one after the other.
 
 The command line ([cli/src/](../cli/src)) builds its pipeline from the JSON configuration with
 the same classes, and adds the steps around it: clan on the input, the preprocessor and
@@ -84,6 +85,11 @@ class LoopStatsPass : public pesto::pass::IPass {
 `apply` takes the bundle and returns it, changed or not. A pass that changes the IR's kind (as
 `GenClastPass` turns OpenScop into a clast) replaces it with `bundle.set_ir()` and says so in
 `output_ir()`.
+
+A pass keeps no state from one `apply` to the next: the same object may be applied to many
+bundles, and must give the same result as a fresh one. Keep per-run state in locals of `apply`,
+and state that follows the program through the pipeline in `bundle.metadata`. `apply` must not
+change the pass's options. Pass objects are not thread-safe.
 
 [examples/custom-pass](../examples/custom-pass) builds such a pass outside the pesto tree, into
 a shared library, and runs it after Pluto. To make a pass part of pesto itself (with a JSON

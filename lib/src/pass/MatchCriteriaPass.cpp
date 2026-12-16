@@ -6,6 +6,9 @@
  */
 
 #include <regex>
+#include <stdexcept>
+
+#include <muParser.h>
 
 #include <pesto/pass/MatchCriteriaPass.hpp>
 
@@ -18,21 +21,6 @@ using pesto::pass::MatchCriteriaPass;
 MatchCriteriaPass::MatchCriteriaPass() : MatchCriteriaPass(Options()) {}
 
 MatchCriteriaPass::MatchCriteriaPass(Options options) : pesto::pass::IPass("if"), options_(std::move(options)) {
-	this->variables_ = {{"scop_max_it", 0}, {"stmt_nb", 0}};
-
-	// Add the variables to the parser
-	try {
-		for (const auto &[name, value] : this->variables_) {
-			this->parser_.DefineVar(name, const_cast<double *>(&value));
-		}
-	} catch (mu::Parser::exception_type &e) {
-		logger_->error("Error defining variables: {}", e.GetMsg().c_str());
-	}
-	try {
-		parser_.SetExpr(options_.criteria);
-	} catch (mu::Parser::exception_type &e) {
-		logger_->error("Error parsing criteria: {}", e.GetMsg().c_str());
-	}
 	logger_->debug("criteria: {}", options_.criteria.c_str());
 }
 
@@ -50,7 +38,7 @@ Bundle MatchCriteriaPass::apply(Bundle &&bundle) {
 	auto *scop_ir = dynamic_cast<pesto::ir::OpenScopIR *>(bundle.get_ir());
 	osl_scop_p scop = scop_ir->c_scop();
 
-	this->variables_["stmt_nb"] = osl_statement_number(scop->statement);
+	double stmt_nb = osl_statement_number(scop->statement);
 
 	int max_it = 0;
 	// count max number of iterator
@@ -58,12 +46,25 @@ Bundle MatchCriteriaPass::apply(Bundle &&bundle) {
 	for (; stmt != NULL; stmt = stmt->next) {
 		max_it = stmt->domain->nb_output_dims > max_it ? stmt->domain->nb_output_dims : max_it;
 	}
-	this->variables_["scop_max_it"] = max_it;
+	double scop_max_it = max_it;
+
+	mu::Parser parser;
+	try {
+		parser.DefineVar("scop_max_it", &scop_max_it);
+		parser.DefineVar("stmt_nb", &stmt_nb);
+	} catch (mu::Parser::exception_type &e) {
+		logger_->error("Error defining variables: {}", e.GetMsg().c_str());
+	}
+	try {
+		parser.SetExpr(options_.criteria);
+	} catch (mu::Parser::exception_type &e) {
+		logger_->error("Error parsing criteria: {}", e.GetMsg().c_str());
+	}
 
 	bool is_match;
 
 	try {
-		is_match = this->parser_.Eval() != 0;
+		is_match = parser.Eval() != 0;
 	} catch (mu::Parser::exception_type &e) {
 		logger_->error("Error evaluating criteria: {}", e.GetMsg().c_str());
 		throw std::runtime_error("Error evaluating criteria");

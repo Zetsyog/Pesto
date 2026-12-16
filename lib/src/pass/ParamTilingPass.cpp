@@ -125,14 +125,147 @@ __isl_give isl_set *isl_set_prefix(__isl_keep isl_set *set, isl_size n) {
 
 } // namespace
 
+namespace pesto::pass {
+namespace {
+
+/** The state of one ParamTilingPass::apply call. */
+class ParamTilingRun {
+  public:
+	ParamTilingRun(const ParamTilingPass::Options &options, std::shared_ptr<spdlog::logger> logger);
+	~ParamTilingRun();
+	ParamTilingRun(const ParamTilingRun &) = delete;
+	ParamTilingRun &operator=(const ParamTilingRun &) = delete;
+
+	Bundle apply(Bundle &&bundle);
+
+  private:
+	using TilingType = ParamTilingPass::TilingType;
+	using SkewedTilesPolicy = ParamTilingPass::SkewedTilesPolicy;
+	using VolumeCheckTrigger = ParamTilingPass::VolumeCheckTrigger;
+	using BoundComputeMethod = ParamTilingPass::BoundComputeMethod;
+	using BoundCorrectionStrategy = ParamTilingPass::BoundCorrectionStrategy;
+	using VolumeCheckStrategy = ParamTilingPass::VolumeCheckStrategy;
+	using Options = ParamTilingPass::Options;
+
+	const Options &options_;
+	std::shared_ptr<spdlog::logger> logger_;
+
+	/* polyhedral stuff */
+	isl_ctx *ctx_;		   /* isl context */
+	isl_printer *printer_; /* isl printer, used to print isl objects to string */
+
+	/* the tiling types of the current run: the options', or the scheduled fallback */
+	std::vector<TilingType> tiling_types_;
+	TilingType get_tiling_type(std::size_t depth);
+	void push_tiling_type(TilingType type);
+	void clear_tiling_types();
+
+	/* stmt utilities */
+	int inserted_stmts_ = 0;
+
+	/* str utilities */
+	std::vector<std::shared_ptr<std::string>> names_; /* those string should survive till the end of pesto */
+
+	std::vector<std::pair<int, std::string>> trahrhe_domain_list_; /* trahrhe domains */
+
+	/**
+	 * Tiling dimensions already claimed, keyed by their tile loop.
+	 * Non-owning: the ptile::TilingData lives in the owning group's vector.
+	 * Several groups can share one tile loop (Pluto emits a single t4 loop
+	 * enclosing both the init loop and the compute nest); they must share
+	 * ONE partition, otherwise the OpenMP loop bound and the tile bounds
+	 * come from different Ehrhart polynomials.
+	 */
+	std::map<struct clast_for *, ptile::TilingData *> shared_tiling_data_;
+
+	/* code gen */
+	std::vector<std::pair<int, std::string>> statements_; /* list of statements id and their content */
+	std::vector<std::string> var_list_;
+	/* Runtime schedule header (scheduled tiling): the init functions of every group, written once next to
+	 * the output file. */
+	std::string schedule_header_;
+
+	bool are_tile_skewed(osl_scop_p &scop);
+	std::optional<std::pair<int, int>> get_skewed_tiling_dimensions(osl_statement_p stmt);
+
+	void undo_tile_skewing(osl_scop_p &scop);
+
+	/* param tiling methods */
+	std::vector<std::unique_ptr<ptile::StmtGroup>> compute_stmt_groups(CloogProgram *cloog_program,
+																	   struct clast_root *root);
+
+	void tile_group(CloogProgram *cloog_program, CloogOptions *cloog_options, struct clast_root *root,
+					ptile::StmtGroup &group);
+
+	void associate_tiling_for(struct clast_root *root, ptile::StmtGroup &group);
+
+	void insert_statements(CloogOptions *cloog_options, struct clast_root *root, ptile::TilingData &data);
+
+	void replace_inner_for_bounds(CloogProgram *cloog_program, ptile::StmtGroup &group, ptile::TilingData &data);
+
+	void replace_outer_for_bounds(ptile::StmtGroup &group, ptile::TilingData &data);
+
+	void generate_statements(ptile::StmtGroup &group);
+
+	__isl_give isl_set *drop_tiling_constraints(__isl_take isl_set *set, ptile::StmtGroup &group);
+
+	__isl_give isl_set *move_non_tiled_dimensions_to_parameters(__isl_take isl_set *set, ptile::StmtGroup &group);
+
+	void declare_variable(std::string var_name);
+
+	void declare_group_variables(ptile::StmtGroup &group);
+
+	void compute_trahrhe_domain(ptile::StmtGroup &group);
+
+	void update_omp_pragma(ptile::StmtGroup &group);
+
+	__isl_give isl_set *remove_tiling_dimensions(ptile::StmtGroup &group, __isl_take isl_set *domain);
+
+	pesto::ptile::ParamTilingCodegen get_codegen(ptile::StmtGroup &group, ptile::TilingData &data);
+
+	void compute_tiling_data_bound_expr(CloogProgram *cloog_program, ptile::StmtGroup &group, ptile::TilingData &data);
+
+	int compute_data_tiling_depth(struct clast_root *root, ptile::StmtGroup &group, ptile::TilingData &data);
+
+	void compute_untiled_domain(CloogProgram *cloog_program, ptile::StmtGroup &group);
+
+	/**
+	 * Throws when the tile bounds of `group` would not cover every statement of
+	 * the group. The tile volumes and bounds are computed on the domain of the
+	 * innermost loop around the group's deepest statement: a statement of the
+	 * group with a larger domain on the tiled dimensions would lose its first
+	 * iterations.
+	 */
+	void check_group_coverage(struct clast_root *root, ptile::StmtGroup &group);
+
+	/**
+	 * Throws when an expression the pass does not rewrite (a guard, the bounds of
+	 * an untiled loop, an assignment) still uses the iterator of a
+	 * tile loop that the pass replaces: the iterator then counts parametric
+	 * tiles, and the expression no longer means what CLooG generated it for.
+	 */
+	void check_stale_tile_references(struct clast_root *root);
+};
+
+} // namespace
+} // namespace pesto::pass
+
+using pesto::pass::ParamTilingRun;
+
 pesto::pass::ParamTilingPass::ParamTilingPass() : ParamTilingPass(Options()) {}
 
-pesto::pass::ParamTilingPass::ParamTilingPass(Options options) : IPass("param-tiling"), options_(std::move(options)) {
-	this->ctx_ = isl_ctx_alloc();
-	this->printer_ = isl_printer_to_str(this->ctx_);
+pesto::pass::ParamTilingPass::ParamTilingPass(Options options) : IPass("param-tiling"), options_(std::move(options)) {}
+
+pesto::pass::ParamTilingPass::~ParamTilingPass() = default;
+
+Bundle pesto::pass::ParamTilingPass::apply(Bundle &&bundle) {
+	return ParamTilingRun(options_, logger_).apply(std::move(bundle));
 }
 
-pesto::pass::ParamTilingPass::~ParamTilingPass() {
+pesto::pass::ParamTilingRun::ParamTilingRun(const Options &options, std::shared_ptr<spdlog::logger> logger)
+	: options_(options), logger_(std::move(logger)), ctx_(isl_ctx_alloc()), printer_(isl_printer_to_str(ctx_)) {}
+
+pesto::pass::ParamTilingRun::~ParamTilingRun() {
 	isl_printer_free(this->printer_);
 	isl_ctx_free(this->ctx_);
 }
@@ -145,7 +278,7 @@ std::string pesto::pass::ParamTilingPass::output_ir() const {
 	return pesto::ir::ClastIR::get_id();
 }
 
-Bundle pesto::pass::ParamTilingPass::apply(Bundle &&bundle) {
+Bundle pesto::pass::ParamTilingRun::apply(Bundle &&bundle) {
 	auto *scop_ir = dynamic_cast<pesto::ir::OpenScopIR *>(bundle.get_ir());
 	osl_scop_p scop = scop_ir->c_scop();
 
@@ -403,7 +536,7 @@ Bundle pesto::pass::ParamTilingPass::apply(Bundle &&bundle) {
 	return std::move(bundle);
 }
 
-bool pesto::pass::ParamTilingPass::are_tile_skewed(osl_scop_p &scop) {
+bool pesto::pass::ParamTilingRun::are_tile_skewed(osl_scop_p &scop) {
 	for (osl_statement_p stmt = scop->statement; stmt != nullptr; stmt = stmt->next) {
 		if (this->get_skewed_tiling_dimensions(stmt).has_value()) {
 			return true;
@@ -412,7 +545,7 @@ bool pesto::pass::ParamTilingPass::are_tile_skewed(osl_scop_p &scop) {
 	return false;
 }
 
-std::optional<std::pair<int, int>> pesto::pass::ParamTilingPass::get_skewed_tiling_dimensions(osl_statement_p stmt) {
+std::optional<std::pair<int, int>> pesto::pass::ParamTilingRun::get_skewed_tiling_dimensions(osl_statement_p stmt) {
 
 	osl_relation_p domain = stmt->domain;
 	osl_relation_p scat = stmt->scattering;
@@ -464,7 +597,7 @@ std::optional<std::pair<int, int>> pesto::pass::ParamTilingPass::get_skewed_tili
 	return std::nullopt;
 }
 
-void pesto::pass::ParamTilingPass::undo_tile_skewing(osl_scop_p &scop) {
+void pesto::pass::ParamTilingRun::undo_tile_skewing(osl_scop_p &scop) {
 
 	for (osl_statement_p stmt = scop->statement; stmt != nullptr; stmt = stmt->next) {
 		auto skewed_dims = this->get_skewed_tiling_dimensions(stmt);
@@ -504,8 +637,8 @@ void pesto::pass::ParamTilingPass::undo_tile_skewing(osl_scop_p &scop) {
 	}
 }
 
-std::vector<std::unique_ptr<pesto::ptile::StmtGroup>> ParamTilingPass::compute_stmt_groups(CloogProgram *cloog_program,
-																						   struct clast_root *root) {
+std::vector<std::unique_ptr<pesto::ptile::StmtGroup>> ParamTilingRun::compute_stmt_groups(CloogProgram *cloog_program,
+																						  struct clast_root *root) {
 	int stmt_count = 0;
 	// this is a list of pointer of user statements in the clast
 	// they will be freed with the clast root so no need for memory management
@@ -702,8 +835,8 @@ std::vector<std::unique_ptr<pesto::ptile::StmtGroup>> ParamTilingPass::compute_s
 	return stmt_groups;
 }
 
-void ParamTilingPass::tile_group(CloogProgram *cloog_program, CloogOptions *cloog_options, struct clast_root *root,
-								 StmtGroup &group) {
+void ParamTilingRun::tile_group(CloogProgram *cloog_program, CloogOptions *cloog_options, struct clast_root *root,
+								StmtGroup &group) {
 	isl_set *group_domain = isl_set_copy(isl_set_from_cloog_domain(group.stmt_parent_for->domain));
 
 	logger_->debug("Tiling group {} ", group.id);
@@ -744,7 +877,7 @@ void ParamTilingPass::tile_group(CloogProgram *cloog_program, CloogOptions *cloo
 	isl_set_free(group_domain);
 }
 
-void ParamTilingPass::associate_tiling_for(struct clast_root *root, StmtGroup &group) {
+void ParamTilingRun::associate_tiling_for(struct clast_root *root, StmtGroup &group) {
 	for (auto *stmt : group.stmts) {
 		for (struct clast_for *current_for = pesto_clast_get_parent_clast_for(&(root->stmt), &(stmt->stmt));
 			 current_for != NULL; current_for = pesto_clast_get_parent_clast_for(&(root->stmt), &(current_for->stmt))) {
@@ -825,11 +958,11 @@ void ParamTilingPass::associate_tiling_for(struct clast_root *root, StmtGroup &g
 	}
 }
 
-void ParamTilingPass::push_tiling_type(TilingType type) {
+void ParamTilingRun::push_tiling_type(TilingType type) {
 	this->tiling_types_.push_back(type);
 }
 
-ParamTilingPass::TilingType ParamTilingPass::get_tiling_type(std::size_t depth) {
+ParamTilingPass::TilingType ParamTilingRun::get_tiling_type(std::size_t depth) {
 	// default is algebraic
 	if (this->tiling_types_.size() == 0) {
 		return TilingType::kAlgebraic;
@@ -842,16 +975,7 @@ ParamTilingPass::TilingType ParamTilingPass::get_tiling_type(std::size_t depth) 
 	return this->tiling_types_[this->tiling_types_.size() - 1];
 }
 
-int ParamTilingPass::isl_first_tiling_dim_idx(StmtGroup &group) {
-	int first_tiling_dim = 1000;
-	for (auto &data : group.tiling_data) {
-		int dim = isl_set_n_dim(isl_set_from_cloog_domain(data->outer_for->domain));
-		first_tiling_dim = dim < first_tiling_dim ? dim : first_tiling_dim;
-	}
-	return first_tiling_dim - 1;
-}
-
-void ParamTilingPass::insert_statements(CloogOptions *cloog_options, struct clast_root *root, TilingData &data) {
+void ParamTilingRun::insert_statements(CloogOptions *cloog_options, struct clast_root *root, TilingData &data) {
 	struct clast_for *outer_for = data.outer_for;
 
 	data.head_stmt_id = ++(this->inserted_stmts_);
@@ -865,7 +989,7 @@ void ParamTilingPass::insert_statements(CloogOptions *cloog_options, struct clas
 	pesto_clast_insert_indepth((struct clast_stmt *)outer_for, (struct clast_stmt *)body_stmt);
 }
 
-void ParamTilingPass::replace_inner_for_bounds(CloogProgram *cloog_program, StmtGroup &group, TilingData &data) {
+void ParamTilingRun::replace_inner_for_bounds(CloogProgram *cloog_program, StmtGroup &group, TilingData &data) {
 	for (struct clast_for *inner_for : data.inner_fors) {
 
 		free_clast_expr(inner_for->LB);
@@ -913,7 +1037,7 @@ void ParamTilingPass::replace_inner_for_bounds(CloogProgram *cloog_program, Stmt
 	}
 }
 
-void ParamTilingPass::replace_outer_for_bounds(StmtGroup &group, TilingData &data) {
+void ParamTilingRun::replace_outer_for_bounds(StmtGroup &group, TilingData &data) {
 	(void)group;
 
 	struct clast_for *outer_for = data.outer_for;
@@ -932,7 +1056,7 @@ void ParamTilingPass::replace_outer_for_bounds(StmtGroup &group, TilingData &dat
 	this->names_.push_back(ub_ptr);
 }
 
-void ParamTilingPass::generate_statements(StmtGroup &group) {
+void ParamTilingRun::generate_statements(StmtGroup &group) {
 	using StmtType = ptile::StmtType;
 
 	for (auto &data : group.tiling_data) {
@@ -957,7 +1081,7 @@ void ParamTilingPass::generate_statements(StmtGroup &group) {
 	}
 }
 
-isl_set *ParamTilingPass::drop_tiling_constraints(__isl_take isl_set *set, StmtGroup &group) {
+isl_set *ParamTilingRun::drop_tiling_constraints(__isl_take isl_set *set, StmtGroup &group) {
 	isl_set *res = isl_set_copy(set);
 	isl_set_free(set);
 
@@ -977,7 +1101,7 @@ isl_set *ParamTilingPass::drop_tiling_constraints(__isl_take isl_set *set, StmtG
 	return res;
 }
 
-void ParamTilingPass::declare_variable(std::string var) {
+void ParamTilingRun::declare_variable(std::string var) {
 	// we do not want to declare the same variable twice
 	if (std::find(this->var_list_.begin(), this->var_list_.end(), var) != this->var_list_.end()) {
 		return;
@@ -985,7 +1109,7 @@ void ParamTilingPass::declare_variable(std::string var) {
 	this->var_list_.push_back(var);
 }
 
-void ParamTilingPass::declare_group_variables(StmtGroup &group) {
+void ParamTilingRun::declare_group_variables(StmtGroup &group) {
 	for (auto &data : group.tiling_data) {
 		auto &name_helper = data->name_helper;
 
@@ -997,7 +1121,7 @@ void ParamTilingPass::declare_group_variables(StmtGroup &group) {
 	}
 }
 
-void ParamTilingPass::update_omp_pragma(StmtGroup &group) {
+void ParamTilingRun::update_omp_pragma(StmtGroup &group) {
 	// The parallel tile loop may be owned by another group (fused outer tile
 	// loops): look at every enclosing level, and pick the outermost parallel one.
 	TilingData *parallel_data = nullptr;
@@ -1099,7 +1223,7 @@ void ParamTilingPass::update_omp_pragma(StmtGroup &group) {
 	parallel_for->private_vars = strdup(private_vars_str.c_str());
 }
 
-void ParamTilingPass::compute_trahrhe_domain(StmtGroup &group) {
+void ParamTilingRun::compute_trahrhe_domain(StmtGroup &group) {
 	int max_tiling_depth = 0;
 	for (auto &data : group.tiling_data) {
 		max_tiling_depth = std::max(max_tiling_depth, data->tiling_depth);
@@ -1139,7 +1263,7 @@ void ParamTilingPass::compute_trahrhe_domain(StmtGroup &group) {
 	isl_set_free(trahrhe_domain);
 }
 
-__isl_give isl_set *ParamTilingPass::remove_tiling_dimensions(StmtGroup &group, __isl_take isl_set *domain) {
+__isl_give isl_set *ParamTilingRun::remove_tiling_dimensions(StmtGroup &group, __isl_take isl_set *domain) {
 
 	// assert(ndim <= group.tilingData.size());
 	isl_ctx *ctx = isl_set_get_ctx(domain);
@@ -1221,8 +1345,7 @@ __isl_give isl_set *ParamTilingPass::remove_tiling_dimensions(StmtGroup &group, 
 	return out;
 }
 
-__isl_give isl_set *ParamTilingPass::move_non_tiled_dimensions_to_parameters(__isl_take isl_set *set,
-																			 StmtGroup &group) {
+__isl_give isl_set *ParamTilingRun::move_non_tiled_dimensions_to_parameters(__isl_take isl_set *set, StmtGroup &group) {
 	isl_set *domain = isl_set_copy(set);
 	isl_set_free(set);
 	size_t count = 0;
@@ -1275,8 +1398,8 @@ __isl_give isl_set *ParamTilingPass::move_non_tiled_dimensions_to_parameters(__i
 	return domain;
 }
 
-pesto::ptile::ParamTilingCodegen ParamTilingPass::get_codegen(StmtGroup &group, TilingData &data) {
-	ptile::ParamTilingCodegen codegen(group, data, this->id_, isl_set_copy(group.untiled_domain));
+pesto::ptile::ParamTilingCodegen ParamTilingRun::get_codegen(StmtGroup &group, TilingData &data) {
+	ptile::ParamTilingCodegen codegen(group, data, isl_set_copy(group.untiled_domain));
 	codegen.set_bound_compute_method(options_.bound_compute_method);
 	codegen.set_bound_correction_strategy(options_.bound_correction_strategy);
 	codegen.set_tiling_type(this->get_tiling_type(data.tiling_depth));
@@ -1315,11 +1438,11 @@ pesto::ptile::ParamTilingCodegen ParamTilingPass::get_codegen(StmtGroup &group, 
 	return codegen;
 }
 
-void ParamTilingPass::clear_tiling_types() {
+void ParamTilingRun::clear_tiling_types() {
 	this->tiling_types_.clear();
 }
 
-void ParamTilingPass::compute_tiling_data_bound_expr(CloogProgram *cloog_program, StmtGroup &group, TilingData &data) {
+void ParamTilingRun::compute_tiling_data_bound_expr(CloogProgram *cloog_program, StmtGroup &group, TilingData &data) {
 	using ptile::NameHelper;
 	(void)cloog_program;
 
@@ -1426,7 +1549,7 @@ void ParamTilingPass::compute_tiling_data_bound_expr(CloogProgram *cloog_program
 	isl_set_free(domain);
 }
 
-int ParamTilingPass::compute_data_tiling_depth(struct clast_root *root, StmtGroup &group, TilingData &data) {
+int ParamTilingRun::compute_data_tiling_depth(struct clast_root *root, StmtGroup &group, TilingData &data) {
 	int depth = 0;
 
 	auto count_if_encloses = [&](TilingData *it_data) {
@@ -1450,7 +1573,7 @@ int ParamTilingPass::compute_data_tiling_depth(struct clast_root *root, StmtGrou
 	return depth;
 }
 
-void ParamTilingPass::compute_untiled_domain(CloogProgram *cloog_program, StmtGroup &group) {
+void ParamTilingRun::compute_untiled_domain(CloogProgram *cloog_program, StmtGroup &group) {
 	logger_->debug("Computing untiled domain for group {}", group.id);
 
 	isl_set *inner_domain = isl_set_copy(isl_set_from_cloog_domain(group.stmt_parent_for->domain));
@@ -1486,7 +1609,7 @@ void ParamTilingPass::compute_untiled_domain(CloogProgram *cloog_program, StmtGr
 	group.untiled_domain = inner_domain;
 }
 
-void ParamTilingPass::check_group_coverage(struct clast_root *root, StmtGroup &group) {
+void ParamTilingRun::check_group_coverage(struct clast_root *root, StmtGroup &group) {
 	isl_set *counted = isl_set_from_cloog_domain(group.stmt_parent_for->domain);
 
 	// The tiled dimensions, and the ones enclosing them, are the first
@@ -1537,7 +1660,7 @@ void ParamTilingPass::check_group_coverage(struct clast_root *root, StmtGroup &g
 	}
 }
 
-void ParamTilingPass::check_stale_tile_references(struct clast_root *root) {
+void ParamTilingRun::check_stale_tile_references(struct clast_root *root) {
 	std::set<struct clast_for *> rewritten_fors;
 	for (auto &[outerFor, data] : this->shared_tiling_data_) {
 		rewritten_fors.insert(outerFor);

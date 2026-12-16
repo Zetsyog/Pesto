@@ -50,7 +50,6 @@ class DumpOslPass : public IPass {
 
   private:
 	Options options_;
-	int dump_count_ = 0;
 };
 
 } // namespace pass
