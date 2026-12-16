@@ -8,8 +8,10 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 
 #include <pesto/Bundle.hpp>
 #include <pesto/log/logging.hpp>
@@ -31,38 +33,23 @@ namespace pass {
  */
 class IPass {
   public:
-	IPass(std::string name);
+	explicit IPass(std::string name);
 	virtual ~IPass();
 
-	/**
-	 * @brief apply the pass on a Bundle
-	 * @param bundle the program to apply the pass on
-	 */
+	/** Applies the pass to `bundle` and returns it, changed or not. */
 	virtual Bundle apply(Bundle &&bundle) = 0;
 
-	/**
-	 * @brief get the input IR type
-	 * @return the input IR type
-	 */
-	virtual std::set<std::string> input_ir() const {
-		return {};
-	}
+	/** The ids (IR kId) of the IRs the pass accepts. The PassManager checks it before apply(). */
+	virtual std::set<std::string_view> input_irs() const = 0;
 
 	/**
-	 * @brief get the output IR type
-	 * @return the output IR type
+	 * The id of the IR apply() returns, or std::nullopt when it cannot be known in advance or the
+	 * pass leaves no IR. PassManager::add_pass() checks it against the next pass's input_irs().
 	 */
-	virtual std::string output_ir() const {
-		return "";
-	}
+	virtual std::optional<std::string_view> output_ir() const = 0;
 
-	/**
-	 * @brief get the name of the pass
-	 * Pass name should be unique
-	 * It is used for logging and debugging purposes
-	 * @return the name of the pass
-	 */
-	virtual std::string get_name() const {
+	/** The name of the pass, used for logging. */
+	std::string_view name() const {
 		return name_;
 	}
 

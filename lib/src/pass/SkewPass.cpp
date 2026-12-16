@@ -31,11 +31,11 @@ SkewPass::SkewPass(Options options) : IPass("skew"), options_(std::move(options)
 }
 SkewPass::~SkewPass() {}
 
-std::set<std::string> SkewPass::input_ir() const {
-	return {pesto::ir::OpenScopIR::get_id()};
+std::set<std::string_view> SkewPass::input_irs() const {
+	return {pesto::ir::OpenScopIR::kId};
 }
-std::string SkewPass::output_ir() const {
-	return pesto::ir::OpenScopIR::get_id();
+std::optional<std::string_view> SkewPass::output_ir() const {
+	return pesto::ir::OpenScopIR::kId;
 }
 
 namespace {
@@ -460,8 +460,8 @@ static void check_cone(spdlog::logger &logger, isl_ctx *ctx, osl_scop_p scop) {
 }
 
 pesto::Bundle SkewPass::apply(pesto::Bundle &&bundle) {
-	ir::OpenScopIR *scop_ir = dynamic_cast<ir::OpenScopIR *>(bundle.get_ir());
-	osl_scop_p scop = scop_ir->c_scop();
+	ir::OpenScopIR *scop_ir = bundle.ir_as<pesto::ir::OpenScopIR>();
+	osl_scop_p scop = scop_ir->scop();
 
 	// No explicit transform: recover the skewing Pluto already applied, from the
 	// current scattering, and rewrite it in canonical [0,x,0,y,0,z,0] form — the

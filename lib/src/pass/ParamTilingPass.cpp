@@ -164,7 +164,8 @@ class ParamTilingRun {
 	int inserted_stmts_ = 0;
 
 	/* str utilities */
-	std::vector<std::shared_ptr<std::string>> names_; /* those string should survive till the end of pesto */
+	/* The IR being tiled: owner of the names the pass puts in the clast. */
+	pesto::ir::ClastIR *clast_ir_ = nullptr;
 
 	std::vector<std::pair<int, std::string>> trahrhe_domain_list_; /* trahrhe domains */
 
@@ -270,17 +271,17 @@ pesto::pass::ParamTilingRun::~ParamTilingRun() {
 	isl_ctx_free(this->ctx_);
 }
 
-std::set<std::string> pesto::pass::ParamTilingPass::input_ir() const {
-	return {pesto::ir::OpenScopIR::get_id()};
+std::set<std::string_view> pesto::pass::ParamTilingPass::input_irs() const {
+	return {pesto::ir::OpenScopIR::kId};
 }
 
-std::string pesto::pass::ParamTilingPass::output_ir() const {
-	return pesto::ir::ClastIR::get_id();
+std::optional<std::string_view> pesto::pass::ParamTilingPass::output_ir() const {
+	return pesto::ir::ClastIR::kId;
 }
 
 Bundle pesto::pass::ParamTilingRun::apply(Bundle &&bundle) {
-	auto *scop_ir = dynamic_cast<pesto::ir::OpenScopIR *>(bundle.get_ir());
-	osl_scop_p scop = scop_ir->c_scop();
+	auto *scop_ir = bundle.ir_as<pesto::ir::OpenScopIR>();
+	osl_scop_p scop = scop_ir->scop();
 
 	std::filesystem::path output_file("anonymous.c");
 	if (bundle.metadata.has<pesto::metadata::FileInfo>()) {
@@ -324,18 +325,18 @@ Bundle pesto::pass::ParamTilingRun::apply(Bundle &&bundle) {
 		logger_->error("Clast generation failed");
 		throw std::runtime_error("Clast generation failed");
 	}
-	if (bundle.get_ir()->id() != pesto::ir::ClastIR::get_id()) {
-		logger_->error("Expected ClastIR after GenClastPass, got {}", bundle.get_ir()->id().c_str());
+	if (bundle.ir()->id() != pesto::ir::ClastIR::kId) {
+		logger_->error("Expected ClastIR after GenClastPass, got {}", bundle.ir()->id());
 		throw std::runtime_error("Unexpected IR after GenClastPass");
 	}
 
-	auto *clast_ir = dynamic_cast<pesto::ir::ClastIR *>(bundle.get_ir());
+	auto *clast_ir = bundle.ir_as<pesto::ir::ClastIR>();
+	this->clast_ir_ = clast_ir;
 
 	CloogProgram *cloog_program = clast_ir->get_cloog_program();
 	CloogOptions *cloog_options = clast_ir->get_cloog_options();
-	struct clast_root *root = (struct clast_root *)clast_ir->get();
+	struct clast_root *root = (struct clast_root *)clast_ir->root();
 
-	this->names_.clear();
 	this->statements_.clear();
 	this->var_list_.clear();
 	this->schedule_header_.clear();
@@ -405,10 +406,6 @@ Bundle pesto::pass::ParamTilingRun::apply(Bundle &&bundle) {
 	// then for each statement group we apply the tiling
 	for (auto &group : stmt_groups) {
 		this->tile_group(cloog_program, cloog_options, root, *group);
-	}
-
-	for (auto &name : this->names_) {
-		clast_ir->names.push_back(name);
 	}
 
 	auto &macro_data = bundle.metadata.get<pesto::metadata::Macro>();
@@ -1009,13 +1006,10 @@ void ParamTilingRun::replace_inner_for_bounds(CloogProgram *cloog_program, StmtG
 
 		/* one fresh clast_name per sibling: clast nodes are owned by the tree
 		 * and freed individually — sharing a pointer would double-free */
-		auto lb_ptr = std::make_shared<std::string>(data.name_helper->inner_for_lb_name());
-		struct clast_name *param_lb = new_clast_name(lb_ptr->c_str());
-		this->names_.push_back(lb_ptr);
-
-		auto ub_ptr = std::make_shared<std::string>(data.name_helper->inner_for_ub_name());
-		struct clast_name *param_ub = new_clast_name(ub_ptr->c_str());
-		this->names_.push_back(ub_ptr);
+		struct clast_name *param_lb =
+			new_clast_name(this->clast_ir_->keep_alive(data.name_helper->inner_for_lb_name()));
+		struct clast_name *param_ub =
+			new_clast_name(this->clast_ir_->keep_alive(data.name_helper->inner_for_ub_name()));
 
 		if (inner_for->LB != NULL) {
 			struct clast_reduction *red = new_clast_reduction(clast_red_max, 2);
@@ -1051,9 +1045,8 @@ void ParamTilingRun::replace_outer_for_bounds(StmtGroup &group, TilingData &data
 	cloog_int_init(zero);
 	outer_for->LB = (struct clast_expr *)new_clast_term(zero, NULL);
 
-	auto ub_ptr = std::make_shared<std::string>(data.name_helper->outer_for_ub_name());
-	outer_for->UB = (struct clast_expr *)new_clast_name(ub_ptr->c_str());
-	this->names_.push_back(ub_ptr);
+	outer_for->UB =
+		(struct clast_expr *)new_clast_name(this->clast_ir_->keep_alive(data.name_helper->outer_for_ub_name()));
 }
 
 void ParamTilingRun::generate_statements(StmtGroup &group) {

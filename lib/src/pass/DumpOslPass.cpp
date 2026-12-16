@@ -32,8 +32,8 @@ DumpOslPass::DumpOslPass(Options options) : IPass("dump-osl"), options_(std::mov
 DumpOslPass::~DumpOslPass() {}
 
 pesto::Bundle DumpOslPass::apply(Bundle &&bundle) {
-	auto *scop_ir = dynamic_cast<ir::OpenScopIR *>(bundle.get_ir());
-	osl_scop_p scop = scop_ir->c_scop();
+	auto *scop_ir = bundle.ir_as<pesto::ir::OpenScopIR>();
+	osl_scop_p scop = scop_ir->scop();
 	if (!bundle.metadata.has<DumpOslCount>()) {
 		bundle.metadata.set(DumpOslCount{});
 	}

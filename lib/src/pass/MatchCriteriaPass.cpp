@@ -35,8 +35,8 @@ void MatchCriteriaPass::add_else_pass(std::unique_ptr<IPass> pass) {
 }
 
 Bundle MatchCriteriaPass::apply(Bundle &&bundle) {
-	auto *scop_ir = dynamic_cast<pesto::ir::OpenScopIR *>(bundle.get_ir());
-	osl_scop_p scop = scop_ir->c_scop();
+	auto *scop_ir = bundle.ir_as<pesto::ir::OpenScopIR>();
+	osl_scop_p scop = scop_ir->scop();
 
 	double stmt_nb = osl_statement_number(scop->statement);
 

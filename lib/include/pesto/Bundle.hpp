@@ -7,8 +7,10 @@
 
 #pragma once
 
-#include <filesystem>
 #include <memory>
+#include <stdexcept>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include <pesto/ByProduct.hpp>
@@ -17,58 +19,66 @@
 
 namespace pesto {
 
+/**
+ * The program as it goes through the passes: one IR, metadata that passes use to talk to each
+ * other, and by-products (the files the passes write). Move-only.
+ */
 class Bundle {
 	using IR = ir::IR;
 
   public:
-	MetadataContainer metadata; // Arbitrary key-value metadata (type-erased, safe access via templated helpers)
+	/** The id of an empty bundle's IR. */
+	static constexpr std::string_view kEmptyId = "empty";
+
+	/** Arbitrary typed values, one per type: metadata.get<T>(), set<T>(), has<T>(). */
+	MetadataContainer metadata;
 
 	Bundle() = default;
 	explicit Bundle(std::unique_ptr<IR> ir) : ir_(std::move(ir)) {}
 
-	// No copy
 	Bundle(const Bundle &) = delete;
 	Bundle &operator=(const Bundle &) = delete;
 
-	// Move only
 	Bundle(Bundle &&) = default;
 	Bundle &operator=(Bundle &&) = default;
 
-	// IR access
 	bool empty() const {
 		return !ir_;
 	}
-	const std::string &ir_id() const {
-		static const std::string kEmptyId = "empty";
+	/** The id of the current IR, or kEmptyId. */
+	std::string_view ir_id() const {
 		return ir_ ? ir_->id() : kEmptyId;
 	}
-	const IR *get_ir() const {
+
+	/** The current IR, or null. */
+	const IR *ir() const {
 		return ir_.get();
 	}
-	IR *get_ir() {
+	IR *ir() {
 		return ir_.get();
 	}
 
-	// Replace IR
+	/** The current IR as a T, or null when the bundle holds another IR (or none). */
+	template <class T> T *ir_as() {
+		return ir_ && ir_->id() == T::kId ? static_cast<T *>(ir_.get()) : nullptr;
+	}
+	template <class T> const T *ir_as() const {
+		return ir_ && ir_->id() == T::kId ? static_cast<const T *>(ir_.get()) : nullptr;
+	}
+
+	/** The current IR as a T. Throws std::runtime_error when the bundle holds another IR. */
+	template <class T> T &ir() {
+		return *checked<T>(ir_as<T>());
+	}
+	template <class T> const T &ir() const {
+		return *checked<T>(ir_as<T>());
+	}
+
+	/** Replaces the IR; null empties the bundle. */
 	void set_ir(std::unique_ptr<IR> ir) {
 		ir_ = std::move(ir);
 	}
 
-	// Metadata: key → type-erased value (safe access via templated helpers)
-	// void set_meta(const std::string &key, MetaValue value) { metadata_[key] = std::move(value); }
-
-	// template <typename T> void set_meta_typed(const std::string &key, T value) {
-	// 	metadata_.emplace(key, MetaValue::make<T>(std::move(value)));
-	// }
-
-	// template <typename T> std::optional<T> get_meta_typed(const std::string &key) const {
-	// 	auto it = metadata_.find(key);
-	// 	if (it == metadata_.end())
-	// 		return std::nullopt;
-	// 	return it->second.try_get<T>();
-	// }
-
-	// Byproducts: files only (extend as needed)
 	void add_byproduct(std::unique_ptr<IByProduct> byproduct) {
 		byproducts_.push_back(std::move(byproduct));
 	}
@@ -77,8 +87,15 @@ class Bundle {
 	}
 
   private:
+	template <class T, class P> P *checked(P *ir) const {
+		if (!ir) {
+			throw std::runtime_error("Bundle: expected IR '" + std::string(T::kId) + "', got '" + std::string(ir_id()) +
+									 "'");
+		}
+		return ir;
+	}
+
 	std::unique_ptr<IR> ir_;
-	// Metadata metadata_; // see below
 	std::vector<std::unique_ptr<IByProduct>> byproducts_;
 };
 

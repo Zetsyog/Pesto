@@ -23,12 +23,12 @@ CustomVecPragmaPass::CustomVecPragmaPass(Options options)
 
 CustomVecPragmaPass::~CustomVecPragmaPass() {}
 
-std::set<std::string> CustomVecPragmaPass::input_ir() const {
-	return {pesto::ir::ClastIR::get_id()};
+std::set<std::string_view> CustomVecPragmaPass::input_irs() const {
+	return {pesto::ir::ClastIR::kId};
 }
 
-std::string CustomVecPragmaPass::output_ir() const {
-	return pesto::ir::ClastIR::get_id();
+std::optional<std::string_view> CustomVecPragmaPass::output_ir() const {
+	return pesto::ir::ClastIR::kId;
 }
 
 void find_vec_loop_recursive(std::function<void(clast_for *)> callback, clast_stmt *stmt) {
@@ -51,9 +51,9 @@ void find_vec_loop_recursive(std::function<void(clast_for *)> callback, clast_st
 }
 
 Bundle CustomVecPragmaPass::apply(Bundle &&bundle) {
-	ClastIR *clast_ir = dynamic_cast<ClastIR *>(bundle.get_ir());
+	ClastIR *clast_ir = bundle.ir_as<pesto::ir::ClastIR>();
 
-	clast_stmt *root = clast_ir->get();
+	clast_stmt *root = clast_ir->root();
 
 	// we want to do a depth first traversal of the clast
 	find_vec_loop_recursive(

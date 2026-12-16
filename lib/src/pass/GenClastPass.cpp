@@ -122,11 +122,11 @@ GenClastPass::GenClastPass(Options options) : IPass("clast-gen"), options_(std::
 GenClastPass::~GenClastPass() {}
 
 Bundle GenClastPass::apply(Bundle &&bundle) {
-	ir::OpenScopIR *scop_ir = dynamic_cast<ir::OpenScopIR *>(bundle.get_ir());
+	ir::OpenScopIR *scop_ir = bundle.ir_as<pesto::ir::OpenScopIR>();
 	auto &var_decl = bundle.metadata.get<pesto::metadata::VarDecl>();
 	auto &macro = bundle.metadata.get<pesto::metadata::Macro>();
 
-	osl_scop_p scop = scop_ir->c_scop();
+	osl_scop_p scop = scop_ir->scop();
 
 	rename_clashing_scatnames(scop, this->logger_);
 

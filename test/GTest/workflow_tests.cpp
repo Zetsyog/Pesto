@@ -81,17 +81,21 @@ TEST(Options, RepeatedParsesHaveIndependentFlags) {
 
 class TestIR : public pesto::ir::IR {
   public:
-	const std::string &id() const override {
-		static const std::string kName = "test-ir";
-		return kName;
-	}
+	static constexpr std::string_view kId = "test-ir";
+	std::string_view id() const override { return kId; }
 };
 
 class RecordingPass : public pesto::pass::IPass {
   public:
-	RecordingPass(bool &was_called, std::string accepted)
-		: IPass("recording"), was_called_(was_called), accepted_(std::move(accepted)) {}
-	std::set<std::string> input_ir() const override { return {accepted_}; }
+	RecordingPass(bool &was_called, std::string accepted, std::optional<std::string> produced = std::nullopt)
+		: IPass("recording"), was_called_(was_called), accepted_(std::move(accepted)), produced_(std::move(produced)) {}
+	std::set<std::string_view> input_irs() const override { return {accepted_}; }
+	std::optional<std::string_view> output_ir() const override {
+		if (!produced_) {
+			return std::nullopt;
+		}
+		return *produced_;
+	}
 	pesto::Bundle apply(pesto::Bundle &&bundle) override {
 		was_called_ = true;
 		return std::move(bundle);
@@ -100,6 +104,7 @@ class RecordingPass : public pesto::pass::IPass {
   private:
 	bool &was_called_;
 	std::string accepted_;
+	std::optional<std::string> produced_;
 };
 
 TEST(PassManager, RejectsIncompatibleIRBeforeApplyingPass) {
@@ -124,10 +129,51 @@ TEST(PassManager, RejectsNullPass) {
 	EXPECT_THROW(pm.add_pass(nullptr), std::invalid_argument);
 }
 
+TEST(PassManager, RejectsAChainThatCannotRun) {
+	bool was_called = false;
+	pesto::PassManager pm;
+	pm.add_pass(std::make_unique<RecordingPass>(was_called, "test-ir", "other-ir"));
+	EXPECT_THROW(pm.add_pass(std::make_unique<RecordingPass>(was_called, "test-ir")), std::invalid_argument);
+	EXPECT_NO_THROW(pm.add_pass(std::make_unique<RecordingPass>(was_called, "other-ir")));
+}
+
+TEST(PassManager, AcceptsAnyPassAfterAnUnknownOutput) {
+	bool was_called = false;
+	pesto::PassManager pm;
+	pm.add_pass(std::make_unique<RecordingPass>(was_called, "test-ir"));
+	EXPECT_NO_THROW(pm.add_pass(std::make_unique<RecordingPass>(was_called, "other-ir")));
+}
+
+TEST(Bundle, TypedIRAccessChecksTheId) {
+	pesto::Bundle bundle(std::make_unique<TestIR>());
+	EXPECT_NE(bundle.ir_as<TestIR>(), nullptr);
+	EXPECT_EQ(bundle.ir_as<pesto::ir::OpenScopIR>(), nullptr);
+	EXPECT_NO_THROW(bundle.ir<TestIR>());
+	EXPECT_THROW(bundle.ir<pesto::ir::OpenScopIR>(), std::runtime_error);
+
+	pesto::Bundle empty;
+	EXPECT_EQ(empty.ir_id(), pesto::Bundle::kEmptyId);
+	EXPECT_EQ(empty.ir_as<TestIR>(), nullptr);
+	EXPECT_THROW(empty.ir<TestIR>(), std::runtime_error);
+}
+
+TEST(OpenScopIR, ReleaseGivesUpOwnership) {
+	osl_scop_p scop = osl_scop_malloc();
+	osl_scop_p released = nullptr;
+	{
+		pesto::ir::OpenScopIR ir(scop);
+		EXPECT_EQ(ir.scop(), scop);
+		released = ir.release();
+		EXPECT_EQ(ir.scop(), nullptr);
+	}
+	EXPECT_EQ(released, scop); // still alive after the IR is gone
+	osl_scop_free(released);
+}
+
 TEST(SkewPass, AcceptsTheOpenScopIRIdentifier) {
 	pesto::pass::SkewPass pass;
-	EXPECT_EQ(pass.input_ir().count(pesto::ir::OpenScopIR::get_id()), 1u);
-	EXPECT_EQ(pass.output_ir(), pesto::ir::OpenScopIR::get_id());
+	EXPECT_EQ(pass.input_irs().count(pesto::ir::OpenScopIR::kId), 1u);
+	EXPECT_EQ(pass.output_ir(), pesto::ir::OpenScopIR::kId);
 }
 
 TEST(SkewTransform, SubstitutesAnAbsentIterator) {
@@ -303,11 +349,11 @@ std::string apply_and_print(pesto::pass::IPass &pass, const std::string &scop_na
 	bundle.metadata.set(pesto::metadata::FileInfo{dir / "input.c", dir / "output.c"});
 	pesto::Bundle result = pass.apply(std::move(bundle));
 
-	auto &clast = dynamic_cast<pesto::ir::ClastIR &>(*result.get_ir());
+	auto &clast = result.ir<pesto::ir::ClastIR>();
 	char *text = nullptr;
 	size_t size = 0;
 	FILE *stream = open_memstream(&text, &size);
-	clast_pprint(stream, clast.get(), 0, clast.get_cloog_options());
+	clast_pprint(stream, clast.root(), 0, clast.get_cloog_options());
 	fclose(stream);
 	std::string printed(text, size);
 	free(text);

@@ -7,33 +7,47 @@
 
 #pragma once
 
-#include <osl/scop.h> // or forward + extern "C"
+#include <memory>
+#include <string_view>
+
+#include <osl/scop.h>
 
 #include <pesto/ir/IR.hpp>
 
-namespace pesto {
-namespace ir {
+namespace pesto::ir {
 
+/** An OpenScop program (`osl_scop`), the IR of the scheduling passes. */
 class OpenScopIR : public IR {
   public:
-	static const std::string &get_id() {
-		const static std::string kId = "openscop";
+	static constexpr std::string_view kId = "openscop";
+
+	/** Takes ownership of `owned`, freed with osl_scop_free() unless release()d. */
+	explicit OpenScopIR(osl_scop_p owned) : scop_(owned) {}
+
+	std::string_view id() const override {
 		return kId;
 	}
 
-	OpenScopIR(osl_scop_p s) : scop_(s, osl_scop_free) {}
-
-	const std::string &id() const override {
-		return OpenScopIR::get_id();
+	/** The scop, still owned by this IR. A pass may change it in place. */
+	osl_scop_p scop() {
+		return scop_.get();
 	}
-
-	osl_scop_p c_scop() const {
+	const osl_scop *scop() const {
 		return scop_.get();
 	}
 
+	/** Gives up ownership: the caller frees the returned scop with osl_scop_free(). */
+	osl_scop_p release() {
+		return scop_.release();
+	}
+
   private:
-	std::shared_ptr<osl_scop> scop_;
+	struct ScopDeleter {
+		void operator()(osl_scop_p scop) const {
+			osl_scop_free(scop);
+		}
+	};
+	std::unique_ptr<osl_scop, ScopDeleter> scop_;
 };
 
-} // namespace ir
-} // namespace pesto
+} // namespace pesto::ir

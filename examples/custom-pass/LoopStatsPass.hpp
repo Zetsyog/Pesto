@@ -8,7 +8,14 @@
 #include <pesto/ir/OpenScopIR.hpp>
 #include <pesto/pass/Pass.hpp>
 
-// Counts the statements of the SCoP and the depth of their schedules.
+// What LoopStatsPass found, stored in the bundle's metadata.
+struct ScheduleStats {
+	int statements = 0;
+	int max_schedule_depth = 0;
+};
+
+// Counts the statements of the SCoP and the depth of their schedules. Like every pass, it
+// keeps no state between runs: its result travels with the bundle.
 class LoopStatsPass : public pesto::pass::IPass {
   public:
 	LoopStatsPass() : IPass("loop-stats") {}
@@ -16,21 +23,10 @@ class LoopStatsPass : public pesto::pass::IPass {
 	pesto::Bundle apply(pesto::Bundle &&bundle) override;
 
 	// The IRs this pass accepts and produces (the PassManager checks the chain).
-	std::set<std::string> input_ir() const override {
-		return {pesto::ir::OpenScopIR::get_id()};
+	std::set<std::string_view> input_irs() const override {
+		return {pesto::ir::OpenScopIR::kId};
 	}
-	std::string output_ir() const override {
-		return pesto::ir::OpenScopIR::get_id();
+	std::optional<std::string_view> output_ir() const override {
+		return pesto::ir::OpenScopIR::kId;
 	}
-
-	int statements() const {
-		return statements_;
-	}
-	int max_schedule_depth() const {
-		return max_schedule_depth_;
-	}
-
-  private:
-	int statements_ = 0;
-	int max_schedule_depth_ = 0;
 };

@@ -27,12 +27,12 @@ CloogCodegenPass::CloogCodegenPass(Options options) : IPass("codegen-cloog"), op
 
 CloogCodegenPass::~CloogCodegenPass() {}
 
-std::set<std::string> CloogCodegenPass::input_ir() const {
-	return {pesto::ir::OpenScopIR::get_id(), pesto::ir::ClastIR::get_id()};
+std::set<std::string_view> CloogCodegenPass::input_irs() const {
+	return {pesto::ir::OpenScopIR::kId, pesto::ir::ClastIR::kId};
 }
 
-std::string CloogCodegenPass::output_ir() const {
-	return "";
+std::optional<std::string_view> CloogCodegenPass::output_ir() const {
+	return std::nullopt;
 }
 
 Bundle CloogCodegenPass::apply(Bundle &&bundle) {
@@ -44,20 +44,20 @@ Bundle CloogCodegenPass::apply(Bundle &&bundle) {
 	const auto output_path = workspace->path() / "output.cloog.c";
 	std::string path = output_path.string();
 
-	if (bundle.ir_id() == pesto::ir::OpenScopIR::get_id()) {
+	if (bundle.ir_id() == pesto::ir::OpenScopIR::kId) {
 		logger_->info("Applying GenClastPass to generate Cloog AST from OpenScopIR");
 		bundle = GenClastPass(options_.gen_clast).apply(std::move(bundle));
 	}
 
-	if (bundle.ir_id() != pesto::ir::ClastIR::get_id()) {
-		logger_->error("CloogCodegenPass: expected ClastIR after GenClastPass, got {}", bundle.ir_id().c_str());
+	if (bundle.ir_id() != pesto::ir::ClastIR::kId) {
+		logger_->error("CloogCodegenPass: expected ClastIR after GenClastPass, got {}", bundle.ir_id());
 		throw std::runtime_error("CloogCodegenPass: expected ClastIR after GenClastPass");
 	}
 
-	auto &clast_ir = dynamic_cast<ir::ClastIR &>(*bundle.get_ir());
+	auto &clast_ir = bundle.ir<pesto::ir::ClastIR>();
 	CloogProgram *program = clast_ir.get_cloog_program();
 	CloogOptions *options = clast_ir.get_cloog_options();
-	struct clast_stmt *root = clast_ir.get();
+	struct clast_stmt *root = clast_ir.root();
 	if (!program || !program->names || !options || !root) {
 		throw std::runtime_error("CloogCodegenPass: incomplete Cloog AST");
 	}

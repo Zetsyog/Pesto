@@ -38,11 +38,11 @@ class ParamContextPass : public IPass {
 	}
 
 	Bundle apply(Bundle &&bundle) override;
-	std::set<std::string> input_ir() const override {
-		return {pesto::ir::OpenScopIR::get_id()};
+	std::set<std::string_view> input_irs() const override {
+		return {pesto::ir::OpenScopIR::kId};
 	}
-	std::string output_ir() const override {
-		return pesto::ir::OpenScopIR::get_id();
+	std::optional<std::string_view> output_ir() const override {
+		return pesto::ir::OpenScopIR::kId;
 	}
 
   private:

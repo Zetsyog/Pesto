@@ -341,16 +341,16 @@ static int find_parallel_dim(spdlog::logger &logger, isl_ctx *ctx, osl_scop_p sc
 	return found;
 }
 
-std::set<std::string> PlutoPass::input_ir() const {
-	return {pesto::ir::OpenScopIR::get_id()};
+std::set<std::string_view> PlutoPass::input_irs() const {
+	return {pesto::ir::OpenScopIR::kId};
 }
-std::string PlutoPass::output_ir() const {
-	return pesto::ir::OpenScopIR::get_id();
+std::optional<std::string_view> PlutoPass::output_ir() const {
+	return pesto::ir::OpenScopIR::kId;
 }
 
 pesto::Bundle PlutoPass::apply(pesto::Bundle &&bundle) {
-	ir::OpenScopIR *scop_ir = dynamic_cast<ir::OpenScopIR *>(bundle.get_ir());
-	osl_scop_p c_scop = scop_ir->c_scop();
+	ir::OpenScopIR *scop_ir = bundle.ir_as<pesto::ir::OpenScopIR>();
+	osl_scop_p c_scop = scop_ir->scop();
 
 	if (osl_generic_lookup(c_scop->extension, OSL_URI_LOOP) != nullptr) {
 		osl_generic_remove(&c_scop->extension, OSL_URI_LOOP);

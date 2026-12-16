@@ -27,15 +27,13 @@ int loopstats_run(const char *code, struct LoopStats *stats) {
 		return 1;
 	}
 
-	auto stats_pass = std::make_unique<LoopStatsPass>();
-	LoopStatsPass *stats_view = stats_pass.get(); // the PassManager owns the pass
-
 	pesto::PassManager passes;
 	passes.add_pass(std::make_unique<pesto::pass::PlutoPass>());
-	passes.add_pass(std::move(stats_pass));
-	passes.run(pesto::Bundle(std::make_unique<pesto::ir::OpenScopIR>(scop)));
+	passes.add_pass(std::make_unique<LoopStatsPass>());
+	pesto::Bundle result = passes.run(pesto::Bundle(std::make_unique<pesto::ir::OpenScopIR>(scop)));
 
-	stats->statements = stats_view->statements();
-	stats->max_schedule_depth = stats_view->max_schedule_depth();
+	const auto &found = result.metadata.get<ScheduleStats>();
+	stats->statements = found.statements;
+	stats->max_schedule_depth = found.max_schedule_depth;
 	return 0;
 }

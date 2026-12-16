@@ -9,23 +9,16 @@
 
 #include <memory>
 
-#include <spdlog/spdlog.h>
+#include <vector>
 
-#include <osl/osl.h>
+#include <spdlog/spdlog.h>
 
 #include <pesto/pass/Pass.hpp>
 
 namespace pesto {
 
 /**
- * @brief PassManager class
- * Used to run different optimization passes on a polyhedral code
- * Take as input a polyhedral program in OpenScop format
- * Two kinds of passes can be run:
- * - Polyhedral passes
- * - AST passes
- * Then c code can be generated
- *
+ * Runs passes on a Bundle, in the order they were added.
  */
 class PassManager {
   public:
@@ -33,11 +26,16 @@ class PassManager {
 	virtual ~PassManager();
 
 	/**
-	 * Run optimization passes
-	 * Multiple passes can be run
+	 * Applies every pass to `bundle` and returns it. Before each pass, checks that the pass
+	 * accepts the bundle's IR, and throws std::runtime_error if not. Stops early, with a warning,
+	 * when a pass leaves the bundle empty.
 	 */
 	Bundle run(Bundle &&bundle);
 
+	/**
+	 * Appends `pass`. Throws std::invalid_argument when it is null, or when the previous pass's
+	 * output_ir() is known and not one of `pass`'s input_irs().
+	 */
 	void add_pass(std::unique_ptr<pesto::pass::IPass> pass);
 
   private:

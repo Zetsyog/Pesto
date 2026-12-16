@@ -41,11 +41,12 @@ class MatchCriteriaPass : public IPass {
 	void add_else_pass(std::unique_ptr<IPass> pass);
 
 	Bundle apply(Bundle &&bundle) override;
-	std::set<std::string> input_ir() const override {
-		return {pesto::ir::OpenScopIR::get_id()};
+	std::set<std::string_view> input_irs() const override {
+		return {pesto::ir::OpenScopIR::kId};
 	}
-	std::string output_ir() const override {
-		return pesto::ir::OpenScopIR::get_id();
+	/** Unknown: the "then" and "else" pipelines may end on different IRs. */
+	std::optional<std::string_view> output_ir() const override {
+		return std::nullopt;
 	}
 
   private:

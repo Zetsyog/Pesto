@@ -73,8 +73,8 @@ class TpzTilingRun {
 	isl_ctx *ctx_;
 	isl_printer *printer_ = nullptr;
 
-	// Strings the clast points to; handed to the ClastIR at the end of apply().
-	std::vector<std::shared_ptr<std::string>> string_keep_alive_;
+	// The IR being tiled: owner of the strings the pass puts in the clast.
+	pesto::ir::ClastIR *clast_ir_ = nullptr;
 	int inserted_stmts_ = 0;
 
 	void tile_clast_for(Bundle &bundle, struct clast_for *loop, pesto::maths::Vec2i slope);
@@ -188,8 +188,8 @@ static struct clast_for *find_loop_on(struct clast_stmt *s, const char *it) {
 }
 
 Bundle TpzTilingRun::apply(Bundle &&bundle) {
-	auto *scop_ir = dynamic_cast<pesto::ir::OpenScopIR *>(bundle.get_ir());
-	osl_scop_p scop = scop_ir->c_scop();
+	auto *scop_ir = bundle.ir_as<pesto::ir::OpenScopIR>();
+	osl_scop_p scop = scop_ir->scop();
 
 	this->scalar_writes_.clear();
 	collect_scalar_writes(scop, this->scalar_writes_);
@@ -217,12 +217,13 @@ Bundle TpzTilingRun::apply(Bundle &&bundle) {
 		logger_->error("Clast generation failed");
 		throw std::runtime_error("Clast generation failed");
 	}
-	if (bundle.get_ir()->id() != pesto::ir::ClastIR::get_id()) {
-		logger_->error("Expected ClastIR after GenClastPass, got {}", bundle.get_ir()->id().c_str());
+	if (bundle.ir()->id() != pesto::ir::ClastIR::kId) {
+		logger_->error("Expected ClastIR after GenClastPass, got {}", bundle.ir()->id());
 		throw std::runtime_error("Unexpected IR after GenClastPass");
 	}
-	auto *clast_ir = dynamic_cast<pesto::ir::ClastIR *>(bundle.get_ir());
-	struct clast_root *root = (struct clast_root *)clast_ir->get();
+	auto *clast_ir = bundle.ir_as<pesto::ir::ClastIR>();
+	this->clast_ir_ = clast_ir;
+	struct clast_root *root = (struct clast_root *)clast_ir->root();
 
 	auto stmts = pesto_clast_get_user_stmt_list(&(root->stmt), &this->inserted_stmts_);
 	free(stmts);
@@ -271,9 +272,6 @@ Bundle TpzTilingRun::apply(Bundle &&bundle) {
 	}
 	tile_clast_for(bundle, loop, slope.value());
 
-	for (auto &name : this->string_keep_alive_) {
-		clast_ir->names.push_back(std::move(name));
-	}
 	return std::move(bundle);
 }
 
@@ -388,10 +386,10 @@ bool TpzTilingRun::is_hoisting_legal(osl_scop_p scop) {
 void TpzTilingRun::tile_clast_for(Bundle &bundle, struct clast_for *loop, pesto::maths::Vec2i slope) {
 	using pesto::ptile::ClastTilingPair;
 
-	assert(bundle.get_ir()->id() == pesto::ir::ClastIR::get_id());
-	auto *clast_ir = dynamic_cast<pesto::ir::ClastIR *>(bundle.get_ir());
+	assert(bundle.ir()->id() == pesto::ir::ClastIR::kId);
+	auto *clast_ir = bundle.ir_as<pesto::ir::ClastIR>();
 
-	struct clast_root *root = (struct clast_root *)clast_ir->get();
+	struct clast_root *root = (struct clast_root *)clast_ir->root();
 
 	auto &macro_data = bundle.metadata.get<metadata::Macro>();
 
@@ -646,7 +644,7 @@ std::vector<pesto::ptile::ClastTilingPair> TpzTilingRun::compute_tiling_pairs(pe
 																			  struct clast_for *loop) {
 	using pesto::ptile::ClastTilingPair;
 
-	struct clast_root *root = (struct clast_root *)clast_ir.get();
+	struct clast_root *root = (struct clast_root *)clast_ir.root();
 	std::vector<ClastTilingPair> clast_tiling_pairs;
 
 	// pesto_clast_get_innermost_for s'arrête au premier élément du corps : quand celui-ci
@@ -776,10 +774,10 @@ static bool contains_reduction_loop(struct clast_stmt *s, const char *red_it) {
 
 void TpzTilingRun::insert_outer_for_loop(Bundle &bundle, std::vector<ptile::ClastTilingPair> &clast_tiling_pairs) {
 	using pesto::ptile::NameHelper;
-	assert(bundle.get_ir()->id() == pesto::ir::ClastIR::get_id());
-	auto *clast_ir = dynamic_cast<pesto::ir::ClastIR *>(bundle.get_ir());
+	assert(bundle.ir()->id() == pesto::ir::ClastIR::kId);
+	auto *clast_ir = bundle.ir_as<pesto::ir::ClastIR>();
 
-	struct clast_root *root = (struct clast_root *)clast_ir->get();
+	struct clast_root *root = (struct clast_root *)clast_ir->root();
 	CloogOptions *cloog_options = clast_ir->get_cloog_options();
 	auto &var_decl = bundle.metadata.get<pesto::metadata::VarDecl>();
 	struct clast_for *outermost_for = clast_tiling_pairs[0].inner_for;
@@ -834,8 +832,7 @@ void TpzTilingRun::insert_outer_for_loop(Bundle &bundle, std::vector<ptile::Clas
 			for (struct clast_stmt *s = gap->body; s != NULL;) {
 				struct clast_stmt *next = s->next;
 				if (k < loose.size() && s == loose[k]) {
-					this->string_keep_alive_.push_back(std::make_unique<std::string>(point_exprs[k]));
-					const char *e = this->string_keep_alive_.back()->c_str();
+					const char *e = this->clast_ir_->keep_alive(point_exprs[k]);
 					struct clast_guard *g = new_clast_guard(2);
 					g->eq[0].LHS = &(new_clast_name(e)->expr);
 					g->eq[0].RHS = &(new_clast_name("_tpzlb")->expr);
@@ -897,12 +894,12 @@ void TpzTilingRun::insert_outer_for_loop(Bundle &bundle, std::vector<ptile::Clas
 		// they share the same iterator and bound names, each recomputing them.
 		const char *inner_it_name = it->inner_for->iterator;
 		std::string inner_it_safe = inner_it_name ? std::string(inner_it_name) : ("d" + std::to_string(it->depth));
-		std::unique_ptr<std::string> it_name = std::make_unique<std::string>("z" + inner_it_safe);
-		NameHelper name_helper = NameHelper(it->depth, *it_name, inner_it_safe.c_str());
-		std::unique_ptr<std::string> lb_name = std::make_unique<std::string>(name_helper.outer_for_lb_name());
-		std::unique_ptr<std::string> ub_name = std::make_unique<std::string>(name_helper.outer_for_ub_name());
-		logger_->debug("Creating outer for loop with iterator: {} ({} nest(s))", it_name->c_str(), targets.size());
-		var_decl.add_var(*it_name);
+		const char *it_name = this->clast_ir_->keep_alive("z" + inner_it_safe);
+		NameHelper name_helper = NameHelper(it->depth, it_name, inner_it_safe.c_str());
+		const char *lb_name = this->clast_ir_->keep_alive(name_helper.outer_for_lb_name());
+		const char *ub_name = this->clast_ir_->keep_alive(name_helper.outer_for_ub_name());
+		logger_->debug("Creating outer for loop with iterator: {} ({} nest(s))", it_name, targets.size());
+		var_decl.add_var(it_name);
 		var_decl.add_var(name_helper.outer_for_lb_name());
 		var_decl.add_var(name_helper.outer_for_ub_name());
 
@@ -930,9 +927,9 @@ void TpzTilingRun::insert_outer_for_loop(Bundle &bundle, std::vector<ptile::Clas
 			if (trailing)
 				enclosing_for->stmt.next = trailing;
 
-			enclosing_for->iterator = it_name->c_str();
-			enclosing_for->LB = &(new_clast_name(lb_name->c_str())->expr);
-			enclosing_for->UB = &(new_clast_name(ub_name->c_str())->expr);
+			enclosing_for->iterator = it_name;
+			enclosing_for->LB = &(new_clast_name(lb_name)->expr);
+			enclosing_for->UB = &(new_clast_name(ub_name)->expr);
 
 			it->outer_fors.push_back(enclosing_for);
 			if (ti == 0)
@@ -953,9 +950,6 @@ void TpzTilingRun::insert_outer_for_loop(Bundle &bundle, std::vector<ptile::Clas
 				it->outer_body_stmt = bdy;
 		}
 
-		this->string_keep_alive_.push_back(std::move(it_name));
-		this->string_keep_alive_.push_back(std::move(lb_name));
-		this->string_keep_alive_.push_back(std::move(ub_name));
 		it->inner_for->parallel = CLAST_PARALLEL_NOT;
 
 		{
@@ -1967,11 +1961,8 @@ void TpzTilingRun::insert_inner_loop_bounds(std::vector<ptile::ClastTilingPair> 
 				ub_name = is_under_red_tile ? "_tpzub2" : "_tpzub";
 			}
 
-			std::unique_ptr<std::string> lb_ptr = std::make_unique<std::string>(lb_name);
-			std::unique_ptr<std::string> ub_ptr = std::make_unique<std::string>(ub_name);
-
-			struct clast_name *param_lb = new_clast_name(lb_ptr->c_str());
-			struct clast_name *param_ub = new_clast_name(ub_ptr->c_str());
+			struct clast_name *param_lb = new_clast_name(this->clast_ir_->keep_alive(lb_name));
+			struct clast_name *param_ub = new_clast_name(this->clast_ir_->keep_alive(ub_name));
 
 			struct clast_reduction *lb_red = new_clast_reduction(clast_red_max, 2);
 			lb_red->elts[0] = &(param_lb->expr);
@@ -1981,9 +1972,6 @@ void TpzTilingRun::insert_inner_loop_bounds(std::vector<ptile::ClastTilingPair> 
 			ub_red->elts[1] = loop->UB;
 			loop->LB = &(lb_red->expr);
 			loop->UB = &(ub_red->expr);
-
-			this->string_keep_alive_.push_back(std::move(lb_ptr));
-			this->string_keep_alive_.push_back(std::move(ub_ptr));
 		}
 
 		free(clastloops);

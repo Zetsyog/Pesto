@@ -28,22 +28,26 @@ pesto::PassManager passes;
 passes.add_pass(std::make_unique<pesto::pass::PlutoPass>());
 bundle = passes.run(std::move(bundle));
 
-auto *ir = dynamic_cast<pesto::ir::OpenScopIR *>(bundle.get_ir());
-osl_scop_p optimized = ir->c_scop();
+auto &ir = bundle.ir<pesto::ir::OpenScopIR>(); // throws if the bundle holds another IR
+osl_scop_p optimized = ir.scop();             // still owned by the bundle; ir.release() takes it
 ```
 
 The complete program is [examples/fetchcontent/main.cpp](../examples/fetchcontent/main.cpp).
 
 - **`pesto::Bundle`** ([Bundle.hpp](../lib/include/pesto/Bundle.hpp)) is the
-  program as it goes through the passes: one IR (`get_ir()`, `set_ir()`), metadata that passes
+  program as it goes through the passes: one IR (`ir<T>()`, `ir_as<T>()`, `set_ir()`), metadata that passes
   use to talk to each other (`bundle.metadata.get<T>()`, `set<T>()`, `has<T>()`), and
   by-products, the files a pass writes (`byproducts()`). It can be moved, not copied.
-- **The IRs** (`pesto/ir/`): `OpenScopIR` holds an `osl_scop` (id `"openscop"`), `ClastIR` a
-  CLooG AST (id `"clast"`). Scheduling passes work on OpenScop, tiling passes produce a clast,
-  and code generation prints it.
+- **The IRs** (`pesto/ir/`): `OpenScopIR` owns an `osl_scop` (`kId` `"openscop"`; `scop()`
+  reads it, `release()` takes it back), `ClastIR` owns a CLooG AST and the CLooG objects it came
+  from (`kId` `"clast"`; strings a pass puts in the AST go through `keep_alive()`). Scheduling
+  passes work on OpenScop, tiling passes produce a clast, and code generation prints it.
+  `bundle.ir<T>()` returns the IR as a `T` and throws `std::runtime_error` if the bundle holds
+  another one; `bundle.ir_as<T>()` returns null instead.
 - **`pesto::PassManager`** ([PassManager.hpp](../lib/include/pesto/PassManager.hpp)) runs its
-  passes in order. Before each pass, it checks that the pass accepts the bundle's current IR, and
-  throws `std::runtime_error` if not.
+  passes in order. `add_pass()` throws `std::invalid_argument` when a pass cannot follow the
+  previous one (its `input_irs()` lacks the previous `output_ir()`); `run()` checks the bundle's
+  actual IR before each pass, and throws `std::runtime_error` on a mismatch.
 - **The passes** are the classes of `pesto/pass/`: `PlutoPass`, `TpzTilingPass`,
   `ParamTilingPass`, `CloogCodegenPass`, ... Each takes its configuration as a nested `Options`
   struct, `XPass(XPass::Options)`, with one field per JSON key of [passes.md](passes.md).
@@ -66,18 +70,18 @@ class LoopStatsPass : public pesto::pass::IPass {
 	LoopStatsPass() : IPass("loop-stats") {} // the name of its logger: "pass/loop-stats"
 
 	pesto::Bundle apply(pesto::Bundle &&bundle) override {
-		auto *ir = dynamic_cast<pesto::ir::OpenScopIR *>(bundle.get_ir());
-		// ... read or change ir->c_scop(), or bundle.set_ir() another IR ...
+		auto &ir = bundle.ir<pesto::ir::OpenScopIR>();
+		// ... read or change ir.scop(), or bundle.set_ir() another IR ...
 		logger_->info("done");
 		return std::move(bundle);
 	}
 
-	// Required: the default accepts no IR, and the PassManager would reject the pass.
-	std::set<std::string> input_ir() const override {
-		return {pesto::ir::OpenScopIR::get_id()};
+	// The IRs the pass accepts, and the one it returns (std::nullopt: unknown or none).
+	std::set<std::string_view> input_irs() const override {
+		return {pesto::ir::OpenScopIR::kId};
 	}
-	std::string output_ir() const override {
-		return pesto::ir::OpenScopIR::get_id();
+	std::optional<std::string_view> output_ir() const override {
+		return pesto::ir::OpenScopIR::kId;
 	}
 };
 ```

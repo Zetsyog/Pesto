@@ -20,7 +20,7 @@ ParamContextPass::ParamContextPass(Options options) : IPass("param-context"), op
 ParamContextPass::~ParamContextPass() {}
 
 Bundle ParamContextPass::apply(Bundle &&bundle) {
-	auto *scop_ir = dynamic_cast<pesto::ir::OpenScopIR *>(bundle.get_ir());
-	apply_param_constraint(scop_ir->c_scop(), options_.constraint);
+	auto *scop_ir = bundle.ir_as<pesto::ir::OpenScopIR>();
+	apply_param_constraint(scop_ir->scop(), options_.constraint);
 	return std::move(bundle);
 }

@@ -185,7 +185,7 @@ int CLI::start(int argc, char **argv) try {
 	if (!bundle.empty()) {
 		logger_->warn("PassManager did not consume the bundle, did you forget to add a codegen pass at the end of your "
 					  "pass pipeline ?");
-		logger_->warn("Bundle output IR is {}", bundle.get_ir()->id().c_str());
+		logger_->warn("Bundle output IR is {}", bundle.ir()->id());
 	}
 
 	auto bundle_output_file = get_bundle_output_source_file(bundle);

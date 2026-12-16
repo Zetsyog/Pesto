@@ -45,8 +45,8 @@ class SkewPass : public pesto::pass::IPass {
 	}
 
 	pesto::Bundle apply(pesto::Bundle &&bundle) override;
-	std::set<std::string> input_ir() const override;
-	std::string output_ir() const override;
+	std::set<std::string_view> input_irs() const override;
+	std::optional<std::string_view> output_ir() const override;
 
   private:
 	Options options_;

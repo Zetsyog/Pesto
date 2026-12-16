@@ -53,13 +53,13 @@ int main() {
 	passes.add_pass(std::make_unique<pesto::pass::PlutoPass>());
 	bundle = passes.run(std::move(bundle));
 
-	auto *ir = dynamic_cast<pesto::ir::OpenScopIR *>(bundle.get_ir());
+	auto *ir = bundle.ir_as<pesto::ir::OpenScopIR>();
 	if (ir == nullptr) {
 		std::fprintf(stderr, "the pipeline did not produce OpenScop\n");
 		return 1;
 	}
 	int count = 0;
-	for (osl_statement_p s = ir->c_scop()->statement; s != nullptr; s = s->next) {
+	for (osl_statement_p s = ir->scop()->statement; s != nullptr; s = s->next) {
 		std::printf("statement %d, schedule after Pluto:\n", count++);
 		osl_relation_print(stdout, s->scattering);
 	}
