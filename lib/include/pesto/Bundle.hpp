@@ -85,6 +85,16 @@ class Bundle {
 	const std::vector<std::unique_ptr<IByProduct>> &byproducts() const {
 		return byproducts_;
 	}
+	/** The by-products that are a T (or derive from it), in the order they were added. */
+	template <class T> std::vector<const T *> byproducts_of() const {
+		std::vector<const T *> found;
+		for (const auto &byproduct : byproducts_) {
+			if (const auto *typed = dynamic_cast<const T *>(byproduct.get())) {
+				found.push_back(typed);
+			}
+		}
+		return found;
+	}
 
   private:
 	template <class T, class P> P *checked(P *ir) const {

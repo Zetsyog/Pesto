@@ -12,6 +12,9 @@
 #include <pesto/ParamConstraint.hpp>
 #include <pesto/PassManager.hpp>
 #include <pesto/PlutoWrapper.hpp>
+#include <pesto/byproduct/HeaderFile.hpp>
+#include <pesto/byproduct/OutputSourceFile.hpp>
+#include <pesto/byproduct/SideSourceFile.hpp>
 #include <pesto/ir/ClastIR.hpp>
 #include <pesto/ir/OpenScopIR.hpp>
 #include <pesto/log/logging.hpp>
@@ -508,6 +511,41 @@ TEST(SideFiles, ParamTilingHeadersNeedFileInfo) {
 
 TEST(SideFiles, TpzTilingHeadersNeedFileInfo) {
 	expect_headers_need_file_info<pesto::pass::TpzTilingPass>(pesto::pass::TpzTilingPass::Options(), "jac.scop");
+}
+
+TEST(ByProducts, LookupByTypeFindsSubclasses) {
+	struct GuardedHeader : pesto::byproduct::HeaderFile {
+		using HeaderFile::HeaderFile;
+	};
+	pesto::Bundle bundle;
+	bundle.add_byproduct(std::make_unique<pesto::byproduct::HeaderFile>("a.h"));
+	bundle.add_byproduct(std::make_unique<pesto::byproduct::SideSourceFile>("b.h"));
+	bundle.add_byproduct(std::make_unique<GuardedHeader>("c.h"));
+
+	const auto headers = bundle.byproducts_of<pesto::byproduct::HeaderFile>();
+	ASSERT_EQ(headers.size(), 2u);
+	EXPECT_EQ(headers[0]->path(), "a.h");
+	EXPECT_EQ(headers[1]->path(), "c.h");
+	EXPECT_EQ(bundle.byproducts_of<pesto::byproduct::SideSourceFile>().size(), 1u);
+	EXPECT_TRUE(bundle.byproducts_of<pesto::byproduct::OutputSourceFile>().empty());
+}
+
+TEST(ByProducts, TpzTilingRecordsTheHeadersItWrites) {
+	pesto::util::TemporaryDirectory dir;
+	pesto::Bundle bundle(std::make_unique<pesto::ir::OpenScopIR>(read_scop("jac.scop")));
+	bundle.metadata.set(pesto::metadata::FileInfo{dir.path() / "jac.c", dir.path() / "jac.pesto.c"});
+	pesto::pass::TpzTilingPass::Options options;
+	options.maxcut_source = pesto::pass::TpzTilingPass::MaxcutSource::kTrahrhe;
+	const pesto::Bundle result = pesto::pass::TpzTilingPass(options).apply(std::move(bundle));
+
+	EXPECT_TRUE(result.byproducts_of<pesto::byproduct::HeaderFile>().empty());
+	const auto side_files = result.byproducts_of<pesto::byproduct::SideSourceFile>();
+	ASSERT_EQ(side_files.size(), 2u);
+	for (const auto *file : side_files) {
+		EXPECT_TRUE(std::filesystem::exists(file->path())) << file->path();
+	}
+	EXPECT_EQ(side_files[0]->path().filename(), "jac.pesto.maxcut.h");
+	EXPECT_EQ(side_files[1]->path().filename(), "jac.pesto.trahrhe.n0.h");
 }
 
 TEST(PassReuse, ScheduledFallbackLeavesTheOptionsUnchanged) {

@@ -35,7 +35,10 @@ The complete program is [examples/fetchcontent/main.cpp](../examples/fetchconten
 - **`pesto::Bundle`** ([Bundle.hpp](../lib/include/pesto/Bundle.hpp)) is the program as it
   goes through the passes: one IR (`ir<T>()`, `ir_as<T>()`, `set_ir()`), metadata that passes
   use to talk to each other (`bundle.metadata.get<T>()`, `set<T>()`, `has<T>()`), and
-  by-products, the files a pass writes (`byproducts()`). It can be moved, not copied.
+  by-products, the files a pass writes (`byproducts()`, or `byproducts_of<T>()` for one kind:
+  `byproduct::HeaderFile`, the headers the output includes, `byproduct::SideSourceFile`, other
+  files written next to it, `byproduct::OutputSourceFile`, the generated code). It can be
+  moved, not copied.
 - **The IRs** (`pesto/ir/`): `OpenScopIR` owns an `osl_scop` (`kId` `"openscop"`; `scop()`
   reads it, `release()` takes it back), `ClastIR` owns a CLooG AST and the CLooG objects it came
   from (`kId` `"clast"`; strings a pass puts in the AST go through `keep_alive()`). Scheduling

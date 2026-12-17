@@ -33,6 +33,7 @@
 #include "maths/Vec2i.hpp"
 #include "ptile/ParamTilingCodegen.hpp"
 #include <pesto/PlutoWrapper.hpp>
+#include <pesto/byproduct/SideSourceFile.hpp>
 #include <pesto/ir/Isl2Scop.hpp>
 #include <pesto/ir/Scop2Isl.hpp>
 #include <pesto/metadata/FileInfo.hpp>
@@ -1854,7 +1855,9 @@ void TpzTilingRun::generate_trahrhe_headers(pesto::Bundle &bundle, isl_set *inne
 		throw std::runtime_error("Could not generate the trahrhe header " + header_path);
 	}
 
+	// Included after the maxcut comment, not at the top of the output: a side file, not a HeaderFile.
 	macro_data.non_processed_list.push_back("#include \"" + header_filename + "\"");
+	bundle.add_byproduct(std::make_unique<pesto::byproduct::SideSourceFile>(header_path));
 }
 
 std::string TpzTilingRun::generate_maxcut_header(pesto::Bundle &bundle, isl_set *inner_domain) {
@@ -1882,6 +1885,7 @@ std::string TpzTilingRun::generate_maxcut_header(pesto::Bundle &bundle, isl_set 
 		logger_->error("Could not generate the maxcut header {}", header_path);
 		throw std::runtime_error("Could not generate the maxcut header " + header_path);
 	}
+	bundle.add_byproduct(std::make_unique<pesto::byproduct::SideSourceFile>(header_path));
 	return header_filename;
 }
 
