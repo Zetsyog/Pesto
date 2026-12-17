@@ -136,12 +136,15 @@ a shared library, and runs it after Pluto. To make a pass part of pesto itself (
 ## Logging
 
 pesto logs through spdlog, on stderr. Each pass and the pass manager have their own logger
-(`pesto::log::get_logger("<name>")`).
+(`pesto::log::get_logger("<name>")`). These loggers are pesto's own: they are not in spdlog's
+registry, and pesto never changes spdlog's global level, so a program that uses spdlog itself
+keeps its loggers and settings.
 
 ```cpp
 #include <pesto/log/logging.hpp>
 
 pesto::log::set_level(spdlog::level::warn); // every pesto logger, existing or future
+pesto::log::set_sinks({my_sink});            // send pesto's messages to your own sinks
 ```
 
 ## Polyhedral libraries

@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
+#include <sstream>
 
 #include "Options.hpp"
 #include "pipeline/param_constraint_json.hpp"
@@ -29,6 +30,8 @@
 #include <osl/strings.h>
 #include <osl/util.h>
 
+#include <spdlog/sinks/ostream_sink.h>
+
 namespace {
 
 std::unique_ptr<pesto::Options> parse(std::vector<std::string> args) {
@@ -48,6 +51,39 @@ TEST(Logging, SetLevelAppliesToExistingAndFutureLoggers) {
 	}
 	pesto::log::set_level(spdlog::level::info);
 	EXPECT_EQ(pesto::log::get_logger("test/logging-level")->level(), spdlog::level::info);
+}
+
+TEST(Logging, LeavesTheEmbeddingProgramsLoggersAlone) {
+	// A host logger with the name of a pesto one.
+	auto host = std::make_shared<spdlog::logger>("source");
+	spdlog::register_logger(host);
+	const auto global_level = spdlog::get_level();
+
+	auto ours = pesto::log::get_logger("source");
+	pesto::log::set_level(spdlog::level::err);
+
+	EXPECT_NE(ours.get(), host.get());
+	EXPECT_EQ(spdlog::get("source").get(), host.get());
+	EXPECT_EQ(spdlog::get_level(), global_level);
+	EXPECT_NE(host->level(), spdlog::level::err);
+
+	pesto::log::set_level(spdlog::level::info);
+	spdlog::drop("source");
+}
+
+TEST(Logging, SetSinksRedirectsExistingAndFutureLoggers) {
+	const auto previous = pesto::log::sinks();
+	std::ostringstream out;
+	auto sink = std::make_shared<spdlog::sinks::ostream_sink_mt>(out);
+	sink->set_pattern("%n:%v");
+	pesto::log::set_sinks({sink});
+
+	pesto::log::get_logger("test/sinks-existing")->warn("one");
+	pesto::log::get_logger("test/sinks-future")->warn("two");
+	pesto::log::set_sinks(previous);
+
+	EXPECT_NE(out.str().find("test/sinks-existing:one"), std::string::npos) << out.str();
+	EXPECT_NE(out.str().find("test/sinks-future:two"), std::string::npos) << out.str();
 }
 
 TEST(Logging, SetPatternFormatsEveryLine) {
