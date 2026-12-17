@@ -33,6 +33,8 @@
 #include <pesto/ir/ClastIR.hpp>
 #include <pesto/ir/OpenScopIR.hpp>
 #include <pesto/metadata/FileInfo.hpp>
+
+#include "pass/side_file.hpp"
 #include <pesto/metadata/Macro.hpp>
 #include <pesto/metadata/VarDecl.hpp>
 #include <pesto/pass/CloogCodegenPass.hpp>
@@ -283,12 +285,6 @@ Bundle pesto::pass::ParamTilingRun::apply(Bundle &&bundle) {
 	auto *scop_ir = bundle.ir_as<pesto::ir::OpenScopIR>();
 	osl_scop_p scop = scop_ir->scop();
 
-	std::filesystem::path output_file("anonymous.c");
-	if (bundle.metadata.has<pesto::metadata::FileInfo>()) {
-		auto &file_info = bundle.metadata.get<pesto::metadata::FileInfo>();
-		output_file = file_info.output;
-	}
-
 	// The run works on a copy: the scheduled fallback below must not change the options.
 	this->tiling_types_ = options_.tiling_types;
 
@@ -437,17 +433,11 @@ Bundle pesto::pass::ParamTilingRun::apply(Bundle &&bundle) {
 	if (options_.should_gen_trahrhe) {
 		int domain_count = 0;
 
-		std::filesystem::path output_dir = ".";
-		std::string filename = "header.";
-		if (!output_file.stem().string().empty()) {
-			filename = output_file.stem().string() + ".";
-		}
-		if (output_file.has_parent_path()) {
-			output_dir = output_file.parent_path();
-		}
-
 		for (auto &pair : this->trahrhe_domain_list_) {
-			std::string header_filename = filename + "trahrhe." + std::to_string(domain_count) + ".h";
+			const std::string header_path =
+				pesto::pass::side_file_path(bundle, "trahrhe." + std::to_string(domain_count) + ".h", "param-tiling")
+					.string();
+			const std::string header_filename = std::filesystem::path(header_path).filename().string();
 
 			trahrhe_context_t *trahrhe_ctx = trahrhe_context_alloc();
 			trahrhe_context_use_dichotomy(trahrhe_ctx, options_.should_use_trahrhe_dichotomy);
@@ -458,12 +448,10 @@ Bundle pesto::pass::ParamTilingRun::apply(Bundle &&bundle) {
 
 			trahrhe_expr_list_t *trahrhe_expr_list = trahrhe_get_inverted_polynomials_expr(trahrhe_ctx);
 			if (trahrhe_expr_list == NULL) {
-				logger_->error("Could not compute trahrhe expr");
 				trahrhe_context_free(trahrhe_ctx);
-				continue;
+				throw std::runtime_error("Could not compute the trahrhe expressions of " + header_filename);
 			}
 
-			std::string header_path = (output_dir / header_filename).string();
 			logger_->debug("trahrhe header = {}", header_path.c_str());
 			logger_->debug("trahrhe level  = {}", pair.first);
 			logger_->debug("trahrhe domain = {}", pair.second.c_str());
@@ -475,31 +463,34 @@ Bundle pesto::pass::ParamTilingRun::apply(Bundle &&bundle) {
 			/* open a memory stream to capture trahrhe's output */
 			FILE *fp = open_memstream(&trahrhe_buf, &trahrhe_buflen);
 			if (fp == NULL) {
-				/* on error just free the memory and continue */
-				logger_->error("Error: Could not open memory stream for {}", header_filename.c_str());
 				trahrhe_expr_list_free(trahrhe_expr_list);
-				continue;
+				trahrhe_context_free(trahrhe_ctx);
+				throw std::runtime_error("Could not open a memory stream for " + header_filename);
 			}
 
-			if (trahrhe_generate_header(trahrhe_ctx, fp, trahrhe_expr_list) != 0) {
-				logger_->error("Error: Could not generate trahrhe header for {}", header_filename.c_str());
-				fclose(fp);
-				trahrhe_expr_list_free(trahrhe_expr_list);
-				continue;
-			}
-
+			const int rc = trahrhe_generate_header(trahrhe_ctx, fp, trahrhe_expr_list);
 			fclose(fp); /* flushes into trahrhe_buf */
+			const std::string header_text(trahrhe_buf, trahrhe_buflen);
+			free(trahrhe_buf);
+			if (rc != 0) {
+				trahrhe_expr_list_free(trahrhe_expr_list);
+				trahrhe_context_free(trahrhe_ctx);
+				throw std::runtime_error("Could not generate the trahrhe header " + header_filename);
+			}
 
 			std::ofstream ofs(header_path);
-			ofs << guard_trahrhe_header(std::string(trahrhe_buf, trahrhe_buflen));
+			ofs << guard_trahrhe_header(header_text);
 			ofs.close();
-			free(trahrhe_buf);
+			if (!ofs) {
+				trahrhe_expr_list_free(trahrhe_expr_list);
+				trahrhe_context_free(trahrhe_ctx);
+				throw std::runtime_error("Could not write the trahrhe header " + header_path);
+			}
 
 			logger_->info("Generated trahrhe header file: {}", header_filename.c_str());
 
 			bundle.add_byproduct(std::make_unique<pesto::byproduct::HeaderFile>(header_path));
 
-			// TODO: function to generate the header file name
 			domain_count++;
 
 			trahrhe_expr_list_free(trahrhe_expr_list);
@@ -508,16 +499,9 @@ Bundle pesto::pass::ParamTilingRun::apply(Bundle &&bundle) {
 	}
 	// Tile scheduling
 	if (this->get_tiling_type(0) == TilingType::kScheduled && this->get_tiling_type(1) == TilingType::kScheduled) {
-		std::filesystem::path output_dir = ".";
-		std::string filename = "anonymous";
-		if (!output_file.stem().string().empty()) {
-			filename = output_file.stem().string();
-		}
-		if (output_file.has_parent_path()) {
-			output_dir = output_file.parent_path();
-		}
-		std::string schedule_filename = filename + ".trahrhe.schedule.n" + std::to_string(0) + ".h";
-		std::filesystem::path schedule_file = output_dir / schedule_filename;
+		const std::filesystem::path schedule_file =
+			pesto::pass::side_file_path(bundle, "trahrhe.schedule.n0.h", "param-tiling");
+		const std::string schedule_filename = schedule_file.filename().string();
 
 		std::ofstream ofs(schedule_file);
 		ofs << this->schedule_header_;

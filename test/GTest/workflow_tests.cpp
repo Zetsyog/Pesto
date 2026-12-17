@@ -398,6 +398,28 @@ TEST(PassReuse, TpzTilingKeepsNoStateBetweenRuns) {
 	expect_reusable<pesto::pass::TpzTilingPass>(pesto::pass::TpzTilingPass::Options(), "jac.scop");
 }
 
+// A pass that writes headers needs the output path: it never falls back to the current directory.
+template <class Pass> void expect_headers_need_file_info(const typename Pass::Options &options, const char *scop_name) {
+	pesto::util::TemporaryDirectory dir;
+	const auto cwd = std::filesystem::current_path();
+	std::filesystem::current_path(dir.path());
+	Pass pass(options);
+	pesto::Bundle bundle(std::make_unique<pesto::ir::OpenScopIR>(read_scop(scop_name)));
+	EXPECT_THROW(pass.apply(std::move(bundle)), std::invalid_argument);
+	const bool wrote_something =
+		std::filesystem::directory_iterator(dir.path()) != std::filesystem::directory_iterator();
+	std::filesystem::current_path(cwd);
+	EXPECT_FALSE(wrote_something);
+}
+
+TEST(SideFiles, ParamTilingHeadersNeedFileInfo) {
+	expect_headers_need_file_info<pesto::pass::ParamTilingPass>(algebraic_tiling(), "tri.scop");
+}
+
+TEST(SideFiles, TpzTilingHeadersNeedFileInfo) {
+	expect_headers_need_file_info<pesto::pass::TpzTilingPass>(pesto::pass::TpzTilingPass::Options(), "jac.scop");
+}
+
 TEST(PassReuse, ScheduledFallbackLeavesTheOptionsUnchanged) {
 	using pesto::pass::ParamTilingPass;
 	auto options = algebraic_tiling();

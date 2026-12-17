@@ -36,6 +36,8 @@
 #include <pesto/ir/Isl2Scop.hpp>
 #include <pesto/ir/Scop2Isl.hpp>
 #include <pesto/metadata/FileInfo.hpp>
+
+#include "pass/side_file.hpp"
 #include <pesto/metadata/Macro.hpp>
 #include <pesto/metadata/VarDecl.hpp>
 #include <pesto/pass/CloogCodegenPass.hpp>
@@ -1821,74 +1823,43 @@ __isl_give isl_set *TpzTilingRun::compute_inner_domain(pesto::ir::ClastIR &clast
 
 void TpzTilingRun::generate_trahrhe_headers(pesto::Bundle &bundle, isl_set *inner_domain) {
 	auto &macro_data = bundle.metadata.get<pesto::metadata::Macro>();
-
-	std::filesystem::path output_dir = ".";
-	std::string filename = "header.";
-
-	if (bundle.metadata.has<pesto::metadata::FileInfo>()) {
-		auto &fileinfo = bundle.metadata.get<pesto::metadata::FileInfo>();
-		filename = fileinfo.output.stem().string() + ".";
-		if (fileinfo.output.has_parent_path()) {
-			output_dir = fileinfo.output.parent_path();
-		}
-	}
-
-	std::string header_filename = filename + "trahrhe.n" + std::to_string(0) + ".h";
+	const std::string header_path = pesto::pass::side_file_path(bundle, "trahrhe.n0.h", "isl-tpz-tiling").string();
+	const std::string header_filename = std::filesystem::path(header_path).filename().string();
 
 	trahrhe_context_t *trahrhe_ctx = trahrhe_context_alloc();
 	trahrhe_context_use_dichotomy(trahrhe_ctx, true);
 	trahrhe_context_set_verbosity(trahrhe_ctx, TRAHRHE_VERBOSITY_INFO);
-
 	trahrhe_context_set_input_domain(trahrhe_ctx, isl_set_copy(inner_domain));
 	trahrhe_context_set_tile_level(trahrhe_ctx, 2);
 
 	trahrhe_expr_list_t *trahrhe_expr_list = trahrhe_get_inverted_polynomials_expr(trahrhe_ctx);
-
 	if (trahrhe_expr_list == NULL) {
-		logger_->error("Error: Could not compute trahrhe expr");
 		trahrhe_context_free(trahrhe_ctx);
-		return;
+		throw std::runtime_error("Could not compute the trahrhe expressions of " + header_filename);
 	}
 
-	std::string header_path = (output_dir / header_filename).string();
 	FILE *fp = fopen(header_path.c_str(), "w");
 	if (fp == NULL) {
-		logger_->error("Error: Could not open file {}", header_filename.c_str());
 		trahrhe_expr_list_free(trahrhe_expr_list);
 		trahrhe_context_free(trahrhe_ctx);
-		return;
+		throw std::runtime_error("Could not open the trahrhe header " + header_path);
 	}
-
-	logger_->info("Generating trahrhe header: {}", header_filename.c_str());
-
-	if (trahrhe_generate_header(trahrhe_ctx, fp, trahrhe_expr_list) != 0) {
-		logger_->error("Error: Could not generate trahrhe header");
-		trahrhe_expr_list_free(trahrhe_expr_list);
-		trahrhe_context_free(trahrhe_ctx);
-		fclose(fp);
-		return;
-	}
-
-	fclose(fp);
-
-	macro_data.non_processed_list.push_back("#include \"" + header_filename + "\"");
-
+	logger_->info("Generating trahrhe header: {}", header_filename);
+	int rc = trahrhe_generate_header(trahrhe_ctx, fp, trahrhe_expr_list);
+	if (fclose(fp) != 0)
+		rc = -1;
 	trahrhe_expr_list_free(trahrhe_expr_list);
 	trahrhe_context_free(trahrhe_ctx);
+	if (rc != 0) {
+		throw std::runtime_error("Could not generate the trahrhe header " + header_path);
+	}
+
+	macro_data.non_processed_list.push_back("#include \"" + header_filename + "\"");
 }
 
 std::string TpzTilingRun::generate_maxcut_header(pesto::Bundle &bundle, isl_set *inner_domain) {
-	std::filesystem::path output_dir = ".";
-	std::string filename = "header.";
-	if (bundle.metadata.has<pesto::metadata::FileInfo>()) {
-		auto &fileinfo = bundle.metadata.get<pesto::metadata::FileInfo>();
-		filename = fileinfo.output.stem().string() + ".";
-		if (fileinfo.output.has_parent_path()) {
-			output_dir = fileinfo.output.parent_path();
-		}
-	}
-	const std::string header_filename = filename + "maxcut.h";
-	const std::string header_path = (output_dir / header_filename).string();
+	const std::string header_path = pesto::pass::side_file_path(bundle, "maxcut.h", "isl-tpz-tiling").string();
+	const std::string header_filename = std::filesystem::path(header_path).filename().string();
 
 	// Slices along dim 0 (the band dimension), windows along dim 1 (the gap one),
 	// as in gen_maxcut.py.

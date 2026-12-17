@@ -16,6 +16,9 @@
 
 #include <osl/osl.h>
 
+#include <stdexcept>
+#include <string>
+
 #include <pesto/ir/Scop2Isl.hpp>
 
 using pesto::ir::Scop2Isl;
@@ -52,8 +55,7 @@ static int osl_relation_get_row_id_for_nth_dimension(osl_relation_p relation, in
 		return OSL_UNDEFINED;
 
 	if ((relation->nb_rows < ndim) || (0 > ndim)) {
-		fprintf(stderr, "error: dimension out of bounds");
-		exit(1);
+		throw std::invalid_argument("Scop2Isl: dimension " + std::to_string(ndim) + " out of bounds");
 	}
 
 	nb_ndims_found = 0;
@@ -64,12 +66,10 @@ static int osl_relation_get_row_id_for_nth_dimension(osl_relation_p relation, in
 		}
 	}
 	if (nb_ndims_found == 0) {
-		fprintf(stderr, "error: dimension %d not found\n", ndim);
-		exit(1);
+		throw std::invalid_argument("Scop2Isl: dimension " + std::to_string(ndim) + " not found");
 	}
 	if (nb_ndims_found > 1) {
-		fprintf(stderr, "error: dimension occurs multiple times\n");
-		exit(1);
+		throw std::invalid_argument("Scop2Isl: dimension " + std::to_string(ndim) + " occurs multiple times");
 	}
 
 	return row_id;

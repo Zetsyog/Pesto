@@ -15,8 +15,6 @@ namespace pesto::byproduct {
 
 class HeaderFile : public IByProduct {
   public:
-	bool should_run_preprocessor;
-
 	HeaderFile(std::filesystem::path path);
 	virtual ~HeaderFile() = default;
 	virtual std::filesystem::path path() const;

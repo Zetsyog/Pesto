@@ -15,8 +15,6 @@ namespace pesto::byproduct {
 
 class OutputSourceFile : public IByProduct {
   public:
-	bool should_run_preprocessor;
-
 	OutputSourceFile(std::filesystem::path path);
 	virtual ~OutputSourceFile() = default;
 	virtual std::filesystem::path path() const;

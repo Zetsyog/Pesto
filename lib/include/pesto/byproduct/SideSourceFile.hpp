@@ -15,8 +15,6 @@ namespace pesto::byproduct {
 
 class SideSourceFile : public IByProduct {
   public:
-	bool should_run_preprocessor;
-
 	SideSourceFile(std::filesystem::path path);
 	virtual ~SideSourceFile() = default;
 	virtual std::filesystem::path path() const;
