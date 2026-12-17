@@ -116,6 +116,10 @@ Options of the clast generation run before tiling, see
 (`optFirstLevel: -1`, `optLastLevel: 1`, `codegenContext: 0`), so only the options
 to change need to be given.
 
+`optFirstLevel` must stay `-1`: CLooG separation duplicates the point loops, the
+pass would tile only one copy, and the code would be wrong. A value `>= 0`, or a
+per-statement list with one, is rejected with an error.
+
 `codegenContext` used to be hardcoded to "every parameter `>= 10`". It now
 defaults to `>= 0`. For the old behaviour, set
 `"clast": {"codegenContext": 10}`.

@@ -10,6 +10,8 @@
 #include "pipeline/PassManagerBuilder.hpp"
 #include <pesto/pass/TpzTilingPass.hpp>
 
+#include <stdexcept>
+
 using namespace pesto::pipeline;
 
 TpzTilingPB::TpzTilingPB() {
@@ -64,5 +66,9 @@ std::unique_ptr<pesto::pass::IPass> TpzTilingPB::build(PassManagerBuilder &build
 		}
 	}
 
-	return std::make_unique<TpzTilingPass>(std::move(options));
+	try {
+		return std::make_unique<TpzTilingPass>(std::move(options));
+	} catch (const std::invalid_argument &e) {
+		config_error(get_id(), e.what());
+	}
 }

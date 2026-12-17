@@ -570,6 +570,20 @@ TEST(ByProducts, TpzTilingRecordsTheHeadersItWrites) {
 	EXPECT_EQ(side_files[1]->path().filename(), "jac.pesto.trahrhe.n0.h");
 }
 
+TEST(TpzTiling, RejectsCloogSeparation) {
+	using pesto::pass::TpzTilingPass;
+	TpzTilingPass::Options options;
+	EXPECT_NO_THROW(TpzTilingPass{options});
+	options.gen_clast.stmt_opt_first_levels = {-1, -1};
+	EXPECT_NO_THROW(TpzTilingPass{options});
+
+	options.gen_clast.stmt_opt_first_levels = {-1, 0};
+	EXPECT_THROW(TpzTilingPass{options}, std::invalid_argument);
+	options.gen_clast.stmt_opt_first_levels.clear();
+	options.gen_clast.opt_first_level = 2;
+	EXPECT_THROW(TpzTilingPass{options}, std::invalid_argument);
+}
+
 TEST(PassReuse, ScheduledFallbackLeavesTheOptionsUnchanged) {
 	using pesto::pass::ParamTilingPass;
 	auto options = algebraic_tiling();

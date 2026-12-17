@@ -126,6 +126,10 @@ class Workflow:
             ({"passes": [{"uuid": "param-tiling", "pluto": {}}]}, "'pluto'"),
             ({"passes": [{"uuid": "param-tiling", "volumeCheck": {"level": "1"}}]}, "'volumeCheck.level'"),
             ({"passes": [{"uuid": "isl-tpz-tiling", "slope": 1}]}, "'slope'"),
+            # CLooG separation gives wrong trapezoidal tiles (#18).
+            ({"passes": [{"uuid": "isl-tpz-tiling", "clast": {"optFirstLevel": 2}}]}, "'clast.optFirstLevel'"),
+            ({"passes": [{"uuid": "isl-tpz-tiling", "clast": {"optFirstLevel": [-1, 0]}}]},
+             "'clast.optFirstLevel'"),
             ({"passes": [{"uuid": "codegen-cloog", "optFirstLvl": 1}]}, "'optFirstLvl'"),
             ({"passes": [{"uuid": "skew"}]}, "'transform'"),
             ({"passes": [{"uuid": "clast-custom-vec-pragma", "pragma": 1}]}, "'pragma'"),

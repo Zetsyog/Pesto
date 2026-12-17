@@ -133,7 +133,19 @@ using pesto::pass::TpzTilingRun;
 
 TpzTilingPass::TpzTilingPass() : TpzTilingPass(Options()) {}
 
-TpzTilingPass::TpzTilingPass(Options options) : IPass("tpz-tiling"), options_(std::move(options)) {}
+TpzTilingPass::TpzTilingPass(Options options) : IPass("tpz-tiling"), options_(std::move(options)) {
+	// CLooG separation (an optFirstLevel >= 0) copies the point loops; the pass tiles only one copy, and
+	// the generated code is wrong (#18).
+	const auto &clast = options_.gen_clast;
+	const bool is_separating = clast.stmt_opt_first_levels.empty()
+								   ? clast.opt_first_level >= 0
+								   : std::any_of(clast.stmt_opt_first_levels.begin(), clast.stmt_opt_first_levels.end(),
+												 [](int level) { return level >= 0; });
+	if (is_separating) {
+		throw std::invalid_argument("option 'clast.optFirstLevel' must be -1: trapezoidal tiling does not support "
+									"CLooG separation, which would give wrong code");
+	}
+}
 
 TpzTilingPass::~TpzTilingPass() = default;
 

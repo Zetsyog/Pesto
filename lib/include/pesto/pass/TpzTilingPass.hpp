@@ -50,11 +50,15 @@ class TpzTilingPass : public IPass {
 		ReductionExtent reduction_extent = ReductionExtent::kAuto;
 		/** "maxcut". */
 		MaxcutSource maxcut_source = MaxcutSource::kScript;
-		/** "clast": clast generation before tiling. */
+		/**
+		 * "clast": clast generation before tiling. optFirstLevel must stay -1 (every statement's, when
+		 * given per statement): the pass does not support CLooG separation.
+		 */
 		GenClastPass::Options gen_clast = GenClastPass::Options::for_tiling();
 	};
 
 	TpzTilingPass();
+	/** Throws std::invalid_argument when gen_clast asks for CLooG separation (optFirstLevel >= 0). */
 	explicit TpzTilingPass(Options options);
 	~TpzTilingPass() override;
 
