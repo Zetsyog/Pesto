@@ -329,8 +329,8 @@ Bundle pesto::pass::ParamTilingRun::apply(Bundle &&bundle) {
 	auto *clast_ir = bundle.ir_as<pesto::ir::ClastIR>();
 	this->clast_ir_ = clast_ir;
 
-	CloogProgram *cloog_program = clast_ir->get_cloog_program();
-	CloogOptions *cloog_options = clast_ir->get_cloog_options();
+	CloogProgram *cloog_program = clast_ir->cloog_program();
+	CloogOptions *cloog_options = clast_ir->cloog_options();
 	struct clast_root *root = (struct clast_root *)clast_ir->root();
 
 	this->statements_.clear();
@@ -422,12 +422,12 @@ Bundle pesto::pass::ParamTilingRun::apply(Bundle &&bundle) {
 		}
 	}
 	for (int i = 0; i <= max_trahrhe_tile_level; i++) {
-		macro_data.non_processed_list.push_back("#ifndef DIV" + std::to_string(i) +
-												"\n"
-												"#define DIV" +
-												std::to_string(i) +
-												" 8\n"
-												"#endif");
+		macro_data.verbatim.push_back("#ifndef DIV" + std::to_string(i) +
+									  "\n"
+									  "#define DIV" +
+									  std::to_string(i) +
+									  " 8\n"
+									  "#endif");
 	}
 
 	if (options_.should_gen_trahrhe) {

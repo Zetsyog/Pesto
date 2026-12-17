@@ -7,8 +7,8 @@
 
 #pragma once
 
+#include <cstddef>
 #include <memory>
-
 #include <vector>
 
 #include <spdlog/spdlog.h>
@@ -23,7 +23,7 @@ namespace pesto {
 class PassManager {
   public:
 	PassManager();
-	virtual ~PassManager();
+	~PassManager();
 
 	PassManager(PassManager &&) noexcept = default;
 	PassManager &operator=(PassManager &&) noexcept = default;
@@ -42,6 +42,14 @@ class PassManager {
 	 * output_ir() is known and not one of `pass`'s input_irs().
 	 */
 	void add_pass(std::unique_ptr<pesto::pass::IPass> pass);
+
+	/** The number of passes. */
+	std::size_t size() const {
+		return pass_list_.size();
+	}
+	bool empty() const {
+		return pass_list_.empty();
+	}
 
   private:
 	std::shared_ptr<spdlog::logger> logger_;

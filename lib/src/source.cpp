@@ -66,7 +66,7 @@ void write_preprocessor_input_file(const Bundle &bundle, const std::filesystem::
 	/* write macros that must be preprocessed */
 	/* ususally statements macros */
 	const auto &macro = metadata_or_empty<metadata::Macro>(bundle);
-	for (auto &macro_line : macro.preprocessed_list) {
+	for (auto &macro_line : macro.to_preprocess) {
 		out << macro_line << std::endl;
 	}
 
@@ -142,7 +142,7 @@ void sandwich_code(const std::filesystem::path &input, const std::filesystem::pa
 
 	/* write macros that are not preprocessed */
 	const auto &macro = metadata_or_empty<metadata::Macro>(bundle);
-	for (auto &macro_line : macro.non_processed_list) {
+	for (auto &macro_line : macro.verbatim) {
 		output_file << macro_line << std::endl;
 	}
 
@@ -253,7 +253,7 @@ void emit_source(const Bundle &bundle, const EmitOptions &options) {
 	garbage_files.insert(processing_file);
 
 	const auto &macro = metadata_or_empty<metadata::Macro>(bundle);
-	if (!macro.preprocessed_list.empty()) {
+	if (!macro.to_preprocess.empty()) {
 		std::filesystem::path pp_file_input =
 			processing_file.parent_path() / (processing_file.stem().string() + ".in.c");
 		logger()->info("Writing preprocessor input file '{}'", pp_file_input.string());

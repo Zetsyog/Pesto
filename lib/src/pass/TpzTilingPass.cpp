@@ -632,12 +632,12 @@ void TpzTilingRun::tile_clast_for(Bundle &bundle, struct clast_for *loop, pesto:
 	logger_->debug("Trahrhe header generation done.");
 
 	for (std::size_t i = 0; i < clast_tiling_pairs.size(); ++i) {
-		macro_data.non_processed_list.push_back("#ifndef DIV" + std::to_string(i) +
-												"\n"
-												"#define DIV" +
-												std::to_string(i) +
-												" 8\n"
-												"#endif");
+		macro_data.verbatim.push_back("#ifndef DIV" + std::to_string(i) +
+									  "\n"
+									  "#define DIV" +
+									  std::to_string(i) +
+									  " 8\n"
+									  "#endif");
 	}
 
 	isl_set_free(inner_domain);
@@ -781,7 +781,7 @@ void TpzTilingRun::insert_outer_for_loop(Bundle &bundle, std::vector<ptile::Clas
 	auto *clast_ir = bundle.ir_as<pesto::ir::ClastIR>();
 
 	struct clast_root *root = (struct clast_root *)clast_ir->root();
-	CloogOptions *cloog_options = clast_ir->get_cloog_options();
+	CloogOptions *cloog_options = clast_ir->cloog_options();
 	auto &var_decl = bundle.metadata.get<pesto::metadata::VarDecl>();
 	struct clast_for *outermost_for = clast_tiling_pairs[0].inner_for;
 
@@ -987,7 +987,7 @@ void TpzTilingRun::codegen(Bundle &bundle, std::vector<pesto::ptile::ClastTiling
 	auto &macro_data = bundle.metadata.get<pesto::metadata::Macro>();
 	auto &var_decl_data = bundle.metadata.get<pesto::metadata::VarDecl>();
 
-	macro_data.non_processed_list.push_back("#include <omp.h>");
+	macro_data.verbatim.push_back("#include <omp.h>");
 
 	// The gap loop can have a stride (2 for diamond tiling), and max_cut_volume
 	// expects the band height in index values, not in effective iterations.
@@ -1000,9 +1000,9 @@ void TpzTilingRun::codegen(Bundle &bundle, std::vector<pesto::ptile::ClastTiling
 
 	if (options_.maxcut_source == MaxcutSource::kTrahrhe) {
 		const std::string maxcut_header = this->generate_maxcut_header(bundle, inner_domain);
-		macro_data.non_processed_list.push_back("#include \"" + maxcut_header + "\"");
+		macro_data.verbatim.push_back("#include \"" + maxcut_header + "\"");
 	} else {
-		macro_data.non_processed_list.push_back("#include \"maxcut.h\"");
+		macro_data.verbatim.push_back("#include \"maxcut.h\"");
 
 		isl_printer *dp = isl_printer_to_str(this->ctx_);
 		// pour le commentaire gen_maxcut : domaine sans nom de tuple
@@ -1064,7 +1064,7 @@ void TpzTilingRun::codegen(Bundle &bundle, std::vector<pesto::ptile::ClastTiling
 								 "      --out maxcut.h\n"
 								 " * The --f1 above is min(x1) on this domain; it changes with the domain.\n"
 								 " */";
-		macro_data.non_processed_list.push_back(maxcut_cmd);
+		macro_data.verbatim.push_back(maxcut_cmd);
 	}
 
 	// add var for front iterator
@@ -1469,7 +1469,7 @@ void TpzTilingRun::codegen(Bundle &bundle, std::vector<pesto::ptile::ClastTiling
 __isl_give isl_set *TpzTilingRun::compute_inner_domain(pesto::ir::ClastIR &clast_ir,
 													   std::vector<ptile::ClastTilingPair> &clast_tiling_pairs) {
 
-	CloogProgram *cloog_program = clast_ir.get_cloog_program();
+	CloogProgram *cloog_program = clast_ir.cloog_program();
 	struct clast_for *root_for = clast_tiling_pairs[0].inner_for;
 	int nstmts = 0;
 	clast_user_stmt **user_stmts = pesto_clast_get_user_stmt_list(&(root_for->stmt), &nstmts);
@@ -1856,7 +1856,7 @@ void TpzTilingRun::generate_trahrhe_headers(pesto::Bundle &bundle, isl_set *inne
 	}
 
 	// Included after the maxcut comment, not at the top of the output: a side file, not a HeaderFile.
-	macro_data.non_processed_list.push_back("#include \"" + header_filename + "\"");
+	macro_data.verbatim.push_back("#include \"" + header_filename + "\"");
 	bundle.add_byproduct(std::make_unique<pesto::byproduct::SideSourceFile>(header_path));
 }
 
@@ -2422,7 +2422,7 @@ std::pair<std::string, std::string> TpzTilingRun::compute_inner_min_max_str(__is
 }
 
 std::string TpzTilingRun::tail_point_expr(pesto::ir::ClastIR &clast_ir, struct clast_stmt *tail, const char *gap_it) {
-	CloogProgram *cloog_program = clast_ir.get_cloog_program();
+	CloogProgram *cloog_program = clast_ir.cloog_program();
 
 	// Only this statement, not its following siblings.
 	struct clast_stmt *next = tail->next;

@@ -180,20 +180,20 @@ Bundle GenClastPass::apply(Bundle &&bundle) {
 	// CLooG prints its INFO lines itself: silence them along with pesto's own.
 	cloog_options->quiet = this->logger_->should_log(spdlog::level::info) ? 0 : 1;
 
-	unsigned int stmts_nb = osl_statement_number(scop->statement);
+	unsigned int statement_count = osl_statement_number(scop->statement);
 
 	// Sanity checks for statement-wise optimization levels
 	if (options_.stmt_opt_first_levels.size() > 0) {
-		if (options_.stmt_opt_last_levels.size() != stmts_nb) {
+		if (options_.stmt_opt_last_levels.size() != statement_count) {
 			logger_->error(
 				"stmtLastOptLevel size must be equal to the number of statements in the scop. Found {}, expected {}.",
-				options_.stmt_opt_last_levels.size(), stmts_nb);
+				options_.stmt_opt_last_levels.size(), statement_count);
 			throw std::invalid_argument("stmtLastOptLevel size must be equal to the number of statements in the scop.");
 		}
-		if (options_.stmt_opt_first_levels.size() != stmts_nb) {
+		if (options_.stmt_opt_first_levels.size() != statement_count) {
 			logger_->error(
 				"stmtFirstOptLevel size must be equal to the number of statements in the scop. Found {}, expected {}.",
-				options_.stmt_opt_first_levels.size(), stmts_nb);
+				options_.stmt_opt_first_levels.size(), statement_count);
 			throw std::invalid_argument("stmtFirstOptLevel size must be equal to the number of statements in the scop");
 		}
 		if (options_.stmt_opt_first_levels.size() != options_.stmt_opt_last_levels.size()) {
@@ -201,10 +201,10 @@ Bundle GenClastPass::apply(Bundle &&bundle) {
 						   options_.stmt_opt_first_levels.size(), options_.stmt_opt_last_levels.size());
 			throw std::invalid_argument("stmtFirstOptLevel and stmtLastOptLevel must have the same size");
 		}
-		if (options_.stmt_opt_first_levels.size() != stmts_nb) {
+		if (options_.stmt_opt_first_levels.size() != statement_count) {
 			logger_->error("stmtFirstOptLevel and stmtLastOptLevel size must be equal to the number of statements in "
 						   "the scop. Found {}, expected {}.",
-						   options_.stmt_opt_first_levels.size(), stmts_nb);
+						   options_.stmt_opt_first_levels.size(), statement_count);
 			throw std::invalid_argument(
 				"stmtFirstOptLevel and stmtLastOptLevel size must be equal to the number of statements in the scop");
 		}
@@ -256,7 +256,7 @@ Bundle GenClastPass::apply(Bundle &&bundle) {
 	struct clast_stmt *root = cloog_clast_create(program, cloog_options);
 	pesto_clast_annotate_loops(scop, root);
 
-	auto clast_ir = std::make_unique<ir::ClastIR>(cloog_state, cloog_options, program, root, stmts_nb);
+	auto clast_ir = std::make_unique<ir::ClastIR>(cloog_state, cloog_options, program, root, statement_count);
 	bundle.set_ir(std::move(clast_ir));
 	return std::move(bundle);
 }

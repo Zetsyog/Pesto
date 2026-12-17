@@ -11,14 +11,19 @@
 #include <stdexcept>
 #include <string>
 #include <typeindex>
+#include <typeinfo>
 #include <unordered_map>
+#include <utility>
 
 namespace pesto {
 
+/**
+ * Values of any type, at most one per type: the metadata of a Bundle (`bundle.metadata`), through
+ * which passes hand information to the passes after them.
+ */
 class MetadataContainer {
   public:
-	// Returns a reference to the stored instance of type T.
-	// Default-constructs it if not already present.
+	/** The stored T, default-constructed and stored first when there is none. */
 	template <typename T> T &get() {
 		const std::type_index key{typeid(T)};
 		auto it = store_.find(key);
@@ -29,34 +34,45 @@ class MetadataContainer {
 		return std::any_cast<T &>(it->second);
 	}
 
-	// Returns a const reference; throws if type is not present.
+	/** The stored T. Throws std::out_of_range when there is none. */
 	template <typename T> const T &get() const {
-		const std::type_index key{typeid(T)};
-		auto it = store_.find(key);
-		if (it == store_.end()) {
+		const T *value = find<T>();
+		if (value == nullptr) {
 			throw std::out_of_range{std::string{"MetadataContainer: type not found: "} + typeid(T).name()};
 		}
-		return std::any_cast<const T &>(it->second);
+		return *value;
 	}
 
-	// Explicitly store a value (replaces any existing entry of that type).
+	/** The stored T, or null when there is none. Never stores anything. */
+	template <typename T> T *find() {
+		auto it = store_.find(std::type_index{typeid(T)});
+		return it == store_.end() ? nullptr : std::any_cast<T>(&it->second);
+	}
+	template <typename T> const T *find() const {
+		auto it = store_.find(std::type_index{typeid(T)});
+		return it == store_.end() ? nullptr : std::any_cast<T>(&it->second);
+	}
+
+	/** Stores `value`, replacing the T stored before, if any. */
 	template <typename T> void set(T value) {
 		store_.insert_or_assign(std::type_index{typeid(T)}, std::move(value));
 	}
 
-	// Returns true if an instance of T is stored.
+	/** Whether a T is stored. */
 	template <typename T> bool has() const {
 		return store_.count(std::type_index{typeid(T)}) > 0;
 	}
 
-	// Removes the entry for type T. Returns true if something was actually removed.
+	/** Removes the stored T. Returns whether there was one. */
 	template <typename T> bool erase() {
 		return store_.erase(std::type_index{typeid(T)}) > 0;
 	}
 
+	/** Removes every value. */
 	void clear() {
 		store_.clear();
 	}
+	/** The number of stored values. */
 	std::size_t size() const {
 		return store_.size();
 	}

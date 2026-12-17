@@ -32,12 +32,12 @@ class ClastIR : public IR {
 
 	/** Takes ownership of every argument. */
 	ClastIR(CloogState *cloog_state, CloogOptions *cloog_options, CloogProgram *cloog_program, struct clast_stmt *root,
-			unsigned int stmts_nb)
+			unsigned int statement_count)
 		: cloog_state_(cloog_state)
 		, cloog_options_(cloog_options)
 		, cloog_program_(cloog_program)
 		, root_(root)
-		, stmts_nb_(stmts_nb) {}
+		, statement_count_(statement_count) {}
 	~ClastIR() override;
 
 	ClastIR(const ClastIR &) = delete;
@@ -47,13 +47,14 @@ class ClastIR : public IR {
 		return kId;
 	}
 
-	CloogState *get_cloog_state() const {
+	/** The CLooG objects the clast was generated with, still owned by this IR. */
+	CloogState *cloog_state() const {
 		return cloog_state_;
 	}
-	CloogOptions *get_cloog_options() const {
+	CloogOptions *cloog_options() const {
 		return cloog_options_;
 	}
-	CloogProgram *get_cloog_program() const {
+	CloogProgram *cloog_program() const {
 		return cloog_program_;
 	}
 	/** The root of the clast. */
@@ -61,8 +62,9 @@ class ClastIR : public IR {
 		return root_;
 	}
 
-	unsigned int get_stmts_nb() const {
-		return stmts_nb_;
+	/** The number of statements of the scop the clast was generated from. */
+	unsigned int statement_count() const {
+		return statement_count_;
 	}
 
 	/**
@@ -81,7 +83,7 @@ class ClastIR : public IR {
 
 	struct clast_stmt *root_;
 
-	unsigned int stmts_nb_;
+	unsigned int statement_count_;
 
 	std::vector<std::unique_ptr<std::string>> kept_alive_;
 };

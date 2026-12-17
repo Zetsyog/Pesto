@@ -159,8 +159,30 @@ TEST(PassManager, RejectsIncompatibleIRBeforeApplyingPass) {
 	bool was_called = false;
 	pesto::PassManager pm;
 	pm.add_pass(std::make_unique<RecordingPass>(was_called, "different-ir"));
-	EXPECT_THROW(pm.run(pesto::Bundle(std::make_unique<TestIR>())), std::runtime_error);
+	EXPECT_EQ(pm.size(), 1u);
+	try {
+		pm.run(pesto::Bundle(std::make_unique<TestIR>()));
+		ADD_FAILURE() << "no exception";
+	} catch (const std::runtime_error &e) {
+		// The message names the pass and the IR: a library caller may not see the logs.
+		EXPECT_NE(std::string(e.what()).find("'recording'"), std::string::npos) << e.what();
+		EXPECT_NE(std::string(e.what()).find("'test-ir'"), std::string::npos) << e.what();
+	}
 	EXPECT_FALSE(was_called);
+}
+
+TEST(MetadataContainer, FindNeverStores) {
+	pesto::MetadataContainer metadata;
+	EXPECT_EQ(metadata.find<int>(), nullptr);
+	EXPECT_FALSE(metadata.has<int>());
+	metadata.set(3);
+	ASSERT_NE(metadata.find<int>(), nullptr);
+	EXPECT_EQ(*metadata.find<int>(), 3);
+	const auto &read_only = metadata;
+	EXPECT_EQ(read_only.get<int>(), 3);
+	EXPECT_THROW(read_only.get<double>(), std::out_of_range);
+	EXPECT_EQ(metadata.get<double>(), 0.0); // the non-const get() stores a default
+	EXPECT_EQ(metadata.size(), 2u);
 }
 
 TEST(PassManager, RunsCompatiblePass) {
@@ -427,7 +449,7 @@ std::string apply_and_print(pesto::pass::IPass &pass, const std::string &scop_na
 	char *text = nullptr;
 	size_t size = 0;
 	FILE *stream = open_memstream(&text, &size);
-	clast_pprint(stream, clast.root(), 0, clast.get_cloog_options());
+	clast_pprint(stream, clast.root(), 0, clast.cloog_options());
 	fclose(stream);
 	std::string printed(text, size);
 	free(text);

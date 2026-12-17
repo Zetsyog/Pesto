@@ -55,8 +55,8 @@ Bundle CloogCodegenPass::apply(Bundle &&bundle) {
 	}
 
 	auto &clast_ir = bundle.ir<pesto::ir::ClastIR>();
-	CloogProgram *program = clast_ir.get_cloog_program();
-	CloogOptions *options = clast_ir.get_cloog_options();
+	CloogProgram *program = clast_ir.cloog_program();
+	CloogOptions *options = clast_ir.cloog_options();
 	struct clast_stmt *root = clast_ir.root();
 	if (!program || !program->names || !options || !root) {
 		throw std::runtime_error("CloogCodegenPass: incomplete Cloog AST");
