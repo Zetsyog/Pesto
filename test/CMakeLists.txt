@@ -10,6 +10,8 @@ set(PESTO_TEST_HARNESS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/harness")
 
 # unit tests (Google Test)
 add_subdirectory(GTest)
+# every installed header compiles on its own
+add_subdirectory(headers)
 add_subdirectory(regression)
 
 # Fast correctness checks, independent of the external benchmark suites.
