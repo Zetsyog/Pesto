@@ -7,6 +7,11 @@
 
 #pragma once
 
+/*
+ * Not stable: these helpers are the internals of pesto's tiling passes. They are installed for
+ * passes written outside pesto, but may change or go in any release (doc/stability.md).
+ */
+
 #include <cloog/cloog.h>
 #include <isl/set.h>
 #include <osl/osl.h>

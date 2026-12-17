@@ -13,21 +13,128 @@
 #include <pesto/PlutoWrapper.hpp>
 
 #include <algorithm>
-#include <iostream>
+#include <cstdlib>
+#include <memory>
 #include <stdexcept>
+#include <utility>
 
-using namespace pesto;
+using pesto::PlutoWrapper;
 
-PlutoWrapper::PlutoWrapper() {
-	this->context_ = pluto_context_alloc();
-	this->set_tile_sizes({32, 32, 32});
+namespace {
+
+template <class T, class Field> void set_if(const std::optional<T> &value, Field &field) {
+	if (value) {
+		field = static_cast<Field>(*value);
+	}
 }
 
-PlutoWrapper::~PlutoWrapper() {
-	pluto_context_free(context_);
+FusionType to_pluto(pesto::PlutoWrapper::FusePolicy fuse) {
+	using FusePolicy = pesto::PlutoWrapper::FusePolicy;
+	switch (fuse) {
+	case FusePolicy::kNone:
+		return kNoFuse;
+	case FusePolicy::kMaximal:
+		return kMaximalFuse;
+	case FusePolicy::kSmart:
+		return kSmartFuse;
+	case FusePolicy::kTyped:
+		return kTypedFuse;
+	case FusePolicy::kHybrid:
+		return kHybridFuse;
+	}
+	throw std::invalid_argument("PlutoWrapper: unknown fuse policy");
 }
 
-void PlutoWrapper::run(osl_scop_p scop) {
+void set_tile_sizes(PlutoOptions &p, const std::vector<int> &sizes) {
+	free(p.tile_sizes);
+	p.tile_sizes_len = static_cast<int>(sizes.size());
+	p.tile_sizes = static_cast<int *>(malloc(sizes.size() * sizeof(int)));
+	std::copy(sizes.begin(), sizes.end(), p.tile_sizes);
+}
+
+void configure(PlutoOptions &p, const pesto::PlutoWrapper::Options &o) {
+	p.silent = o.is_silent;
+	p.quiet = o.is_silent;
+	p.debug = o.is_debug;
+	p.moredebug = o.is_debug;
+	p.identity = o.should_use_identity;
+	p.isldep = o.should_use_isl_dep;
+	p.tile = o.should_tile;
+	p.diamondtile = o.should_diamond_tile;
+	p.parallel = o.should_parallelize;
+	p.prevector = o.should_prevector;
+	p.unrolljam = o.should_unroll_jam;
+	set_tile_sizes(p, o.tile_sizes);
+
+	if (o.fuse) {
+		p.fuse = to_pluto(*o.fuse);
+	}
+	set_if(o.should_optimize_intra_tile, p.intratileopt);
+	set_if(o.should_use_per_cc_objective, p.per_cc_obj);
+	set_if(o.should_schedule_dynamically, p.dynschedule);
+	set_if(o.should_use_old_dynschedule_graph, p.dynschedule_graph_old);
+	set_if(o.should_use_dyn_trans_deps_tasks, p.dyn_trans_deps_tasks);
+	set_if(o.should_full_diamond_tile, p.fulldiamondtile);
+	set_if(o.should_parallelize_inner, p.innerpar);
+	set_if(o.should_consider_rar, p.rar);
+	set_if(o.should_delay_cut, p.delayed_cut);
+	set_if(o.should_hybrid_cut, p.hybridcut);
+	set_if(o.should_scan_count, p.scancount);
+	set_if(o.should_force_parallel, p.forceparallel);
+	set_if(o.should_multi_parallelize, p.multipar);
+	set_if(o.should_tile_second_level, p.second_level_tile);
+	set_if(o.should_find_tile_sizes, p.find_tile_sizes);
+	set_if(o.should_use_bee, p.bee);
+	set_if(o.should_use_candl_dep, p.candldep);
+	set_if(o.should_use_isl_dep_access_wise, p.isldepaccesswise);
+	set_if(o.should_coalesce_isl_dep, p.isldepcoalesce);
+	set_if(o.should_use_last_writer, p.lastwriter);
+	set_if(o.should_drop_dep_bound, p.nodepbound);
+	set_if(o.should_privatize_scalars, p.scalpriv);
+	set_if(o.should_use_pip_solver, p.pipsolve);
+	set_if(o.should_use_isl_solver, p.islsolve);
+	set_if(o.should_use_glpk, p.glpk);
+	set_if(o.should_use_gurobi, p.gurobi);
+	set_if(o.should_use_lp, p.lp);
+	set_if(o.should_use_dfp, p.dfp);
+	set_if(o.should_use_ilp, p.ilp);
+	set_if(o.should_use_lp_colour, p.lpcolour);
+	set_if(o.should_cluster_sccs, p.scc_cluster);
+	set_if(o.should_split_index_set, p.iss);
+	set_if(o.should_use_flic, p.flic);
+	set_if(o.parameter_lower_bound, p.codegen_context);
+	set_if(o.first_tiled_depth, p.ft);
+	set_if(o.last_tiled_depth, p.lt);
+	set_if(o.unroll_factor, p.ufactor);
+	set_if(o.coeff_bound, p.coeff_bound);
+	set_if(o.cache_size, p.cache_size);
+	set_if(o.data_element_size, p.data_element_size);
+}
+
+struct ContextDeleter {
+	void operator()(PlutoContext *context) const {
+		pluto_context_free(context);
+	}
+};
+
+struct ProgDeleter {
+	void operator()(PlutoProg *prog) const {
+		pluto_prog_free(prog);
+	}
+};
+
+} // namespace
+
+PlutoWrapper::PlutoWrapper() : PlutoWrapper(Options()) {}
+
+PlutoWrapper::PlutoWrapper(Options options) : options_(std::move(options)) {
+	if (options_.tile_sizes.empty() ||
+		std::any_of(options_.tile_sizes.begin(), options_.tile_sizes.end(), [](int size) { return size <= 0; })) {
+		throw std::invalid_argument("Tile sizes must be a nonempty list of strictly positive integers");
+	}
+}
+
+void PlutoWrapper::run(osl_scop_p scop) const {
 	// Pluto's OSL importer exits the process on these relations. Reject them
 	// at the library boundary so callers get an actionable, catchable error.
 	auto check = [](osl_relation_p relation) {
@@ -44,101 +151,11 @@ void PlutoWrapper::run(osl_scop_p scop) {
 		for (auto *access = stmt->access; access; access = access->next)
 			check(access->elt);
 	}
-	pluto_options_validate(context_->options);
-	// TODO: should be this done in place, or should we create a new scop?
-	PlutoProg *pluto_prog = osl_scop_to_pluto_prog(scop, context_);
-	pluto_schedule_prog(pluto_prog);
-	pluto_populate_scop(scop, pluto_prog, context_);
 
-	pluto_prog_free(pluto_prog);
-}
-
-PlutoWrapper &PlutoWrapper::tile(bool should_tile) {
-	get_options().tile = should_tile;
-	return *this;
-}
-
-PlutoWrapper &PlutoWrapper::diamond_tile(bool should_diamond_tile) {
-	get_options().diamondtile = should_diamond_tile;
-	return *this;
-}
-
-PlutoWrapper &PlutoWrapper::parallel(bool is_parallel) {
-	get_options().parallel = is_parallel;
-	return *this;
-}
-
-PlutoWrapper &PlutoWrapper::prevector(bool should_prevector) {
-	get_options().prevector = should_prevector;
-	return *this;
-}
-
-PlutoWrapper &PlutoWrapper::unroll_jam(bool should_unroll_jam) {
-	get_options().unrolljam = should_unroll_jam;
-	return *this;
-}
-
-PlutoWrapper &PlutoWrapper::identity(bool should_use_identity) {
-	get_options().identity = should_use_identity;
-	return *this;
-}
-
-PlutoWrapper &PlutoWrapper::isl_dep(bool should_use_isl_dep) {
-	get_options().isldep = should_use_isl_dep;
-	return *this;
-}
-
-PlutoWrapper &PlutoWrapper::silent(bool is_silent) {
-	get_options().silent = is_silent;
-	return *this;
-}
-
-PlutoWrapper &PlutoWrapper::quiet(bool is_quiet) {
-	get_options().quiet = is_quiet;
-	return *this;
-}
-
-PlutoWrapper &PlutoWrapper::debug(bool is_debug_on) {
-	get_options().debug = is_debug_on;
-	return *this;
-}
-
-PlutoWrapper &PlutoWrapper::more_debug(bool is_more_debug_on) {
-	get_options().moredebug = is_more_debug_on;
-	return *this;
-}
-
-PlutoContext &PlutoWrapper::get_context() {
-	return *context_;
-}
-
-PlutoOptions &PlutoWrapper::get_options() {
-	return *(context_->options);
-}
-
-PlutoWrapper &PlutoWrapper::set_tile_sizes(std::initializer_list<int> sizes) {
-	return set_tile_sizes(std::vector<int>(sizes));
-}
-
-PlutoWrapper &PlutoWrapper::set_tile_sizes(std::vector<int> sizes) {
-	if (sizes.empty() || std::any_of(sizes.begin(), sizes.end(), [](int size) { return size <= 0; })) {
-		throw std::invalid_argument("Tile sizes must be a nonempty list of strictly positive integers");
-	}
-	if (get_options().tile_sizes != nullptr) {
-		free(get_options().tile_sizes);
-	}
-	get_options().tile_sizes_len = sizes.size();
-	get_options().tile_sizes = (int *)malloc(get_options().tile_sizes_len * sizeof(int));
-	std::copy(sizes.begin(), sizes.end(), get_options().tile_sizes);
-	return *this;
-}
-
-PlutoWrapper &PlutoWrapper::push_tile_size(int size) {
-	if (size <= 0) {
-		throw std::invalid_argument("Tile sizes must be strictly positive integers");
-	}
-	get_options().tile_sizes_len += 1;
-	get_options().tile_sizes = (int *)realloc(get_options().tile_sizes, get_options().tile_sizes_len * sizeof(int));
-	get_options().tile_sizes[get_options().tile_sizes_len - 1] = size;
-	return *this;
+	std::unique_ptr<PlutoContext, ContextDeleter> context(pluto_context_alloc());
+	configure(*context->options, options_);
+	pluto_options_validate(context->options);
+	std::unique_ptr<PlutoProg, ProgDeleter> prog(osl_scop_to_pluto_prog(scop, context.get()));
+	pluto_schedule_prog(prog.get());
+	pluto_populate_scop(scop, prog.get(), context.get());
 }

@@ -1,3 +1,10 @@
+/*
+ * Pesto - A polyhedral loop nest optimizer
+ *
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2024 Clément Rossetti
+ */
+
 #pragma once
 
 #include <pesto/pass/Pass.hpp>
@@ -13,15 +20,18 @@
 
 namespace pesto::pass {
 
-// Applies a user-specified skewing to the scattering of a scop so that the
-// dependence distance vectors land in the fixed trapezoidal cone (1,0)-(1,1).
-// Expects an identity scattering on input (Pluto with identity:true). An
-// integrated checker verifies the cone and aborts with a precise message if
-// the transform does not qualify.
+/**
+ * Skews the scattering of a scop with a user-given transform (`skew`), so that the dependence
+ * distance vectors land in the trapezoidal cone (1,0)-(1,1). Expects an identity scattering on
+ * input (Pluto with identity:true). apply() throws std::runtime_error, with the reason, when the
+ * transform does not put the dependences in the cone. See doc/passes/SkewPass.md.
+ */
 class SkewPass : public pesto::pass::IPass {
   public:
-	// A value for each iterator a statement does not have: name -> affine
-	// expression of the statement's iterators, the parameters and constants.
+	/**
+	 * A value for each iterator a statement does not have: name -> affine expression of the
+	 * statement's iterators, the parameters and constants.
+	 */
 	using Substitution = std::map<std::string, SkewTarget>;
 
 	/** One field per JSON key of doc/passes/SkewPass.md. */
@@ -50,7 +60,7 @@ class SkewPass : public pesto::pass::IPass {
 
   private:
 	Options options_;
-	// options_.transform, parsed by the constructor.
+	/* options_.transform, parsed by the constructor. */
 	SkewTransform transform_;
 	bool has_transform_ = false;
 };

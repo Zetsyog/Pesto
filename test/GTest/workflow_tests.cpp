@@ -6,6 +6,8 @@
 #include <sstream>
 
 #include "Options.hpp"
+#include "pipeline/PassManagerBuilder.hpp"
+#include "pipeline/PlutoPB.hpp"
 #include "pipeline/param_constraint_json.hpp"
 #include <pesto/ParamConstraint.hpp>
 #include <pesto/PassManager.hpp>
@@ -16,6 +18,7 @@
 #include <pesto/metadata/FileInfo.hpp>
 #include <pesto/pass/GenClastPass.hpp>
 #include <pesto/pass/ParamTilingPass.hpp>
+#include <pesto/pass/PlutoPass.hpp>
 #include <pesto/pass/SkewPass.hpp>
 #include <pesto/pass/TpzTilingPass.hpp>
 #include <pesto/pipeline/load.hpp>
@@ -360,17 +363,42 @@ TEST(GenClast, DefaultCodegenContextIsZero) {
 	EXPECT_EQ(std::get<int>(pass.options().codegen_context.spec), 0);
 }
 
-TEST(PlutoOptions, RejectsInvalidTileSizesWithoutChangingTheConfiguration) {
-	pesto::PlutoWrapper pluto;
-	pluto.set_tile_sizes({1, 3, 64});
-	EXPECT_THROW(pluto.set_tile_sizes({0}), std::invalid_argument);
-	EXPECT_THROW(pluto.set_tile_sizes({-1, 3}), std::invalid_argument);
-	EXPECT_THROW(pluto.set_tile_sizes(std::vector<int>{}), std::invalid_argument);
-	EXPECT_THROW(pluto.push_tile_size(0), std::invalid_argument);
-	EXPECT_EQ(pluto.get_options().tile_sizes_len, 3);
-	EXPECT_EQ(pluto.get_options().tile_sizes[0], 1);
-	EXPECT_EQ(pluto.get_options().tile_sizes[1], 3);
-	EXPECT_EQ(pluto.get_options().tile_sizes[2], 64);
+TEST(PlutoOptions, RejectsInvalidTileSizes) {
+	for (const std::vector<int> &sizes : {std::vector<int>{0}, {-1, 3}, {}}) {
+		pesto::PlutoWrapper::Options options;
+		options.tile_sizes = sizes;
+		EXPECT_THROW(pesto::PlutoWrapper{options}, std::invalid_argument);
+		pesto::pass::PlutoPass::Options pass_options;
+		pass_options.pluto = options;
+		EXPECT_THROW(pesto::pass::PlutoPass{pass_options}, std::invalid_argument);
+	}
+	EXPECT_THROW(pesto::pipeline::load_pipeline_from_string(
+					 R"({"passes": [{"uuid": "pluto", "options": {"tile-sizes": [0]}}]})"),
+				 std::invalid_argument);
+}
+
+TEST(PlutoOptions, JsonKeysSetTheOptionsFields) {
+	using pesto::pass::PlutoPass;
+	pesto::pipeline::PassManagerBuilder builder;
+	pesto::pipeline::PlutoPB pb;
+	const auto json = pesto::pipeline::Json::parse(R"({"uuid": "pluto", "options": {
+		"tile": true, "parallel": true, "silent": false, "fuse": "smart", "tile-sizes": [64, 16],
+		"iss": true, "ft": 1, "codegen_context": false, "check_legality": false}})");
+	const auto pass = pb.build(builder, json);
+	const auto &options = dynamic_cast<const PlutoPass &>(*pass).options();
+
+	EXPECT_TRUE(options.pluto.should_tile);
+	EXPECT_TRUE(options.pluto.should_parallelize);
+	EXPECT_FALSE(options.pluto.is_silent);
+	EXPECT_EQ(options.pluto.fuse, pesto::PlutoWrapper::FusePolicy::kSmart);
+	EXPECT_EQ(options.pluto.tile_sizes, (std::vector<int>{64, 16}));
+	EXPECT_EQ(options.pluto.should_split_index_set, true);
+	EXPECT_EQ(options.pluto.first_tiled_depth, 1);
+	EXPECT_EQ(options.pluto.parameter_lower_bound, 0);
+	EXPECT_FALSE(options.should_check_legality);
+	// Keys left out keep pesto's default, or Pluto's for the optional fields.
+	EXPECT_TRUE(options.pluto.should_use_isl_dep);
+	EXPECT_FALSE(options.pluto.should_use_glpk.has_value());
 }
 
 // Post-Pluto scops of test/GTest/data, made by pesto with a dump-osl pass after Pluto.
@@ -401,6 +429,32 @@ std::string apply_and_print(pesto::pass::IPass &pass, const std::string &scop_na
 	std::string printed(text, size);
 	free(text);
 	return printed;
+}
+
+TEST(PlutoWrapper, RunsOnItsOwnAndKeepsNoState) {
+	pesto::PlutoWrapper::Options options;
+	options.should_tile = true;
+	const pesto::PlutoWrapper pluto(options);
+
+	pesto::util::TemporaryDirectory dir;
+	auto schedule = [&] {
+		pesto::Bundle bundle =
+			pesto::read_source(std::string(PESTO_TEST_DATA_DIR) + "/tri.c", dir.path() / "tri.pesto.c");
+		osl_scop_p scop = bundle.ir<pesto::ir::OpenScopIR>().release();
+		pluto.run(scop);
+		char *text = nullptr;
+		size_t size = 0;
+		FILE *stream = open_memstream(&text, &size);
+		osl_scop_print(stream, scop);
+		fclose(stream);
+		std::string printed(text, size);
+		free(text);
+		osl_scop_free(scop);
+		return printed;
+	};
+	const std::string first = schedule();
+	EXPECT_FALSE(first.empty());
+	EXPECT_EQ(schedule(), first);
 }
 
 pesto::pass::ParamTilingPass::Options algebraic_tiling() {

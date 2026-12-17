@@ -27,10 +27,6 @@
 
 using pesto::ir::Isl2Scop;
 
-Isl2Scop::Isl2Scop() {}
-
-Isl2Scop::~Isl2Scop() {}
-
 static osl_relation_p isl_map_to_osl_scat(int precision, isl_map *map) {
 	isl_ctx *ctx = isl_map_get_ctx(map);
 
@@ -89,7 +85,7 @@ static osl_relation_p isl_map_to_osl_scat(int precision, isl_map *map) {
 	return relation;
 }
 
-void Isl2Scop::apply_schedule(osl_scop_p scop, isl_schedule *schedule) {
+void Isl2Scop::apply_schedule(osl_scop_p scop, __isl_keep isl_schedule *schedule) {
 	isl_ctx *ctx = isl_schedule_get_ctx(schedule);
 
 	isl_union_set *domain = isl_schedule_get_domain(schedule);

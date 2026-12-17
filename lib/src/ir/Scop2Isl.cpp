@@ -287,41 +287,24 @@ static void sanitize_stmt_access_relation(osl_relation_list_p list) {
 
 /* END  osl_pluto.c */
 
-Scop2Isl::Scop2Isl(isl_ctx *ctx)
-	: ctx_(ctx)
-	, scop_(nullptr)
-	, param_space_(nullptr)
-	, context_(nullptr)
-	, schedule_(nullptr)
-	, reads_(nullptr)
-	, writes_(nullptr)
-	, may_writes_(nullptr) {}
+Scop2Isl::Scop2Isl(isl_ctx *ctx) : ctx_(ctx) {}
 
 Scop2Isl::~Scop2Isl() {
-	if (this->domain_ != nullptr) {
-		isl_union_set_free(this->domain_);
-	}
-	if (this->context_ != nullptr) {
-		isl_set_free(this->context_);
-	}
-	if (this->param_space_ != nullptr) {
-		isl_space_free(this->param_space_);
-	}
-	if (this->schedule_ != nullptr) {
-		isl_union_map_free(this->schedule_);
-	}
-	if (this->reads_ != nullptr) {
-		isl_union_map_free(this->reads_);
-	}
-	if (this->writes_ != nullptr) {
-		isl_union_map_free(this->writes_);
-	}
-	if (this->may_writes_ != nullptr) {
-		isl_union_map_free(this->may_writes_);
-	}
+	this->clear();
+}
+
+void Scop2Isl::clear() {
+	this->domain_ = isl_union_set_free(this->domain_);
+	this->context_ = isl_set_free(this->context_);
+	this->param_space_ = isl_space_free(this->param_space_);
+	this->schedule_ = isl_union_map_free(this->schedule_);
+	this->reads_ = isl_union_map_free(this->reads_);
+	this->writes_ = isl_union_map_free(this->writes_);
+	this->may_writes_ = isl_union_map_free(this->may_writes_);
 }
 
 void Scop2Isl::convert(osl_scop_p scop) {
+	this->clear();
 	this->scop_ = scop;
 
 	// TODO: move to a separate function

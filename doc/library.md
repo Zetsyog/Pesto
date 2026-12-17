@@ -56,16 +56,21 @@ pesto::pass::TpzTilingPass::Options tiling;       // the defaults of the JSON ke
 tiling.should_tile_reduction = false;              // "tileReduction": false
 tiling.gen_clast.codegen_context = pesto::ParamConstraint(16);
 
-auto pluto = std::make_unique<pesto::pass::PlutoPass>();
-pluto->pluto().tile(true).parallel(true).diamond_tile(true); // Pluto's own options
+pesto::pass::PlutoPass::Options scheduling;
+scheduling.pluto.should_tile = true;               // Pluto's own options: "tile": true
+scheduling.pluto.should_parallelize = true;        // "parallel": true
 
-passes.add_pass(std::move(pluto));
+passes.add_pass(std::make_unique<pesto::pass::PlutoPass>(scheduling));
 passes.add_pass(std::make_unique<pesto::pass::TpzTilingPass>(tiling));
 passes.add_pass(std::make_unique<pesto::pass::CloogCodegenPass>());
 ```
 
 Set `Options` fields by name: later 1.x releases may add fields
 ([stability.md](stability.md#c-api-of-libpesto)).
+
+`pesto::PlutoWrapper` (`<pesto/PlutoWrapper.hpp>`) runs Pluto alone, on an `osl_scop`, with the
+same options: `pesto::PlutoWrapper(options).run(scop)`. Pluto's own structs (`PlutoContext`,
+`PlutoOptions`) are not part of the API.
 
 ## Source to source, as the command line does
 
