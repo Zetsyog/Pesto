@@ -413,17 +413,17 @@ rootless Docker (files written by the container then belong to the caller).
 - **A tested pair**: run the probe, then add the pipeline to the kernel's row in
   `benchmarks.txt` and drop it from the row's comment.
 
-## Known issues (probe of 2026-12-02)
+## Known issues (probe of 2026-12-18)
 
-179 of 267 probe cases pass ([probe-report.md](probe-report.md): commit `ac94374`,
+178 of 267 probe cases pass ([probe-report.md](probe-report.md): commit `62c9adb`,
 medium dataset, Debug build, 300 s limit per phase, with the `pluto` column), and
 every allowlisted pair passes. The large dataset was not rerun for this probe.
 
 Pesto (every failure is a clean error with exit 1; no case crashes):
 
 - Algebraic and hybrid tiling gave **wrong results** on NPDP counting_im and
-  zuker, with one thread and every tile size. Since this probe, param-tiling
-  rejects both (see [ParamTilingPass.md](passes/ParamTilingPass.md#statements-the-tile-bounds-do-not-cover)).
+  zuker, with one thread and every tile size. Param-tiling now rejects both, and
+  PolyBench nussinov, with `transform-fail` (see [ParamTilingPass.md](passes/ParamTilingPass.md#statements-the-tile-bounds-do-not-cover)).
   The causes were not in trahrhe's tile bounds:
   - zuker: the tile bounds of a statement group are computed from the domain of
     its deepest statement only (the `k`-`m` loops), and the first tile starts
@@ -431,7 +431,7 @@ Pesto (every failure is a clean error with exit 1; no case crashes):
     `j <= i + 3`; those iterations were skipped. PolyBench nussinov has the same
     shape (its `k` loop is empty at `j = i + 1`) and lost 9 of 1770 iterations
     at N = 60: it passed the probe only because PolyBench's data makes those
-    updates no-ops. It is rejected as well.
+    updates no-ops. It is rejected as well (`transform-fail` in this probe).
   - counting_im: Pluto tiles the statement after the `k` loop on `j / 32` and
     places it with the guard `t1 <= 32 * t3 + 31` on its tile loop `t3`.
     param-tiling replaced `t3` with parametric tiles and kept the guard, so the
@@ -451,8 +451,9 @@ Pesto (every failure is a clean error with exit 1; no case crashes):
   top-level loops (2mm, bicg, gemm, gesummv, syrk, syr2k), or dependences
   outside the `(1,0)`-`(1,1)` cone (mvt, nussinov, trisolv, ...). trisolv and
   the NPDP kernels need the skew of their hand-tuned configuration first.
-- NPDP mcc (algebraic, hybrid): param-tiling's "Applying tiling" step exceeds
-  300 s. trahrhe v7.0.0 fixed the earlier crash (`add_union` in `legacy/math.c`
+- NPDP mcc (algebraic, hybrid): param-tiling rejects it, as for counting_im (a
+  statement guard uses the tile loop iterator `t3`); it used to exceed 300 s in
+  the "Applying tiling" step. trahrhe v7.0.0 fixed the earlier crash (`add_union` in `legacy/math.c`
   split `exists (e0 : ...)` constraints at the `:`).
 - symm, ludcmp, and durbin end `pass-untiled` with algebraic and hybrid tiling:
   parameter tiling finds nothing to tile.
