@@ -100,7 +100,8 @@
 
           meta = {
             description = "A polyhedral loop nest optimizer";
-            license = lib.licenses.mit;
+            # pesto is MIT, but the binary statically links barvinok (GPL v2+) and LGPL libraries.
+            license = lib.licenses.gpl3Plus;
             platforms = lib.platforms.linux;
             mainProgram = "pesto";
           };
