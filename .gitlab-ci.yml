@@ -200,6 +200,11 @@ release:image:
     - echo "$CI_REGISTRY_PASSWORD" | docker login $CI_REGISTRY -u $CI_REGISTRY_USER --password-stdin
   script:
     - sh ./docker/build_and_push.sh $[[ inputs.docker_image ]]
+    # The image is a GPL distribution: its licence notices and source offer must be in it.
+    - |
+      docker pull "$(cat .gitlab-ci-docker-image)"
+      docker run --rm "$(cat .gitlab-ci-docker-image)" sh -c \
+        'cd /usr/share/doc/pesto && test -f LICENSE && test -f THIRD_PARTY.md && test -f SOURCE && test -e GPL-3 && test -f licenses/barvinok/LICENSE'
 
 release:source:
   extends: .release

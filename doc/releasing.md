@@ -130,6 +130,12 @@ differences:
 The sanitizer test image of a tag pipeline goes to `$CI_REGISTRY_IMAGE/ci:vX.Y.Z` and never
 takes the version tag.
 
+The release image is a GPL distribution (barvinok is linked statically, see
+[THIRD_PARTY.md](../THIRD_PARTY.md)). It keeps the licence texts and a source offer in
+`/usr/share/doc/pesto/`, and `release:image` fails if they are missing. When a dependency is added
+or its pin changes in `cmake/deps.json`, update `THIRD_PARTY.md` and the library list of the
+licence loop in `docker/debian.dockerfile`.
+
 Using the release image:
 
 ```bash

@@ -353,4 +353,5 @@ cmake --build build -j
 
 Pesto is under the [MIT license](LICENSE). The `pesto` executable statically links
 GPL and LGPL libraries (barvinok, CLooG, candl, ...), which matters when you
-redistribute binaries: see [THIRD_PARTY.md](THIRD_PARTY.md).
+redistribute binaries: a `pesto` binary (such as the release Docker image) is a
+combined work under the GPL v3 or later, see [THIRD_PARTY.md](THIRD_PARTY.md).
