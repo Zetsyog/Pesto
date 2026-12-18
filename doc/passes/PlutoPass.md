@@ -152,14 +152,72 @@ value of the wrong type. A typo never silently falls back to Pluto's default.
 
 - The pass operates on OpenScop IR.
 - Pluto is run in place on the scop.
-- `tile-sizes` defaults to `[32]` in the Pluto wrapper when not overridden.
+- `tile-sizes` defaults to `[32, 32, 32]`.
+- pesto changes some of Pluto's defaults: `tile`, `diamondtile`, `parallel`, `prevector`,
+  `unrolljam`, `identity` and `debug` are false, `isldep` and `silent` are true. The other keys
+  keep Pluto's default when left out.
 
 ## C++
 
 `pesto::pass::PlutoPass` takes these options as `PlutoPass::Options` fields ([library.md](../library.md)):
 
-| JSON key                 | `Options` field         |
-| ------------------------ | ----------------------- |
-| `options.check_legality` | `should_check_legality` |
+| JSON key                        | `Options` field                          |
+| ------------------------------- | ---------------------------------------- |
+| `options.check_legality`        | `should_check_legality`                  |
+| `options.tile`                  | `pluto.should_tile`                      |
+| `options.tile-sizes`            | `pluto.tile_sizes`                       |
+| `options.diamondtile`           | `pluto.should_diamond_tile`              |
+| `options.parallel`              | `pluto.should_parallelize`               |
+| `options.prevector`             | `pluto.should_prevector`                 |
+| `options.unrolljam`             | `pluto.should_unroll_jam`                |
+| `options.identity`              | `pluto.should_use_identity`              |
+| `options.isldep`                | `pluto.should_use_isl_dep`               |
+| `options.silent`                | `pluto.is_silent`                        |
+| `options.debug`                 | `pluto.is_debug`                         |
+| `options.fuse`                  | `pluto.fuse`                             |
+| `options.intratileopt`          | `pluto.should_optimize_intra_tile`       |
+| `options.per_cc_obj`            | `pluto.should_use_per_cc_objective`      |
+| `options.dynschedule`           | `pluto.should_schedule_dynamically`      |
+| `options.dynschedule_graph_old` | `pluto.should_use_old_dynschedule_graph` |
+| `options.dyn_trans_deps_tasks`  | `pluto.should_use_dyn_trans_deps_tasks`  |
+| `options.fulldiamondtile`       | `pluto.should_full_diamond_tile`         |
+| `options.innerpar`              | `pluto.should_parallelize_inner`         |
+| `options.rar`                   | `pluto.should_consider_rar`              |
+| `options.delayed_cut`           | `pluto.should_delay_cut`                 |
+| `options.hybridcut`             | `pluto.should_hybrid_cut`                |
+| `options.scancount`             | `pluto.should_scan_count`                |
+| `options.forceparallel`         | `pluto.should_force_parallel`            |
+| `options.multipar`              | `pluto.should_multi_parallelize`         |
+| `options.second_level_tile`     | `pluto.should_tile_second_level`         |
+| `options.find_tile_sizes`       | `pluto.should_find_tile_sizes`           |
+| `options.bee`                   | `pluto.should_use_bee`                   |
+| `options.candldep`              | `pluto.should_use_candl_dep`             |
+| `options.isldepaccesswise`      | `pluto.should_use_isl_dep_access_wise`   |
+| `options.isldepcoalesce`        | `pluto.should_coalesce_isl_dep`          |
+| `options.lastwriter`            | `pluto.should_use_last_writer`           |
+| `options.nodepbound`            | `pluto.should_drop_dep_bound`            |
+| `options.scalpriv`              | `pluto.should_privatize_scalars`         |
+| `options.pipsolve`              | `pluto.should_use_pip_solver`            |
+| `options.islsolve`              | `pluto.should_use_isl_solver`            |
+| `options.glpk`                  | `pluto.should_use_glpk`                  |
+| `options.gurobi`                | `pluto.should_use_gurobi`                |
+| `options.lp`                    | `pluto.should_use_lp`                    |
+| `options.dfp`                   | `pluto.should_use_dfp`                   |
+| `options.ilp`                   | `pluto.should_use_ilp`                   |
+| `options.lpcolour`              | `pluto.should_use_lp_colour`             |
+| `options.scc_cluster`           | `pluto.should_cluster_sccs`              |
+| `options.iss`                   | `pluto.should_split_index_set`           |
+| `options.flic`                  | `pluto.should_use_flic`                  |
+| `options.codegen_context`       | `pluto.parameter_lower_bound`            |
+| `options.ft`                    | `pluto.first_tiled_depth`                |
+| `options.lt`                    | `pluto.last_tiled_depth`                 |
+| `options.ufactor`               | `pluto.unroll_factor`                    |
+| `options.coeff_bound`           | `pluto.coeff_bound`                      |
+| `options.cache_size`            | `pluto.cache_size`                       |
+| `options.data_element_size`     | `pluto.data_element_size`                |
 
-Every other key of `options` is the Pluto option of the same name: set it on `pass.pluto().get_options()` (a `PlutoOptions`), or `pass.pluto().set_tile_sizes()` for `tile-sizes`.
+`pluto` is a `pesto::PlutoWrapper::Options` (`<pesto/PlutoWrapper.hpp>`): plain fields have pesto's
+default, and `std::optional` ones keep Pluto's when unset. `fuse` is a `PlutoWrapper::FusePolicy`
+(`kNone`, `kMaximal`, `kSmart`, `kTyped`, `kHybrid`). `codegen_context` sets
+`parameter_lower_bound` to 1 (true) or 0 (false): the generated code assumes every parameter is at
+least that value.

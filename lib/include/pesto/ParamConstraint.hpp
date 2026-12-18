@@ -9,6 +9,7 @@
 
 #include <map>
 #include <string>
+#include <utility>
 #include <variant>
 
 #include <osl/scop.h>
@@ -32,11 +33,13 @@ struct ParamConstraint {
 	using PerParam = std::map<std::string, int>;
 	using Spec = std::variant<std::monostate, int, PerParam, std::string>;
 
+	/** The default, 0, keeps every parameter non-negative. */
 	Spec spec = 0;
 
 	ParamConstraint() = default;
-	ParamConstraint(Spec s) : spec(std::move(s)) {}
+	explicit ParamConstraint(Spec s) : spec(std::move(s)) {}
 
+	/** No constraint: the context is left as it is. */
 	static ParamConstraint none() {
 		return ParamConstraint(std::monostate{});
 	}

@@ -17,7 +17,7 @@ PassManager::PassManager() {
 	logger_ = log::get_logger("pass-manager");
 }
 
-PassManager::~PassManager() {}
+PassManager::~PassManager() = default;
 
 Bundle PassManager::run(Bundle &&bundle) {
 	if (bundle.empty()) {
@@ -33,8 +33,8 @@ Bundle PassManager::run(Bundle &&bundle) {
 		}
 		const auto accepted = pass->input_irs();
 		if (accepted.find(current.ir_id()) == accepted.end()) {
-			logger_->error("Pass '{}' cannot be applied to IR '{}'", pass->name(), current.ir_id());
-			throw std::runtime_error("PassManager: incompatible pass and IR");
+			throw std::runtime_error("PassManager: pass '" + std::string(pass->name()) + "' cannot be applied to IR '" +
+									 std::string(current.ir_id()) + "'");
 		}
 		logger_->info("Applying pass '{}'", pass->name());
 		current = pass->apply(std::move(current));

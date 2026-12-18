@@ -13,13 +13,15 @@
 
 namespace pesto::byproduct {
 
+/**
+ * A header written next to the output that the generated code needs: emit_source() includes
+ * it at the top of the output, by file name.
+ */
 class HeaderFile : public IByProduct {
   public:
-	bool should_run_preprocessor;
+	explicit HeaderFile(std::filesystem::path path);
 
-	HeaderFile(std::filesystem::path path);
-	virtual ~HeaderFile() = default;
-	virtual std::filesystem::path path() const;
+	std::filesystem::path path() const override;
 
   private:
 	std::filesystem::path path_;

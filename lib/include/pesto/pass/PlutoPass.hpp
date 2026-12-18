@@ -7,47 +7,37 @@
 
 #pragma once
 
+#include <optional>
+#include <set>
+#include <string_view>
+
 #include <pesto/PlutoWrapper.hpp>
 #include <pesto/pass/Pass.hpp>
 
-#include <isl/ctx.h>
-#include <isl/union_map.h>
-#include <isl/union_set.h>
-
-#include <pluto/pluto.h>
-
-namespace pesto {
-
-namespace pass {
+namespace pesto::pass {
 
 /**
- * A generic pass that runs Pluto on each OslScop of the program
+ * Runs Pluto on the scop (`pluto`): scheduling, and tiling and parallelization when asked. See
+ * doc/passes/PlutoPass.md.
  */
 class PlutoPass : public IPass {
   public:
-	/**
-	 * pesto's own options of the pass. Pluto's options (the "options" object of the JSON configuration,
-	 * named as in Pluto) are set on pluto().
-	 */
+	/** One field per JSON key of doc/passes/PlutoPass.md. */
 	struct Options {
 		/** "check_legality": check that Pluto's schedule respects the dependences of the original one. */
 		bool should_check_legality = true;
+
+		/** The other keys of "options": Pluto's own options. */
+		PlutoWrapper::Options pluto;
 	};
 
 	PlutoPass();
+	/** Throws std::invalid_argument when a tile size is not strictly positive, or there is none. */
 	explicit PlutoPass(Options options);
 	~PlutoPass() override;
 
 	const Options &options() const {
 		return options_;
-	}
-
-	/** Pluto and its options (PlutoOptions, pluto/pluto.h). */
-	PlutoWrapper &pluto() {
-		return pluto_;
-	}
-	const PlutoWrapper &pluto() const {
-		return pluto_;
 	}
 
 	Bundle apply(Bundle &&bundle) override;
@@ -56,9 +46,6 @@ class PlutoPass : public IPass {
 
   private:
 	Options options_;
-	PlutoWrapper pluto_;
 };
 
-} // namespace pass
-
-} // namespace pesto
+} // namespace pesto::pass

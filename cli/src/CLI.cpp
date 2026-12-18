@@ -13,7 +13,6 @@
 
 #include <cstdio>
 #include <iostream>
-#include <typeindex>
 
 using pesto::CLI;
 
@@ -186,11 +185,5 @@ pesto::Bundle CLI::read_scop_file(const std::filesystem::path &input_file, const
 }
 
 bool CLI::has_generated_source(const pesto::Bundle &bundle) {
-	for (auto &byproduct : bundle.byproducts()) {
-		auto &product = *byproduct;
-		if (std::type_index(typeid(product)) == std::type_index(typeid(pesto::byproduct::OutputSourceFile))) {
-			return true;
-		}
-	}
-	return false;
+	return !bundle.byproducts_of<pesto::byproduct::OutputSourceFile>().empty();
 }

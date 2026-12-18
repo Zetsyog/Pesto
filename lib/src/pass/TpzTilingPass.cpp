@@ -33,9 +33,12 @@
 #include "maths/Vec2i.hpp"
 #include "ptile/ParamTilingCodegen.hpp"
 #include <pesto/PlutoWrapper.hpp>
+#include <pesto/byproduct/SideSourceFile.hpp>
 #include <pesto/ir/Isl2Scop.hpp>
 #include <pesto/ir/Scop2Isl.hpp>
 #include <pesto/metadata/FileInfo.hpp>
+
+#include "pass/side_file.hpp"
 #include <pesto/metadata/Macro.hpp>
 #include <pesto/metadata/VarDecl.hpp>
 #include <pesto/pass/CloogCodegenPass.hpp>
@@ -130,7 +133,19 @@ using pesto::pass::TpzTilingRun;
 
 TpzTilingPass::TpzTilingPass() : TpzTilingPass(Options()) {}
 
-TpzTilingPass::TpzTilingPass(Options options) : IPass("tpz-tiling"), options_(std::move(options)) {}
+TpzTilingPass::TpzTilingPass(Options options) : IPass("tpz-tiling"), options_(std::move(options)) {
+	// CLooG separation (an optFirstLevel >= 0) copies the point loops; the pass tiles only one copy, and
+	// the generated code is wrong (#18).
+	const auto &clast = options_.gen_clast;
+	const bool is_separating = clast.stmt_opt_first_levels.empty()
+								   ? clast.opt_first_level >= 0
+								   : std::any_of(clast.stmt_opt_first_levels.begin(), clast.stmt_opt_first_levels.end(),
+												 [](int level) { return level >= 0; });
+	if (is_separating) {
+		throw std::invalid_argument("option 'clast.optFirstLevel' must be -1: trapezoidal tiling does not support "
+									"CLooG separation, which would give wrong code");
+	}
+}
 
 TpzTilingPass::~TpzTilingPass() = default;
 
@@ -629,12 +644,12 @@ void TpzTilingRun::tile_clast_for(Bundle &bundle, struct clast_for *loop, pesto:
 	logger_->debug("Trahrhe header generation done.");
 
 	for (std::size_t i = 0; i < clast_tiling_pairs.size(); ++i) {
-		macro_data.non_processed_list.push_back("#ifndef DIV" + std::to_string(i) +
-												"\n"
-												"#define DIV" +
-												std::to_string(i) +
-												" 8\n"
-												"#endif");
+		macro_data.verbatim.push_back("#ifndef DIV" + std::to_string(i) +
+									  "\n"
+									  "#define DIV" +
+									  std::to_string(i) +
+									  " 8\n"
+									  "#endif");
 	}
 
 	isl_set_free(inner_domain);
@@ -778,7 +793,7 @@ void TpzTilingRun::insert_outer_for_loop(Bundle &bundle, std::vector<ptile::Clas
 	auto *clast_ir = bundle.ir_as<pesto::ir::ClastIR>();
 
 	struct clast_root *root = (struct clast_root *)clast_ir->root();
-	CloogOptions *cloog_options = clast_ir->get_cloog_options();
+	CloogOptions *cloog_options = clast_ir->cloog_options();
 	auto &var_decl = bundle.metadata.get<pesto::metadata::VarDecl>();
 	struct clast_for *outermost_for = clast_tiling_pairs[0].inner_for;
 
@@ -984,7 +999,7 @@ void TpzTilingRun::codegen(Bundle &bundle, std::vector<pesto::ptile::ClastTiling
 	auto &macro_data = bundle.metadata.get<pesto::metadata::Macro>();
 	auto &var_decl_data = bundle.metadata.get<pesto::metadata::VarDecl>();
 
-	macro_data.non_processed_list.push_back("#include <omp.h>");
+	macro_data.verbatim.push_back("#include <omp.h>");
 
 	// The gap loop can have a stride (2 for diamond tiling), and max_cut_volume
 	// expects the band height in index values, not in effective iterations.
@@ -997,9 +1012,9 @@ void TpzTilingRun::codegen(Bundle &bundle, std::vector<pesto::ptile::ClastTiling
 
 	if (options_.maxcut_source == MaxcutSource::kTrahrhe) {
 		const std::string maxcut_header = this->generate_maxcut_header(bundle, inner_domain);
-		macro_data.non_processed_list.push_back("#include \"" + maxcut_header + "\"");
+		macro_data.verbatim.push_back("#include \"" + maxcut_header + "\"");
 	} else {
-		macro_data.non_processed_list.push_back("#include \"maxcut.h\"");
+		macro_data.verbatim.push_back("#include \"maxcut.h\"");
 
 		isl_printer *dp = isl_printer_to_str(this->ctx_);
 		// pour le commentaire gen_maxcut : domaine sans nom de tuple
@@ -1061,7 +1076,7 @@ void TpzTilingRun::codegen(Bundle &bundle, std::vector<pesto::ptile::ClastTiling
 								 "      --out maxcut.h\n"
 								 " * The --f1 above is min(x1) on this domain; it changes with the domain.\n"
 								 " */";
-		macro_data.non_processed_list.push_back(maxcut_cmd);
+		macro_data.verbatim.push_back(maxcut_cmd);
 	}
 
 	// add var for front iterator
@@ -1466,7 +1481,7 @@ void TpzTilingRun::codegen(Bundle &bundle, std::vector<pesto::ptile::ClastTiling
 __isl_give isl_set *TpzTilingRun::compute_inner_domain(pesto::ir::ClastIR &clast_ir,
 													   std::vector<ptile::ClastTilingPair> &clast_tiling_pairs) {
 
-	CloogProgram *cloog_program = clast_ir.get_cloog_program();
+	CloogProgram *cloog_program = clast_ir.cloog_program();
 	struct clast_for *root_for = clast_tiling_pairs[0].inner_for;
 	int nstmts = 0;
 	clast_user_stmt **user_stmts = pesto_clast_get_user_stmt_list(&(root_for->stmt), &nstmts);
@@ -1821,74 +1836,45 @@ __isl_give isl_set *TpzTilingRun::compute_inner_domain(pesto::ir::ClastIR &clast
 
 void TpzTilingRun::generate_trahrhe_headers(pesto::Bundle &bundle, isl_set *inner_domain) {
 	auto &macro_data = bundle.metadata.get<pesto::metadata::Macro>();
-
-	std::filesystem::path output_dir = ".";
-	std::string filename = "header.";
-
-	if (bundle.metadata.has<pesto::metadata::FileInfo>()) {
-		auto &fileinfo = bundle.metadata.get<pesto::metadata::FileInfo>();
-		filename = fileinfo.output.stem().string() + ".";
-		if (fileinfo.output.has_parent_path()) {
-			output_dir = fileinfo.output.parent_path();
-		}
-	}
-
-	std::string header_filename = filename + "trahrhe.n" + std::to_string(0) + ".h";
+	const std::string header_path = pesto::pass::side_file_path(bundle, "trahrhe.n0.h", "isl-tpz-tiling").string();
+	const std::string header_filename = std::filesystem::path(header_path).filename().string();
 
 	trahrhe_context_t *trahrhe_ctx = trahrhe_context_alloc();
 	trahrhe_context_use_dichotomy(trahrhe_ctx, true);
 	trahrhe_context_set_verbosity(trahrhe_ctx, TRAHRHE_VERBOSITY_INFO);
-
 	trahrhe_context_set_input_domain(trahrhe_ctx, isl_set_copy(inner_domain));
 	trahrhe_context_set_tile_level(trahrhe_ctx, 2);
 
 	trahrhe_expr_list_t *trahrhe_expr_list = trahrhe_get_inverted_polynomials_expr(trahrhe_ctx);
-
 	if (trahrhe_expr_list == NULL) {
-		logger_->error("Error: Could not compute trahrhe expr");
 		trahrhe_context_free(trahrhe_ctx);
-		return;
+		throw std::runtime_error("Could not compute the trahrhe expressions of " + header_filename);
 	}
 
-	std::string header_path = (output_dir / header_filename).string();
 	FILE *fp = fopen(header_path.c_str(), "w");
 	if (fp == NULL) {
-		logger_->error("Error: Could not open file {}", header_filename.c_str());
 		trahrhe_expr_list_free(trahrhe_expr_list);
 		trahrhe_context_free(trahrhe_ctx);
-		return;
+		throw std::runtime_error("Could not open the trahrhe header " + header_path);
 	}
-
-	logger_->info("Generating trahrhe header: {}", header_filename.c_str());
-
-	if (trahrhe_generate_header(trahrhe_ctx, fp, trahrhe_expr_list) != 0) {
-		logger_->error("Error: Could not generate trahrhe header");
-		trahrhe_expr_list_free(trahrhe_expr_list);
-		trahrhe_context_free(trahrhe_ctx);
-		fclose(fp);
-		return;
-	}
-
-	fclose(fp);
-
-	macro_data.non_processed_list.push_back("#include \"" + header_filename + "\"");
-
+	logger_->info("Generating trahrhe header: {}", header_filename);
+	int rc = trahrhe_generate_header(trahrhe_ctx, fp, trahrhe_expr_list);
+	if (fclose(fp) != 0)
+		rc = -1;
 	trahrhe_expr_list_free(trahrhe_expr_list);
 	trahrhe_context_free(trahrhe_ctx);
+	if (rc != 0) {
+		throw std::runtime_error("Could not generate the trahrhe header " + header_path);
+	}
+
+	// Included after the maxcut comment, not at the top of the output: a side file, not a HeaderFile.
+	macro_data.verbatim.push_back("#include \"" + header_filename + "\"");
+	bundle.add_byproduct(std::make_unique<pesto::byproduct::SideSourceFile>(header_path));
 }
 
 std::string TpzTilingRun::generate_maxcut_header(pesto::Bundle &bundle, isl_set *inner_domain) {
-	std::filesystem::path output_dir = ".";
-	std::string filename = "header.";
-	if (bundle.metadata.has<pesto::metadata::FileInfo>()) {
-		auto &fileinfo = bundle.metadata.get<pesto::metadata::FileInfo>();
-		filename = fileinfo.output.stem().string() + ".";
-		if (fileinfo.output.has_parent_path()) {
-			output_dir = fileinfo.output.parent_path();
-		}
-	}
-	const std::string header_filename = filename + "maxcut.h";
-	const std::string header_path = (output_dir / header_filename).string();
+	const std::string header_path = pesto::pass::side_file_path(bundle, "maxcut.h", "isl-tpz-tiling").string();
+	const std::string header_filename = std::filesystem::path(header_path).filename().string();
 
 	// Slices along dim 0 (the band dimension), windows along dim 1 (the gap one),
 	// as in gen_maxcut.py.
@@ -1911,6 +1897,7 @@ std::string TpzTilingRun::generate_maxcut_header(pesto::Bundle &bundle, isl_set 
 		logger_->error("Could not generate the maxcut header {}", header_path);
 		throw std::runtime_error("Could not generate the maxcut header " + header_path);
 	}
+	bundle.add_byproduct(std::make_unique<pesto::byproduct::SideSourceFile>(header_path));
 	return header_filename;
 }
 
@@ -2447,7 +2434,7 @@ std::pair<std::string, std::string> TpzTilingRun::compute_inner_min_max_str(__is
 }
 
 std::string TpzTilingRun::tail_point_expr(pesto::ir::ClastIR &clast_ir, struct clast_stmt *tail, const char *gap_it) {
-	CloogProgram *cloog_program = clast_ir.get_cloog_program();
+	CloogProgram *cloog_program = clast_ir.cloog_program();
 
 	// Only this statement, not its following siblings.
 	struct clast_stmt *next = tail->next;

@@ -35,7 +35,10 @@ The complete program is [examples/fetchcontent/main.cpp](../examples/fetchconten
 - **`pesto::Bundle`** ([Bundle.hpp](../lib/include/pesto/Bundle.hpp)) is the program as it
   goes through the passes: one IR (`ir<T>()`, `ir_as<T>()`, `set_ir()`), metadata that passes
   use to talk to each other (`bundle.metadata.get<T>()`, `set<T>()`, `has<T>()`), and
-  by-products, the files a pass writes (`byproducts()`). It can be moved, not copied.
+  by-products, the files a pass writes (`byproducts()`, or `byproducts_of<T>()` for one kind:
+  `byproduct::HeaderFile`, the headers the output includes, `byproduct::SideSourceFile`, other
+  files written next to it, `byproduct::OutputSourceFile`, the generated code). It can be
+  moved, not copied.
 - **The IRs** (`pesto/ir/`): `OpenScopIR` owns an `osl_scop` (`kId` `"openscop"`; `scop()`
   reads it, `release()` takes it back), `ClastIR` owns a CLooG AST and the CLooG objects it came
   from (`kId` `"clast"`; strings a pass puts in the AST go through `keep_alive()`). Scheduling
@@ -56,16 +59,21 @@ pesto::pass::TpzTilingPass::Options tiling;       // the defaults of the JSON ke
 tiling.should_tile_reduction = false;              // "tileReduction": false
 tiling.gen_clast.codegen_context = pesto::ParamConstraint(16);
 
-auto pluto = std::make_unique<pesto::pass::PlutoPass>();
-pluto->pluto().tile(true).parallel(true).diamond_tile(true); // Pluto's own options
+pesto::pass::PlutoPass::Options scheduling;
+scheduling.pluto.should_tile = true;               // Pluto's own options: "tile": true
+scheduling.pluto.should_parallelize = true;        // "parallel": true
 
-passes.add_pass(std::move(pluto));
+passes.add_pass(std::make_unique<pesto::pass::PlutoPass>(scheduling));
 passes.add_pass(std::make_unique<pesto::pass::TpzTilingPass>(tiling));
 passes.add_pass(std::make_unique<pesto::pass::CloogCodegenPass>());
 ```
 
 Set `Options` fields by name: later 1.x releases may add fields
 ([stability.md](stability.md#c-api-of-libpesto)).
+
+`pesto::PlutoWrapper` (`<pesto/PlutoWrapper.hpp>`) runs Pluto alone, on an `osl_scop`, with the
+same options: `pesto::PlutoWrapper(options).run(scop)`. Pluto's own structs (`PlutoContext`,
+`PlutoOptions`) are not part of the API.
 
 ## Source to source, as the command line does
 
@@ -80,8 +88,9 @@ pesto::emit_source(bundle); // writes kernel.pesto.c
 ```
 
 `read_source` extracts the scop with clan and records where it is in the file
-(`metadata::SourceRegion`) and both paths (`metadata::FileInfo`: tiling passes name their
-headers after the output). `load_pipeline` (or `load_pipeline_from_string`) reads the same JSON
+(`metadata::SourceRegion`) and both paths (`metadata::FileInfo`: tiling passes write their
+headers next to the output, named after it, and throw `std::invalid_argument` when a bundle
+without a `FileInfo` needs one). `load_pipeline` (or `load_pipeline_from_string`) reads the same JSON
 as `pesto -c`, and throws `std::invalid_argument` on an invalid configuration. `emit_source`
 expands the generated statements with the preprocessor (`EmitOptions::preprocessor`, `gcc` by
 default) and writes the input file with its scop replaced; `EmitOptions::formatter` (for
@@ -135,12 +144,15 @@ a shared library, and runs it after Pluto. To make a pass part of pesto itself (
 ## Logging
 
 pesto logs through spdlog, on stderr. Each pass and the pass manager have their own logger
-(`pesto::log::get_logger("<name>")`).
+(`pesto::log::get_logger("<name>")`). These loggers are pesto's own: they are not in spdlog's
+registry, and pesto never changes spdlog's global level, so a program that uses spdlog itself
+keeps its loggers and settings.
 
 ```cpp
 #include <pesto/log/logging.hpp>
 
 pesto::log::set_level(spdlog::level::warn); // every pesto logger, existing or future
+pesto::log::set_sinks({my_sink});            // send pesto's messages to your own sinks
 ```
 
 ## Polyhedral libraries

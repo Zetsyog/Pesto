@@ -28,8 +28,13 @@ other key is rejected with an error.
 ### Output
 
 The generated code replaces the `#pragma scop` / `#pragma endscop` region of the
-input file. Helper macros (`min`, `max`, `floord`, `ceild`) are expanded in
-pesto's private preprocessing step, so the output does not depend on them.
+input file. The loop bounds call the helper macros `min`, `max`, `floord` and
+`ceild`. pesto defines them at the top of the output, each behind an `#ifndef`
+guard, so the output does not depend on benchmark headers. `floord` and `ceild`
+use CLooG's classic forms. They are written for positive divisors, and those are
+the only ones CLooG emits. Because the macros are visible in the whole output file,
+an input that uses `min` or `max` as an identifier of its own (e.g. a function
+`int max(int, int)`) does not build: rename that identifier.
 Passes that need run-time support write header files next to the output and
 include them, see [the stability notes](../stability.md#output-files).
 

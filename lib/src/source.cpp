@@ -14,7 +14,6 @@
 #include <regex>
 #include <set>
 #include <stdexcept>
-#include <typeindex>
 #include <vector>
 
 #include <clan/clan.h>
@@ -49,13 +48,11 @@ template <class T> const T &metadata_or_empty(const Bundle &bundle) {
 }
 
 std::optional<std::filesystem::path> output_source_file(const Bundle &bundle) {
-	for (auto &byproduct : bundle.byproducts()) {
-		auto &product = *byproduct;
-		if (std::type_index(typeid(product)) == std::type_index(typeid(byproduct::OutputSourceFile))) {
-			return dynamic_cast<byproduct::OutputSourceFile &>(product).path();
-		}
+	const auto outputs = bundle.byproducts_of<byproduct::OutputSourceFile>();
+	if (outputs.empty()) {
+		return std::nullopt;
 	}
-	return std::nullopt;
+	return outputs.front()->path();
 }
 
 /* The generated code, preceded by the macros to expand and the variable declarations. */
@@ -69,7 +66,7 @@ void write_preprocessor_input_file(const Bundle &bundle, const std::filesystem::
 	/* write macros that must be preprocessed */
 	/* ususally statements macros */
 	const auto &macro = metadata_or_empty<metadata::Macro>(bundle);
-	for (auto &macro_line : macro.preprocessed_list) {
+	for (auto &macro_line : macro.to_preprocess) {
 		out << macro_line << std::endl;
 	}
 
@@ -139,17 +136,13 @@ void sandwich_code(const std::filesystem::path &input, const std::filesystem::pa
 	output_file.exceptions(std::ios::badbit | std::ios::failbit);
 
 	/* write header includes if any */
-	for (auto &byproduct : bundle.byproducts()) {
-		auto &product = *byproduct;
-		if (std::type_index(typeid(product)) == std::type_index(typeid(byproduct::HeaderFile))) {
-			auto &header_product = dynamic_cast<byproduct::HeaderFile &>(product);
-			output_file << "#include \"" << header_product.path().filename().string() << "\"" << std::endl;
-		}
+	for (const auto *header : bundle.byproducts_of<byproduct::HeaderFile>()) {
+		output_file << "#include \"" << header->path().filename().string() << "\"" << std::endl;
 	}
 
 	/* write macros that are not preprocessed */
 	const auto &macro = metadata_or_empty<metadata::Macro>(bundle);
-	for (auto &macro_line : macro.non_processed_list) {
+	for (auto &macro_line : macro.verbatim) {
 		output_file << macro_line << std::endl;
 	}
 
@@ -260,7 +253,7 @@ void emit_source(const Bundle &bundle, const EmitOptions &options) {
 	garbage_files.insert(processing_file);
 
 	const auto &macro = metadata_or_empty<metadata::Macro>(bundle);
-	if (!macro.preprocessed_list.empty()) {
+	if (!macro.to_preprocess.empty()) {
 		std::filesystem::path pp_file_input =
 			processing_file.parent_path() / (processing_file.stem().string() + ".in.c");
 		logger()->info("Writing preprocessor input file '{}'", pp_file_input.string());

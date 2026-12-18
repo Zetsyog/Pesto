@@ -12,17 +12,16 @@
 
 #include <osl/osl.h>
 
-namespace pesto {
+namespace pesto::ir {
 
-namespace ir {
-
+/** Writes isl results back into an OpenScop scop. Holds no state. */
 class Isl2Scop {
   public:
-	Isl2Scop();
-	virtual ~Isl2Scop();
-
-	void apply_schedule(osl_scop_p scop, isl_schedule *schedule);
+	/**
+	 * Replaces the scattering of each statement of `scop` by its map in `schedule` (statement i
+	 * named `S_<i>`, as Scop2Isl names them). `schedule` is only read: the caller keeps it.
+	 */
+	void apply_schedule(osl_scop_p scop, __isl_keep isl_schedule *schedule);
 };
 
-} // namespace ir
-} // namespace pesto
+} // namespace pesto::ir

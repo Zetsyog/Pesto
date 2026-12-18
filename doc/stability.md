@@ -102,8 +102,8 @@ that library, not pesto's version.
 
 The installed headers, `<pesto/...>` (`lib/include/pesto/` in the sources), described in
 [library.md](library.md): the bundle, IRs, pass manager and passes, their `Options`, metadata
-and by-products, `pipeline::load_pipeline`, `read_source` / `emit_source`, logging, and the C
-helpers of `<pesto/support/*.h>`.
+and by-products, `pipeline::load_pipeline`, `read_source` / `emit_source`, and logging. The C helpers of
+`<pesto/support/*.h>` are installed but not covered (see below).
 
 The promise is source compatibility: a program that builds against 1.x builds, and behaves the
 same, against a later 1.y. A minor release may add:
@@ -125,6 +125,9 @@ generate is not covered.
 
 - **libpesto's implementation**: the sources and headers of `lib/src/` (the pass builders of
   `lib/src/pipeline/` included), which are not installed.
+- **The C helpers of `<pesto/support/*.h>`** (`pesto_osl_*`, `pesto_clast_*`, `pesto_isl_*`):
+  installed for passes written outside pesto, but they are the internals of the tiling passes
+  and may change or go in any release.
 - **Log messages**: their wording, levels and format. Use the exit status
   instead of parsing stderr.
 - **The test harness and the scripts in `utilities/`** (except the

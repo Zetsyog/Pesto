@@ -3,18 +3,25 @@
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
+#include <sstream>
 
 #include "Options.hpp"
+#include "pipeline/PassManagerBuilder.hpp"
+#include "pipeline/PlutoPB.hpp"
 #include "pipeline/param_constraint_json.hpp"
 #include <pesto/ParamConstraint.hpp>
 #include <pesto/PassManager.hpp>
 #include <pesto/PlutoWrapper.hpp>
+#include <pesto/byproduct/HeaderFile.hpp>
+#include <pesto/byproduct/OutputSourceFile.hpp>
+#include <pesto/byproduct/SideSourceFile.hpp>
 #include <pesto/ir/ClastIR.hpp>
 #include <pesto/ir/OpenScopIR.hpp>
 #include <pesto/log/logging.hpp>
 #include <pesto/metadata/FileInfo.hpp>
 #include <pesto/pass/GenClastPass.hpp>
 #include <pesto/pass/ParamTilingPass.hpp>
+#include <pesto/pass/PlutoPass.hpp>
 #include <pesto/pass/SkewPass.hpp>
 #include <pesto/pass/TpzTilingPass.hpp>
 #include <pesto/pipeline/load.hpp>
@@ -28,6 +35,8 @@
 #include <osl/scop.h>
 #include <osl/strings.h>
 #include <osl/util.h>
+
+#include <spdlog/sinks/ostream_sink.h>
 
 namespace {
 
@@ -48,6 +57,39 @@ TEST(Logging, SetLevelAppliesToExistingAndFutureLoggers) {
 	}
 	pesto::log::set_level(spdlog::level::info);
 	EXPECT_EQ(pesto::log::get_logger("test/logging-level")->level(), spdlog::level::info);
+}
+
+TEST(Logging, LeavesTheEmbeddingProgramsLoggersAlone) {
+	// A host logger with the name of a pesto one.
+	auto host = std::make_shared<spdlog::logger>("source");
+	spdlog::register_logger(host);
+	const auto global_level = spdlog::get_level();
+
+	auto ours = pesto::log::get_logger("source");
+	pesto::log::set_level(spdlog::level::err);
+
+	EXPECT_NE(ours.get(), host.get());
+	EXPECT_EQ(spdlog::get("source").get(), host.get());
+	EXPECT_EQ(spdlog::get_level(), global_level);
+	EXPECT_NE(host->level(), spdlog::level::err);
+
+	pesto::log::set_level(spdlog::level::info);
+	spdlog::drop("source");
+}
+
+TEST(Logging, SetSinksRedirectsExistingAndFutureLoggers) {
+	const auto previous = pesto::log::sinks();
+	std::ostringstream out;
+	auto sink = std::make_shared<spdlog::sinks::ostream_sink_mt>(out);
+	sink->set_pattern("%n:%v");
+	pesto::log::set_sinks({sink});
+
+	pesto::log::get_logger("test/sinks-existing")->warn("one");
+	pesto::log::get_logger("test/sinks-future")->warn("two");
+	pesto::log::set_sinks(previous);
+
+	EXPECT_NE(out.str().find("test/sinks-existing:one"), std::string::npos) << out.str();
+	EXPECT_NE(out.str().find("test/sinks-future:two"), std::string::npos) << out.str();
 }
 
 TEST(Logging, SetPatternFormatsEveryLine) {
@@ -117,8 +159,30 @@ TEST(PassManager, RejectsIncompatibleIRBeforeApplyingPass) {
 	bool was_called = false;
 	pesto::PassManager pm;
 	pm.add_pass(std::make_unique<RecordingPass>(was_called, "different-ir"));
-	EXPECT_THROW(pm.run(pesto::Bundle(std::make_unique<TestIR>())), std::runtime_error);
+	EXPECT_EQ(pm.size(), 1u);
+	try {
+		pm.run(pesto::Bundle(std::make_unique<TestIR>()));
+		ADD_FAILURE() << "no exception";
+	} catch (const std::runtime_error &e) {
+		// The message names the pass and the IR: a library caller may not see the logs.
+		EXPECT_NE(std::string(e.what()).find("'recording'"), std::string::npos) << e.what();
+		EXPECT_NE(std::string(e.what()).find("'test-ir'"), std::string::npos) << e.what();
+	}
 	EXPECT_FALSE(was_called);
+}
+
+TEST(MetadataContainer, FindNeverStores) {
+	pesto::MetadataContainer metadata;
+	EXPECT_EQ(metadata.find<int>(), nullptr);
+	EXPECT_FALSE(metadata.has<int>());
+	metadata.set(3);
+	ASSERT_NE(metadata.find<int>(), nullptr);
+	EXPECT_EQ(*metadata.find<int>(), 3);
+	const auto &read_only = metadata;
+	EXPECT_EQ(read_only.get<int>(), 3);
+	EXPECT_THROW(read_only.get<double>(), std::out_of_range);
+	EXPECT_EQ(metadata.get<double>(), 0.0); // the non-const get() stores a default
+	EXPECT_EQ(metadata.size(), 2u);
 }
 
 TEST(PassManager, RunsCompatiblePass) {
@@ -324,17 +388,42 @@ TEST(GenClast, DefaultCodegenContextIsZero) {
 	EXPECT_EQ(std::get<int>(pass.options().codegen_context.spec), 0);
 }
 
-TEST(PlutoOptions, RejectsInvalidTileSizesWithoutChangingTheConfiguration) {
-	pesto::PlutoWrapper pluto;
-	pluto.set_tile_sizes({1, 3, 64});
-	EXPECT_THROW(pluto.set_tile_sizes({0}), std::invalid_argument);
-	EXPECT_THROW(pluto.set_tile_sizes({-1, 3}), std::invalid_argument);
-	EXPECT_THROW(pluto.set_tile_sizes(std::vector<int>{}), std::invalid_argument);
-	EXPECT_THROW(pluto.push_tile_size(0), std::invalid_argument);
-	EXPECT_EQ(pluto.get_options().tile_sizes_len, 3);
-	EXPECT_EQ(pluto.get_options().tile_sizes[0], 1);
-	EXPECT_EQ(pluto.get_options().tile_sizes[1], 3);
-	EXPECT_EQ(pluto.get_options().tile_sizes[2], 64);
+TEST(PlutoOptions, RejectsInvalidTileSizes) {
+	for (const std::vector<int> &sizes : {std::vector<int>{0}, {-1, 3}, {}}) {
+		pesto::PlutoWrapper::Options options;
+		options.tile_sizes = sizes;
+		EXPECT_THROW(pesto::PlutoWrapper{options}, std::invalid_argument);
+		pesto::pass::PlutoPass::Options pass_options;
+		pass_options.pluto = options;
+		EXPECT_THROW(pesto::pass::PlutoPass{pass_options}, std::invalid_argument);
+	}
+	EXPECT_THROW(pesto::pipeline::load_pipeline_from_string(
+					 R"({"passes": [{"uuid": "pluto", "options": {"tile-sizes": [0]}}]})"),
+				 std::invalid_argument);
+}
+
+TEST(PlutoOptions, JsonKeysSetTheOptionsFields) {
+	using pesto::pass::PlutoPass;
+	pesto::pipeline::PassManagerBuilder builder;
+	pesto::pipeline::PlutoPB pb;
+	const auto json = pesto::pipeline::Json::parse(R"({"uuid": "pluto", "options": {
+		"tile": true, "parallel": true, "silent": false, "fuse": "smart", "tile-sizes": [64, 16],
+		"iss": true, "ft": 1, "codegen_context": false, "check_legality": false}})");
+	const auto pass = pb.build(builder, json);
+	const auto &options = dynamic_cast<const PlutoPass &>(*pass).options();
+
+	EXPECT_TRUE(options.pluto.should_tile);
+	EXPECT_TRUE(options.pluto.should_parallelize);
+	EXPECT_FALSE(options.pluto.is_silent);
+	EXPECT_EQ(options.pluto.fuse, pesto::PlutoWrapper::FusePolicy::kSmart);
+	EXPECT_EQ(options.pluto.tile_sizes, (std::vector<int>{64, 16}));
+	EXPECT_EQ(options.pluto.should_split_index_set, true);
+	EXPECT_EQ(options.pluto.first_tiled_depth, 1);
+	EXPECT_EQ(options.pluto.parameter_lower_bound, 0);
+	EXPECT_FALSE(options.should_check_legality);
+	// Keys left out keep pesto's default, or Pluto's for the optional fields.
+	EXPECT_TRUE(options.pluto.should_use_isl_dep);
+	EXPECT_FALSE(options.pluto.should_use_glpk.has_value());
 }
 
 // Post-Pluto scops of test/GTest/data, made by pesto with a dump-osl pass after Pluto.
@@ -360,11 +449,37 @@ std::string apply_and_print(pesto::pass::IPass &pass, const std::string &scop_na
 	char *text = nullptr;
 	size_t size = 0;
 	FILE *stream = open_memstream(&text, &size);
-	clast_pprint(stream, clast.root(), 0, clast.get_cloog_options());
+	clast_pprint(stream, clast.root(), 0, clast.cloog_options());
 	fclose(stream);
 	std::string printed(text, size);
 	free(text);
 	return printed;
+}
+
+TEST(PlutoWrapper, RunsOnItsOwnAndKeepsNoState) {
+	pesto::PlutoWrapper::Options options;
+	options.should_tile = true;
+	const pesto::PlutoWrapper pluto(options);
+
+	pesto::util::TemporaryDirectory dir;
+	auto schedule = [&] {
+		pesto::Bundle bundle =
+			pesto::read_source(std::string(PESTO_TEST_DATA_DIR) + "/tri.c", dir.path() / "tri.pesto.c");
+		osl_scop_p scop = bundle.ir<pesto::ir::OpenScopIR>().release();
+		pluto.run(scop);
+		char *text = nullptr;
+		size_t size = 0;
+		FILE *stream = open_memstream(&text, &size);
+		osl_scop_print(stream, scop);
+		fclose(stream);
+		std::string printed(text, size);
+		free(text);
+		osl_scop_free(scop);
+		return printed;
+	};
+	const std::string first = schedule();
+	EXPECT_FALSE(first.empty());
+	EXPECT_EQ(schedule(), first);
 }
 
 pesto::pass::ParamTilingPass::Options algebraic_tiling() {
@@ -396,6 +511,77 @@ TEST(PassReuse, ParamTilingKeepsNoStateBetweenRuns) {
 
 TEST(PassReuse, TpzTilingKeepsNoStateBetweenRuns) {
 	expect_reusable<pesto::pass::TpzTilingPass>(pesto::pass::TpzTilingPass::Options(), "jac.scop");
+}
+
+// A pass that writes headers needs the output path: it never falls back to the current directory.
+template <class Pass> void expect_headers_need_file_info(const typename Pass::Options &options, const char *scop_name) {
+	pesto::util::TemporaryDirectory dir;
+	const auto cwd = std::filesystem::current_path();
+	std::filesystem::current_path(dir.path());
+	Pass pass(options);
+	pesto::Bundle bundle(std::make_unique<pesto::ir::OpenScopIR>(read_scop(scop_name)));
+	EXPECT_THROW(pass.apply(std::move(bundle)), std::invalid_argument);
+	const bool wrote_something =
+		std::filesystem::directory_iterator(dir.path()) != std::filesystem::directory_iterator();
+	std::filesystem::current_path(cwd);
+	EXPECT_FALSE(wrote_something);
+}
+
+TEST(SideFiles, ParamTilingHeadersNeedFileInfo) {
+	expect_headers_need_file_info<pesto::pass::ParamTilingPass>(algebraic_tiling(), "tri.scop");
+}
+
+TEST(SideFiles, TpzTilingHeadersNeedFileInfo) {
+	expect_headers_need_file_info<pesto::pass::TpzTilingPass>(pesto::pass::TpzTilingPass::Options(), "jac.scop");
+}
+
+TEST(ByProducts, LookupByTypeFindsSubclasses) {
+	struct GuardedHeader : pesto::byproduct::HeaderFile {
+		using HeaderFile::HeaderFile;
+	};
+	pesto::Bundle bundle;
+	bundle.add_byproduct(std::make_unique<pesto::byproduct::HeaderFile>("a.h"));
+	bundle.add_byproduct(std::make_unique<pesto::byproduct::SideSourceFile>("b.h"));
+	bundle.add_byproduct(std::make_unique<GuardedHeader>("c.h"));
+
+	const auto headers = bundle.byproducts_of<pesto::byproduct::HeaderFile>();
+	ASSERT_EQ(headers.size(), 2u);
+	EXPECT_EQ(headers[0]->path(), "a.h");
+	EXPECT_EQ(headers[1]->path(), "c.h");
+	EXPECT_EQ(bundle.byproducts_of<pesto::byproduct::SideSourceFile>().size(), 1u);
+	EXPECT_TRUE(bundle.byproducts_of<pesto::byproduct::OutputSourceFile>().empty());
+}
+
+TEST(ByProducts, TpzTilingRecordsTheHeadersItWrites) {
+	pesto::util::TemporaryDirectory dir;
+	pesto::Bundle bundle(std::make_unique<pesto::ir::OpenScopIR>(read_scop("jac.scop")));
+	bundle.metadata.set(pesto::metadata::FileInfo{dir.path() / "jac.c", dir.path() / "jac.pesto.c"});
+	pesto::pass::TpzTilingPass::Options options;
+	options.maxcut_source = pesto::pass::TpzTilingPass::MaxcutSource::kTrahrhe;
+	const pesto::Bundle result = pesto::pass::TpzTilingPass(options).apply(std::move(bundle));
+
+	EXPECT_TRUE(result.byproducts_of<pesto::byproduct::HeaderFile>().empty());
+	const auto side_files = result.byproducts_of<pesto::byproduct::SideSourceFile>();
+	ASSERT_EQ(side_files.size(), 2u);
+	for (const auto *file : side_files) {
+		EXPECT_TRUE(std::filesystem::exists(file->path())) << file->path();
+	}
+	EXPECT_EQ(side_files[0]->path().filename(), "jac.pesto.maxcut.h");
+	EXPECT_EQ(side_files[1]->path().filename(), "jac.pesto.trahrhe.n0.h");
+}
+
+TEST(TpzTiling, RejectsCloogSeparation) {
+	using pesto::pass::TpzTilingPass;
+	TpzTilingPass::Options options;
+	EXPECT_NO_THROW(TpzTilingPass{options});
+	options.gen_clast.stmt_opt_first_levels = {-1, -1};
+	EXPECT_NO_THROW(TpzTilingPass{options});
+
+	options.gen_clast.stmt_opt_first_levels = {-1, 0};
+	EXPECT_THROW(TpzTilingPass{options}, std::invalid_argument);
+	options.gen_clast.stmt_opt_first_levels.clear();
+	options.gen_clast.opt_first_level = 2;
+	EXPECT_THROW(TpzTilingPass{options}, std::invalid_argument);
 }
 
 TEST(PassReuse, ScheduledFallbackLeavesTheOptionsUnchanged) {

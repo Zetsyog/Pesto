@@ -13,13 +13,15 @@
 
 namespace pesto::byproduct {
 
+/**
+ * The generated code of a code generation pass (CloogCodegenPass), in a temporary file that
+ * emit_source() puts in place of the scop.
+ */
 class OutputSourceFile : public IByProduct {
   public:
-	bool should_run_preprocessor;
+	explicit OutputSourceFile(std::filesystem::path path);
 
-	OutputSourceFile(std::filesystem::path path);
-	virtual ~OutputSourceFile() = default;
-	virtual std::filesystem::path path() const;
+	std::filesystem::path path() const override;
 
   private:
 	std::filesystem::path path_;

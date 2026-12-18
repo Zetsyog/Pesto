@@ -13,13 +13,15 @@
 
 namespace pesto::byproduct {
 
+/**
+ * A file written next to the output that emit_source() does not include on its own: the
+ * generated code refers to it where it needs it (as the trahrhe and maxcut headers of TpzTilingPass).
+ */
 class SideSourceFile : public IByProduct {
   public:
-	bool should_run_preprocessor;
+	explicit SideSourceFile(std::filesystem::path path);
 
-	SideSourceFile(std::filesystem::path path);
-	virtual ~SideSourceFile() = default;
-	virtual std::filesystem::path path() const;
+	std::filesystem::path path() const override;
 
   private:
 	std::filesystem::path path_;

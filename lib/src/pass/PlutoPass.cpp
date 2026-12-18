@@ -5,11 +5,14 @@
  * Copyright (c) 2024 Clément Rossetti
  */
 
+#include <algorithm>
 #include <iostream>
 #include <map>
+#include <optional>
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <isl/ctx.h>
@@ -32,32 +35,13 @@
 #include <pluto/program.h>
 
 #include <pesto/Bundle.hpp>
-#include <pesto/PlutoWrapper.hpp>
 #include <pesto/ir/OpenScopIR.hpp>
 #include <pesto/ir/Scop2Isl.hpp>
 #include <pesto/metadata/VarDecl.hpp>
 #include <pesto/pass/PlutoPass.hpp>
 #include <pesto/support/isl.h>
 
-namespace {
-// Turns on Pluto's own debug output (to stdout), for debugging pesto.
-constexpr bool kIsPlutoDebugOn = false;
-
-// Puts an int back to its value when the scope ends, exception or not.
-class RestoreOnExit {
-  public:
-	explicit RestoreOnExit(int &value) : value_(value), saved_(value) {}
-	~RestoreOnExit() {
-		value_ = saved_;
-	}
-	RestoreOnExit(const RestoreOnExit &) = delete;
-	RestoreOnExit &operator=(const RestoreOnExit &) = delete;
-
-  private:
-	int &value_;
-	int saved_;
-};
-} // namespace
+#include <pesto/PlutoWrapper.hpp>
 
 using namespace pesto::pass;
 
@@ -138,18 +122,8 @@ isl_stat build_proj(__isl_take isl_set *new_set, void *user) {
 
 PlutoPass::PlutoPass() : PlutoPass(Options()) {}
 
-PlutoPass::PlutoPass(Options options) : IPass("pluto"), options_(options) {
-	this->pluto_.silent(!kIsPlutoDebugOn)
-		.quiet(!kIsPlutoDebugOn)
-		.debug(kIsPlutoDebugOn)
-		.more_debug(kIsPlutoDebugOn)
-		.identity(false)
-		.isl_dep(true)
-		.tile(false)
-		.diamond_tile(false)
-		.parallel(false)
-		.prevector(false)
-		.unroll_jam(false);
+PlutoPass::PlutoPass(Options options) : IPass("pluto"), options_(std::move(options)) {
+	PlutoWrapper check(options_.pluto); // throws on invalid options
 }
 
 PlutoPass::~PlutoPass() {
@@ -372,16 +346,11 @@ pesto::Bundle PlutoPass::apply(pesto::Bundle &&bundle) {
 		deps = compute_deps(ctx, c_scop);
 	}
 
-	// --quiet (info logging off) wins over the pipeline's "silent": false, for this run only.
 	{
-		PlutoOptions &pluto_options = this->pluto_.get_options();
-		RestoreOnExit restore_silent(pluto_options.silent);
-		RestoreOnExit restore_quiet(pluto_options.quiet);
-		if (!logger_->should_log(spdlog::level::info)) {
-			pluto_options.silent = 1;
-			pluto_options.quiet = 1;
-		}
-		this->pluto_.run(c_scop);
+		// pesto's --quiet (info logs off) wins over "silent": false.
+		PlutoWrapper::Options pluto_options = options_.pluto;
+		pluto_options.is_silent = pluto_options.is_silent || !logger_->should_log(spdlog::level::info);
+		PlutoWrapper(std::move(pluto_options)).run(c_scop);
 	}
 
 	osl_loop_p ll = (osl_loop_p)osl_generic_lookup(c_scop->extension, OSL_URI_LOOP);

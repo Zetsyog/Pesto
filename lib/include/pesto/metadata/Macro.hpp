@@ -10,24 +10,29 @@
 #include <string>
 #include <vector>
 
-#include <pesto/MetadataContainer.hpp>
-
 namespace pesto::metadata {
+
 /**
- * A metadata that holds a list of macros that will be included at the top of
- * the generated C code
+ * Lines that emit_source() puts before the generated code, filled by the passes.
  */
 struct Macro {
-	std::vector<std::string> preprocessed_list; // macro that will be resolved by the preprocessor
-	std::vector<std::string>
-		non_processed_list; // list of macros that should be included as is without any processing (e.g. for trahrhe)
+	/**
+	 * Lines the preprocessor expands into the generated code and then drops: usually the
+	 * statement macros (`#define S1(i) ...`).
+	 */
+	std::vector<std::string> to_preprocess;
+	/** Lines copied as they are at the top of the output: includes, DIVn defaults, comments. */
+	std::vector<std::string> verbatim;
 
-	void define(std::string name, std::string value) {
-		this->preprocessed_list.push_back("#define " + name + " " + value);
+	/** Adds `#define name value` to to_preprocess. */
+	void define(const std::string &name, const std::string &value) {
+		to_preprocess.push_back("#define " + name + " " + value);
 	}
 
-	void define_func(std::string name, std::string args, std::string value) {
-		this->preprocessed_list.push_back("#define " + name + "(" + args + ") " + value);
+	/** Adds `#define name(args) value` to to_preprocess. */
+	void define_func(const std::string &name, const std::string &args, const std::string &value) {
+		to_preprocess.push_back("#define " + name + "(" + args + ") " + value);
 	}
 };
+
 } // namespace pesto::metadata
