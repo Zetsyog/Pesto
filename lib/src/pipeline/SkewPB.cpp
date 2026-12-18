@@ -28,10 +28,11 @@ std::unique_ptr<pesto::pass::IPass> SkewPB::build(PassManagerBuilder &builder, c
 	std::vector<std::string> lines;
 	for (const auto &line : j["transform"])
 		lines.push_back(get_string(get_id(), "transform", line));
-	SkewPass::Options options;
-	options.transform = std::move(lines);
-
-	if (j.contains("substitute")) {
+	// Built as a return value, never assigned: GCC 16 warns (-Wmaybe-uninitialized, falsely)
+	// when an empty std::optional of a vector is assigned or emplaced into.
+	auto parse_substitutions = [&]() -> std::optional<std::vector<SkewPass::Substitution>> {
+		if (!j.contains("substitute"))
+			return std::nullopt;
 		const Json &subs = j["substitute"];
 		if (!subs.is_array()) {
 			config_error(get_id(), "option 'substitute' must be an array with one object per statement");
@@ -52,8 +53,10 @@ std::unique_ptr<pesto::pass::IPass> SkewPB::build(PassManagerBuilder &builder, c
 			}
 			all.push_back(std::move(s));
 		}
-		options.substitutions = std::move(all);
-	}
+		return all;
+	};
+	SkewPass::Options options{std::move(lines), parse_substitutions()};
+
 	try {
 		return std::make_unique<SkewPass>(std::move(options));
 	} catch (const std::runtime_error &e) {
