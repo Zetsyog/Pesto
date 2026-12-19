@@ -10,7 +10,7 @@ Full and detailed json configuration optionss for this pass with default values.
         ...
         {
             "uuid": "param-tiling",
-            "gen-trahrhe": true,
+            "gen-trahrhe": false,
             "trahrhe-use-dichotomy": true,
             "bound-compute-method": "default", 
             "types": [
@@ -47,6 +47,7 @@ Unique identifier of the pass. Case sensitive.
 
 ### `gen-trahrhe`
 
+_Boolean_. Default is `false`: set it to `true` to get the header.
 Whether the program should call the trahrhe software to generate header C files.
 Those definition files contains the trahrhe functions used to compute tile bounds. They are mandatory so the program can be compiled.
 The only valid reason to set this to false, is if the header files already exists, or if they are computed by another mean.

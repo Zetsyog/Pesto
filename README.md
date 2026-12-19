@@ -165,6 +165,9 @@ alone, without libpesto and its requirements.
 
 ## CLI interface
 
+New to pesto? Follow the [getting-started tutorial](doc/tutorial.md): a kernel, a
+pipeline, the generated code explained, and how to run it and check the result.
+
 After building, the executable is `build/cli/pesto`. Transformations are selected
 with a JSON pipeline. `test/workflow/default.json` runs Pluto, then generates C
 through CLooG:
