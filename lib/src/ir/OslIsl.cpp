@@ -15,7 +15,7 @@
 #include <utility>
 #include <vector>
 
-#include <isl/cpp.h>
+#include "ir/isl_cpp.hpp"
 
 #include <osl/body.h>
 #include <osl/extensions/arrays.h>
@@ -94,16 +94,29 @@ isl::space make_param_space(isl_ctx *ctx, const osl_scop *scop) {
 	return isl::manage(space);
 }
 
-/** The iterator names of a statement's body, or none. */
-const osl_strings *body_iterators(const osl_statement *stmt) {
-	const auto *body = static_cast<const osl_body *>(osl_generic_lookup(stmt->extension, OSL_URI_BODY));
+/** The body of a statement (its `body` extension, or the body of its `extbody`), or null. */
+osl_body_p statement_body(const osl_statement *stmt) {
+	auto *body = static_cast<osl_body_p>(osl_generic_lookup(stmt->extension, OSL_URI_BODY));
 	if (body == nullptr) {
-		const auto *extbody = static_cast<const osl_extbody *>(osl_generic_lookup(stmt->extension, OSL_URI_EXTBODY));
+		auto *extbody = static_cast<osl_extbody_p>(osl_generic_lookup(stmt->extension, OSL_URI_EXTBODY));
 		if (extbody != nullptr)
 			body = extbody->body;
 	}
+	return body;
+}
+
+/** The iterator names of a statement's body, or none. */
+const osl_strings *body_iterators(const osl_statement *stmt) {
+	const osl_body *body = statement_body(stmt);
 	return body != nullptr ? body->iterators : nullptr;
 }
+
+struct StringsDeleter {
+	void operator()(osl_strings_p strings) const {
+		osl_strings_free(strings);
+	}
+};
+using Strings = std::unique_ptr<osl_strings, StringsDeleter>;
 
 int nb_iterators(const osl_statement *stmt, std::size_t index) {
 	if (stmt->domain == nullptr)
@@ -242,8 +255,12 @@ isl::set align_to(isl::set set, const isl::space &params, std::string_view what)
 	return set;
 }
 
-/** Scatterings for each statement of `scop`, from maps whose domains are named `S_<i>`. */
-std::vector<Relation> build_scatterings(const osl_scop *scop, const std::vector<isl::map> &maps) {
+/**
+ * Scatterings for each statement of `scop`, from maps whose domains are named `S_<i>`, with
+ * `iterators[i]` input dims (the statement's iterator count when `iterators` is empty).
+ */
+std::vector<Relation> build_scatterings(const osl_scop *scop, const std::vector<isl::map> &maps,
+										const std::vector<int> &iterators = {}) {
 	std::vector<Relation> relations;
 	std::size_t index = 0;
 	const int precision = scop_precision(scop);
@@ -251,9 +268,9 @@ std::vector<Relation> build_scatterings(const osl_scop *scop, const std::vector<
 		const std::string what = std::format("{} scattering", statement_name(index));
 		const isl::map &map = maps[index];
 		const int n_in = isl_space_dim(map.space().get(), isl_dim_in);
-		if (n_in != nb_iterators(stmt, index))
-			throw ConversionError(
-				std::format("{}: {} input dims for {} iterators", what, n_in, nb_iterators(stmt, index)));
+		const int n_iter = iterators.empty() ? nb_iterators(stmt, index) : iterators[index];
+		if (n_in != n_iter)
+			throw ConversionError(std::format("{}: {} input dims for {} iterators", what, n_in, n_iter));
 		relations.emplace_back(guarded(what, [&] {
 			return detail::map_to_relation(map.get(), OSL_TYPE_SCATTERING, precision_of(stmt->scattering, precision));
 		}));
@@ -441,6 +458,51 @@ void IslScop::set_access(std::size_t statement, std::size_t access, __isl_take i
 	});
 }
 
+void IslScop::set_statement(std::size_t statement, __isl_take isl_set *domain, __isl_take isl_map *scattering,
+							std::vector<isl_map *> accesses) {
+	isl::set d = isl::manage(domain);
+	isl::map sched = isl::manage(scattering);
+	std::vector<isl::map> maps;
+	for (isl_map *a : accesses)
+		maps.push_back(isl::manage(a));
+	Impl::Statement &s = impl_->at(statement);
+	guarded(std::format("set_statement({})", statement), [&] {
+		if (d.is_null() || sched.is_null() || std::ranges::any_of(maps, [](const isl::map &m) { return m.is_null(); }))
+			throw ConversionError("null set or map");
+		if (maps.size() != s.accesses.size())
+			throw ConversionError(std::format("{} accesses for {}", maps.size(), s.accesses.size()));
+		d = align_to(d, impl_->params, "domain");
+		const char *tuple = isl_set_get_tuple_name(d.get());
+		if (tuple == nullptr || tuple != statement_name(statement))
+			throw ConversionError(std::format("the domain is not named {}", statement_name(statement)));
+		auto same_domain = [&](const isl::map &m) {
+			isl_space *space = isl_space_domain(isl_map_get_space(m.get()));
+			const isl_bool same = isl_space_is_equal(space, d.space().get());
+			isl_space_free(space);
+			return same == isl_bool_true;
+		};
+		sched = align_to(sched, impl_->params, "scattering");
+		if (!same_domain(sched))
+			throw ConversionError("the scattering's domain is not the new domain");
+		for (std::size_t k = 0; k < maps.size(); ++k) {
+			maps[k] = align_to(maps[k], impl_->params, "access");
+			if (!same_domain(maps[k]))
+				throw ConversionError(std::format("access {}: its domain is not the new domain", k));
+			isl_space *old_range = isl_space_range(isl_map_get_space(s.accesses[k].relation.get()));
+			isl_space *new_range = isl_space_range(isl_map_get_space(maps[k].get()));
+			const isl_bool same = isl_space_is_equal(old_range, new_range);
+			isl_space_free(old_range);
+			isl_space_free(new_range);
+			if (same != isl_bool_true)
+				throw ConversionError(std::format("access {}: not the array it replaces", k));
+		}
+		s.domain = d;
+		s.scattering = sched;
+		for (std::size_t k = 0; k < maps.size(); ++k)
+			s.accesses[k].relation = maps[k];
+	});
+}
+
 __isl_give isl_union_set *IslScop::domains() const {
 	return guarded("domains", [&] {
 		isl::union_set result = isl::union_set::empty(isl::ctx(impl_->ctx));
@@ -585,14 +647,30 @@ void to_osl(const IslScop &isl, osl_scop_p scop) {
 	std::vector<Relation> domains;
 	std::vector<isl::map> scatterings;
 	std::vector<RelationList> accesses;
+	std::vector<int> iterator_counts;
+	std::vector<Strings> new_iterators; // null: the body keeps its iterators
 	std::size_t index = 0;
 	for (const osl_statement *stmt = scop->statement; stmt != nullptr; stmt = stmt->next, ++index) {
 		const std::string name = statement_name(index);
 		isl::set domain = isl::manage(isl.domain(index));
 		const int n_dim = isl_set_dim(domain.get(), isl_dim_set);
-		if (n_dim != nb_iterators(stmt, index))
-			throw ConversionError(
-				std::format("to_osl: {} has {} iterators, its isl domain {}", name, nb_iterators(stmt, index), n_dim));
+		iterator_counts.push_back(n_dim);
+		new_iterators.emplace_back();
+		if (n_dim != nb_iterators(stmt, index)) {
+			// Other iterators (set_statement()): the body takes the names of the isl domain.
+			if (statement_body(stmt) == nullptr)
+				throw ConversionError(
+					std::format("to_osl: {} has {} iterators, its isl domain {}, and no body to rename", name,
+								nb_iterators(stmt, index), n_dim));
+			Strings names(osl_strings_malloc());
+			for (int d = 0; d < n_dim; ++d) {
+				const char *dim = isl_set_get_dim_name(domain.get(), isl_dim_set, d);
+				if (dim == nullptr)
+					throw ConversionError(std::format("to_osl: {} iterator {} has no name", name, d));
+				osl_strings_add(names.get(), dim);
+			}
+			new_iterators.back() = std::move(names);
+		}
 		domains.emplace_back(guarded(std::format("{} domain", name), [&] {
 			return detail::set_to_relation(domain.get(), OSL_TYPE_DOMAIN, precision_of(stmt->domain, precision));
 		}));
@@ -621,7 +699,7 @@ void to_osl(const IslScop &isl, osl_scop_p scop) {
 		}
 		accesses.push_back(std::move(list));
 	}
-	std::vector<Relation> scattering_relations = build_scatterings(scop, scatterings);
+	std::vector<Relation> scattering_relations = build_scatterings(scop, scatterings, iterator_counts);
 
 	osl_relation_free(scop->context);
 	scop->context = context.release();
@@ -631,6 +709,11 @@ void to_osl(const IslScop &isl, osl_scop_p scop) {
 		stmt->domain = domains[index].release();
 		osl_relation_list_free(stmt->access);
 		stmt->access = accesses[index].release();
+		if (new_iterators[index]) {
+			osl_body_p body = statement_body(stmt);
+			osl_strings_free(body->iterators);
+			body->iterators = new_iterators[index].release();
+		}
 	}
 	commit_scatterings(scop, std::move(scattering_relations));
 }

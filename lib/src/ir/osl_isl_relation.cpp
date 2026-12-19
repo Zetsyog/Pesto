@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-#include <isl/cpp.h>
+#include "ir/isl_cpp.hpp"
 #include <isl/mat.h>
 
 #include <osl/macros.h>

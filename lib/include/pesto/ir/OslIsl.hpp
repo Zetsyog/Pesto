@@ -13,6 +13,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include <isl/ctx.h>
 #include <isl/map.h>
@@ -100,6 +101,16 @@ class IslScop {
 	void set_scattering(std::size_t statement, __isl_take isl_map *scattering);
 	void set_access(std::size_t statement, std::size_t access, __isl_take isl_map *relation);
 
+	/**
+	 * Replaces the domain, scattering and accesses of a statement at once, in a space that may
+	 * differ from the old one: other iterators. The domain stays named `S_<statement>`; the
+	 * scattering and the accesses map from it; the accesses keep their count, order, types and
+	 * arrays. to_osl() then gives the statement's body the domain's dim names as iterators.
+	 * Throws ConversionError otherwise.
+	 */
+	void set_statement(std::size_t statement, __isl_take isl_set *domain, __isl_take isl_map *scattering,
+					   std::vector<isl_map *> accesses);
+
 	/** The domains of all statements, each intersected with the context. */
 	__isl_give isl_union_set *domains() const;
 	/** The scatterings of all statements. */
@@ -131,9 +142,10 @@ IslScop to_isl(isl_ctx *ctx, const osl_scop *scop);
 
 /**
  * Writes `isl` back into `scop`: its context, and the domain, scattering and accesses of each
- * statement. Bodies and extensions stay. `scop` must be the scop `isl` comes from, or one with the
- * same statements and iterators: throws ConversionError otherwise, and then leaves `scop` as it
- * was. When the scattering dimension count changes, the `scatnames` extension is generated anew.
+ * statement. Bodies and extensions stay, except the iterators of a statement whose isl domain has
+ * other dims (IslScop::set_statement()): its body takes their names. `scop` must be the scop
+ * `isl` comes from, or one with the same statements: throws ConversionError otherwise, and then
+ * leaves `scop` as it was. When the scattering dimension count changes, the `scatnames` extension is generated anew.
  */
 void to_osl(const IslScop &isl, osl_scop_p scop);
 

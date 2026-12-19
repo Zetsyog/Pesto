@@ -36,6 +36,7 @@
 // IRs
 #include <pesto/ir/ClastIR.hpp>
 #include <pesto/ir/IR.hpp>
+#include <pesto/ir/IslIR.hpp>
 #include <pesto/ir/OpenScopIR.hpp>
 #include <pesto/ir/OslIsl.hpp>
 

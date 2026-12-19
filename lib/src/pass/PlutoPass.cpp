@@ -35,6 +35,7 @@
 #include <pluto/pluto_internal.h>
 #include <pluto/program.h>
 
+#include "ir/dependences.hpp"
 #include <pesto/Bundle.hpp>
 #include <pesto/ir/OpenScopIR.hpp>
 #include <pesto/ir/OslIsl.hpp>
@@ -133,29 +134,9 @@ PlutoPass::~PlutoPass() {
 
 static __isl_give isl_union_map *compute_deps(isl_ctx *ctx, osl_scop_p scop) {
 	pesto::ir::IslScop conv = pesto::ir::to_isl(ctx, scop);
-
 	isl_union_map *sched = conv.schedule();
-	isl_union_map *reads = conv.reads();
-	isl_union_map *writes = isl_union_map_union(conv.writes(), conv.may_writes());
-
-	/* pairs of accesses hitting the same array element, at least one a write */
-	isl_union_map *wr =
-		isl_union_map_apply_range(isl_union_map_copy(writes), isl_union_map_reverse(isl_union_map_copy(reads)));
-	isl_union_map *rw =
-		isl_union_map_apply_range(isl_union_map_copy(reads), isl_union_map_reverse(isl_union_map_copy(writes)));
-	isl_union_map *ww =
-		isl_union_map_apply_range(isl_union_map_copy(writes), isl_union_map_reverse(isl_union_map_copy(writes)));
-
-	isl_union_map *conflict = isl_union_map_union(wr, isl_union_map_union(rw, ww));
-
-	/* keep only the pairs ordered by the ORIGINAL schedule */
-	isl_union_map *before = isl_union_map_lex_lt_union_map(isl_union_map_copy(sched), isl_union_map_copy(sched));
-	isl_union_map *deps = isl_union_map_intersect(conflict, before);
-	deps = isl_union_map_coalesce(deps);
-
+	isl_union_map *deps = pesto::ir::detail::memory_dependences(conv, sched);
 	isl_union_map_free(sched);
-	isl_union_map_free(reads);
-	isl_union_map_free(writes);
 	return deps;
 }
 
