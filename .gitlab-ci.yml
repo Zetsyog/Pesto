@@ -27,8 +27,9 @@ workflow:
     - if: $CI_PIPELINE_SOURCE == "web"
     # release tags (see doc/releasing.md)
     - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+(-rc\.[1-9]\d*)?$/
-    # merged commits on the default branch → keeps the pipeline badge meaningful
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    # merged commits on the default branch → keeps the pipeline badge meaningful.
+    # Not the release commit: it is pushed with its tag, whose pipeline tests it.
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_MESSAGE !~ /^chore\(release\)/
     - when: never
 
 build:pesto:
@@ -123,6 +124,20 @@ test:style:
   # Naming and header rules of doc/conventions.md (clang-tidy), see utilities/check-style.sh.
   script:
     - docker run --rm "$DOCKER_IMAGE" sh -c 'utilities/check-style.sh build -j 4'
+
+# clang-format on lib/, cli/ and test/GTest/, see utilities/format.sh. Needs no build of pesto,
+# so it starts at once. clang-format comes from PyPI: Debian packages an older version, which
+# formats differently. Keep the pin on the version the tree is formatted with.
+test:format:
+  stage: test
+  tags:
+    - ci.inria.fr
+    - large
+  image: python:3.13-slim
+  needs: []
+  script:
+    - pip install --quiet --root-user-action=ignore clang-format==21.1.8
+    - utilities/format.sh --check
 
 # Every PolyBench/NPDP kernel through every pipeline, always on the medium dataset
 # to keep it fast, whatever PESTO_BENCH_DATASET says (only the dataset is

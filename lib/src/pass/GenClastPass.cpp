@@ -6,6 +6,7 @@
  */
 
 #include <cstring>
+#include <format>
 #include <iostream>
 #include <regex>
 #include <set>
@@ -85,11 +86,11 @@ void rename_clashing_scatnames(osl_scop_p scop, std::shared_ptr<spdlog::logger> 
 	osl_loop_p loops = (osl_loop_p)osl_generic_lookup(scop->extension, OSL_URI_LOOP);
 	for (size_t i = 0; i < osl_strings_size(scatnames->names); i++) {
 		std::string name = scatnames->names->string[i];
-		if (used.count(name) == 0) {
+		if (!used.contains(name)) {
 			continue;
 		}
 		std::string fresh = "__pesto_" + name;
-		while (taken.count(fresh) != 0) {
+		while (taken.contains(fresh)) {
 			fresh += "_";
 		}
 		taken.insert(fresh);
@@ -158,7 +159,7 @@ Bundle GenClastPass::apply(Bundle &&bundle) {
 		}
 		char *str = osl_strings_sprint(body->expression);
 		std::string stmt_body = std::string(str);
-		macro.define_func("S" + std::to_string(idx + 1), args, stmt_body);
+		macro.define_func(std::format("S{}", idx + 1), args, stmt_body);
 		logger_->debug("Defined macro S{}({}) as '{}'", idx + 1, args.c_str(), stmt_body.c_str());
 
 		free(str);

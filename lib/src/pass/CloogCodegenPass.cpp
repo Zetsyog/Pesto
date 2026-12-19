@@ -78,7 +78,7 @@ Bundle CloogCodegenPass::apply(Bundle &&bundle) {
 	auto &macro = bundle.metadata.get<pesto::metadata::Macro>();
 	for (const auto &[name, definition] : kHelpers) {
 		const std::string guard = std::string("#ifndef ") + name;
-		if (std::find(macro.verbatim.begin(), macro.verbatim.end(), guard) != macro.verbatim.end()) {
+		if (std::ranges::contains(macro.verbatim, guard)) {
 			continue;
 		}
 		macro.verbatim.push_back(guard);

@@ -1,0 +1,14 @@
+{
+    "passes": [
+        {
+            "uuid": "pluto",
+            "options": { "tile": true, "parallel": true }
+        },
+        {
+            "uuid": "param-tiling",
+            "gen-trahrhe": true,
+            "types": ["algebraic"]
+        },
+        { "uuid": "codegen-cloog" }
+    ]
+}

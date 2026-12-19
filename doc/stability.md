@@ -105,12 +105,15 @@ The installed headers, `<pesto/...>` (`lib/include/pesto/` in the sources), desc
 and by-products, `pipeline::load_pipeline`, `read_source` / `emit_source`, and logging. The C helpers of
 `<pesto/support/*.h>` are installed but not covered (see below).
 
+The headers are C++23: `pesto::pesto` requires `cxx_std_23` of the targets that link it.
+
 The promise is source compatibility: a program that builds against 1.x builds, and behaves the
 same, against a later 1.y. A minor release may add:
 
 - classes, functions, overloads, metadata and by-product types;
-- `Options` fields, with defaults that keep the previous behavior: set fields by name
-  (`options.should_tile_reduction = false;`), not by aggregate initialization in field order;
+- `Options` fields, with defaults that keep the previous behavior. Existing fields keep their
+  order, so set fields by name, with designated initializers (`{.should_tile_reduction = false}`)
+  or by assignment, not by aggregate initialization in field order;
 - enumerators to an enum: a `switch` over a pesto enum needs a `default`;
 - virtual functions to `pass::IPass` and `ir::IR`, with a default implementation;
 - members to classes, and new IR ids.

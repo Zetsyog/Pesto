@@ -59,7 +59,7 @@ CMake downloads the pinned sources of every polyhedral library pesto uses (isl, 
 OpenScop, candl, clan, CLooG, Pluto, barvinok, trahrhe) and builds them as part of the pesto
 build. The pins are in [cmake/deps.json](cmake/deps.json). The system needs:
 
-- a C/C++ compiler with C23 support (GCC 14 or a recent Clang)
+- a C/C++ compiler with C23 and C++23 support (GCC 14, or Clang 18 or newer)
 - CMake (3.28 or newer; 3.30+ configures faster and skips dependency submodules), git, pkg-config, make or ninja
 - GMP, NTL, bison and flex
 - optionally cddlib (barvinok uses it when found)
@@ -164,6 +164,9 @@ alone, without libpesto and its requirements.
 - [examples/](examples): complete projects, also built by the `consumer` tests.
 
 ## CLI interface
+
+New to pesto? Follow the [getting-started tutorial](doc/tutorial.md): a kernel, a
+pipeline, the generated code explained, and how to run it and check the result.
 
 After building, the executable is `build/cli/pesto`. Transformations are selected
 with a JSON pipeline. `test/workflow/default.json` runs Pluto, then generates C

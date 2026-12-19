@@ -55,7 +55,7 @@ std::unique_ptr<pesto::pass::IPass> SkewPB::build(PassManagerBuilder &builder, c
 		}
 		return all;
 	};
-	SkewPass::Options options{std::move(lines), parse_substitutions()};
+	SkewPass::Options options{.transform = std::move(lines), .substitutions = parse_substitutions()};
 
 	try {
 		return std::make_unique<SkewPass>(std::move(options));

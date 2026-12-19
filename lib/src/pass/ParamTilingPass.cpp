@@ -7,10 +7,12 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <format>
 #include <fstream>
 #include <functional>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <set>
 #include <sstream>
 #include <string>
@@ -99,7 +101,7 @@ const char *clast_expr_used_name(const struct clast_expr *expr, const std::set<s
 	switch (expr->type) {
 	case clast_expr_name: {
 		const auto *name = (const struct clast_name *)expr;
-		return names.count(name->name) != 0 ? name->name : nullptr;
+		return names.contains(name->name) ? name->name : nullptr;
 	}
 	case clast_expr_term:
 		return clast_expr_used_name(((const struct clast_term *)expr)->var, names);
@@ -384,13 +386,13 @@ Bundle pesto::pass::ParamTilingRun::apply(Bundle &&bundle) {
 	// of emitting calls to schedule functions that are never defined.
 	if (this->get_tiling_type(0) == TilingType::kScheduled && this->get_tiling_type(1) == TilingType::kScheduled) {
 		for (auto &group : stmt_groups) {
-			bool has_depth0 = std::any_of(group->tiling_data.begin(), group->tiling_data.end(),
-										  [](const std::unique_ptr<TilingData> &d) { return d->tiling_depth == 0; });
+			bool has_depth0 = std::ranges::any_of(
+				group->tiling_data, [](const std::unique_ptr<TilingData> &d) { return d->tiling_depth == 0; });
 			if (has_depth0 && group->tiling_data.size() < 2) {
-				std::string msg = "Parameter tiling: the tiles are skewed, which needs scheduled tiling over two tiled "
-								  "loops, but statement group " +
-								  std::to_string(group->id) +
-								  " has a single tiled loop: parameter tiling does not support this scop.";
+				std::string msg = std::format("Parameter tiling: the tiles are skewed, which needs scheduled tiling "
+											  "over two tiled loops, but statement group {} has a single tiled loop: "
+											  "parameter tiling does not support this scop.",
+											  group->id);
 				this->logger_->error(msg);
 				throw std::runtime_error(msg);
 			}
@@ -406,7 +408,7 @@ Bundle pesto::pass::ParamTilingRun::apply(Bundle &&bundle) {
 
 	auto &macro_data = bundle.metadata.get<pesto::metadata::Macro>();
 	for (auto &pair : this->statements_) {
-		macro_data.define_func("S" + std::to_string(pair.first), "", pair.second);
+		macro_data.define_func(std::format("S{}", pair.first), "", pair.second);
 	}
 
 	auto &var_decl_data = bundle.metadata.get<pesto::metadata::VarDecl>();
@@ -422,12 +424,7 @@ Bundle pesto::pass::ParamTilingRun::apply(Bundle &&bundle) {
 		}
 	}
 	for (int i = 0; i <= max_trahrhe_tile_level; i++) {
-		macro_data.verbatim.push_back("#ifndef DIV" + std::to_string(i) +
-									  "\n"
-									  "#define DIV" +
-									  std::to_string(i) +
-									  " 8\n"
-									  "#endif");
+		macro_data.verbatim.push_back(std::format("#ifndef DIV{0}\n#define DIV{0} 8\n#endif", i));
 	}
 
 	if (options_.should_gen_trahrhe) {
@@ -435,8 +432,7 @@ Bundle pesto::pass::ParamTilingRun::apply(Bundle &&bundle) {
 
 		for (auto &pair : this->trahrhe_domain_list_) {
 			const std::string header_path =
-				pesto::pass::side_file_path(bundle, "trahrhe." + std::to_string(domain_count) + ".h", "param-tiling")
-					.string();
+				pesto::pass::side_file_path(bundle, std::format("trahrhe.{}.h", domain_count), "param-tiling").string();
 			const std::string header_filename = std::filesystem::path(header_path).filename().string();
 
 			trahrhe_context_t *trahrhe_ctx = trahrhe_context_alloc();
@@ -653,14 +649,12 @@ std::vector<std::unique_ptr<pesto::ptile::StmtGroup>> ParamTilingRun::compute_st
 
 	// sort by clast depth
 	// deeper last
-	std::sort(stmt_to_process.begin(), stmt_to_process.end(),
-			  [root](struct clast_user_stmt *a, struct clast_user_stmt *b) {
-				  struct clast_for *a_parent_for = pesto_clast_get_parent_clast_for(&(root->stmt), &(a->stmt));
-				  struct clast_for *b_parent_for = pesto_clast_get_parent_clast_for(&(root->stmt), &(b->stmt));
+	std::ranges::sort(stmt_to_process, [root](struct clast_user_stmt *a, struct clast_user_stmt *b) {
+		struct clast_for *a_parent_for = pesto_clast_get_parent_clast_for(&(root->stmt), &(a->stmt));
+		struct clast_for *b_parent_for = pesto_clast_get_parent_clast_for(&(root->stmt), &(b->stmt));
 
-				  return pesto_clast_for_depth(&(root->stmt), a_parent_for) <
-						 pesto_clast_for_depth(&(root->stmt), b_parent_for);
-			  });
+		return pesto_clast_for_depth(&(root->stmt), a_parent_for) < pesto_clast_for_depth(&(root->stmt), b_parent_for);
+	});
 
 	this->logger_->info("{} statements are tiled", stmt_to_process.size());
 
@@ -872,15 +866,13 @@ void ParamTilingRun::associate_tiling_for(struct clast_root *root, StmtGroup &gr
 			if (shared != this->shared_tiling_data_.end()) {
 				group.inner_for_of.emplace(shared->second, current_for);
 				auto &fors = shared->second->inner_fors;
-				if (std::find(fors.begin(), fors.end(), current_for) == fors.end()) {
+				if (!std::ranges::contains(fors, current_for)) {
 					fors.push_back(current_for);
 				}
 
 				bool is_owned =
-					std::any_of(group.tiling_data.begin(), group.tiling_data.end(),
-								[&](const std::unique_ptr<TilingData> &d) { return d.get() == shared->second; });
-				if (!is_owned && std::find(group.borrowed_tiling_data.begin(), group.borrowed_tiling_data.end(),
-										   shared->second) == group.borrowed_tiling_data.end()) {
+					std::ranges::contains(group.tiling_data, shared->second, [](const auto &d) { return d.get(); });
+				if (!is_owned && !std::ranges::contains(group.borrowed_tiling_data, shared->second)) {
 					logger_->debug("group {} borrows tiling data '{}' from another group", group.id,
 								   shared->second->inner_for->iterator);
 					group.borrowed_tiling_data.push_back(shared->second);
@@ -911,24 +903,24 @@ void ParamTilingRun::associate_tiling_for(struct clast_root *root, StmtGroup &gr
 																data->inner_for->iterator);
 		data->trahrhe_name_helper = std::make_unique<ptile::NameHelper>(data->tiling_depth, data->outer_for->iterator,
 																		data->inner_for->iterator);
-		data->trahrhe_name_helper->set_prefix("g" + std::to_string(group.id) + data->name_helper->get_separator() +
-											  "id" + std::to_string(data->id));
+		data->trahrhe_name_helper->set_prefix(
+			std::format("g{}{}id{}", group.id, data->name_helper->get_separator(), data->id));
 	}
 
 	// sort the tiling data by depth of the outer for
-	std::sort(group.tiling_data.begin(), group.tiling_data.end(),
-			  [](const std::unique_ptr<TilingData> &a, const std::unique_ptr<TilingData> &b) {
-				  return a->tiling_depth < b->tiling_depth; // sort by depth of the outer for, ascending
-			  });
+	std::ranges::sort(group.tiling_data,
+					  [](const std::unique_ptr<TilingData> &a, const std::unique_ptr<TilingData> &b) {
+						  return a->tiling_depth < b->tiling_depth; // sort by depth of the outer for, ascending
+					  });
 
-	std::sort(group.tiling_data.begin(), group.tiling_data.end(),
-			  [](const std::unique_ptr<TilingData> &a, const std::unique_ptr<TilingData> &b) {
-				  return a->tiling_depth < b->tiling_depth;
-			  });
+	std::ranges::sort(group.tiling_data,
+					  [](const std::unique_ptr<TilingData> &a, const std::unique_ptr<TilingData> &b) {
+						  return a->tiling_depth < b->tiling_depth;
+					  });
 
 	/* id must follow the sorted order, otherwise g<g>_id<n> has no relation to depth */
-	for (size_t n = 0; n < group.tiling_data.size(); n++) {
-		group.tiling_data[n]->id = n;
+	for (auto [n, data] : std::views::enumerate(group.tiling_data)) {
+		data->id = n;
 	}
 
 	logger_->debug("Tiling data for group {}:", group.id);
@@ -1080,7 +1072,7 @@ isl_set *ParamTilingRun::drop_tiling_constraints(__isl_take isl_set *set, StmtGr
 
 void ParamTilingRun::declare_variable(std::string var) {
 	// we do not want to declare the same variable twice
-	if (std::find(this->var_list_.begin(), this->var_list_.end(), var) != this->var_list_.end()) {
+	if (std::ranges::contains(this->var_list_, var)) {
 		return;
 	}
 	this->var_list_.push_back(var);
@@ -1120,8 +1112,8 @@ void ParamTilingRun::update_omp_pragma(StmtGroup &group) {
 
 	struct clast_for *parallel_for = parallel_data->outer_for;
 	int tiling_depth = parallel_data->tiling_depth;
-	bool is_owned = std::any_of(group.tiling_data.begin(), group.tiling_data.end(),
-								[&](const std::unique_ptr<TilingData> &d) { return d.get() == parallel_data; });
+	bool is_owned = std::ranges::any_of(group.tiling_data,
+										[&](const std::unique_ptr<TilingData> &d) { return d.get() == parallel_data; });
 
 	// The owner of the parallel level emits the directive; a borrowing group only
 	// adds its own (deeper) variables to the private list of that same loop.
@@ -1160,7 +1152,7 @@ void ParamTilingRun::update_omp_pragma(StmtGroup &group) {
 		}
 	}
 	auto add_private = [&](const std::string &var) {
-		if (std::find(present.begin(), present.end(), var) != present.end()) {
+		if (std::ranges::contains(present, var)) {
 			return;
 		}
 		present.push_back(var);
@@ -1177,8 +1169,8 @@ void ParamTilingRun::update_omp_pragma(StmtGroup &group) {
 		if (this->get_tiling_type(tiling_depth) == TilingType::kScheduled &&
 			this->get_tiling_type(tiling_depth - 1) == TilingType::kScheduled) {
 			auto all = group.all_tiling_data();
-			auto outer_it = std::find_if(all.begin(), all.end(),
-										 [&](TilingData *d) { return d->tiling_depth == tiling_depth - 1; });
+			auto outer_it =
+				std::ranges::find_if(all, [&](TilingData *d) { return d->tiling_depth == tiling_depth - 1; });
 			assert(outer_it != all.end());
 			add_private((*outer_it)->name_helper->inner_for_lb_name());
 			add_private((*outer_it)->name_helper->inner_for_ub_name());
@@ -1459,7 +1451,7 @@ void ParamTilingRun::compute_tiling_data_bound_expr(CloogProgram *cloog_program,
 			 * "t7 >= 2 - t5", where min(t7) over the tile is reached at t5 = ubt5.
 			 * Fourier-Motzkin picks the right extremum from the sign; a rename cannot. */
 			auto all = group.all_tiling_data();
-			auto it = std::find_if(all.begin(), all.end(), [&](const TilingData *d) {
+			auto it = std::ranges::find_if(all, [&](const TilingData *d) {
 				return isl_set_find_dim_by_name(domain, isl_dim_set, group.inner_for(d)->iterator) == i;
 			});
 
@@ -1614,7 +1606,7 @@ void ParamTilingRun::check_group_coverage(struct clast_root *root, StmtGroup &gr
 		// statements: they say nothing about the iterations. The tile loops are
 		// replaced by parametric ones: only their point loops matter.
 		for (isl_size i = n - 1; i >= 0; i -= 1) {
-			if (tile_dims.count(i) != 0 || pesto_isl_set_is_dim_scalar(mine, i) == isl_bool_true ||
+			if (tile_dims.contains(i) || pesto_isl_set_is_dim_scalar(mine, i) == isl_bool_true ||
 				pesto_isl_set_is_dim_scalar(covered, i) == isl_bool_true) {
 				mine = isl_set_project_out(mine, isl_dim_set, i, 1);
 				covered = isl_set_project_out(covered, isl_dim_set, i, 1);
@@ -1626,11 +1618,11 @@ void ParamTilingRun::check_group_coverage(struct clast_root *root, StmtGroup &gr
 		isl_set_free(covered);
 
 		if (subset != isl_bool_true) {
-			std::string msg = "Parameter tiling: statement " + std::to_string(stmt->statement->number) +
-							  " runs on iterations of the tiled loops where statement " +
-							  std::to_string(group.stmts.front()->statement->number) +
-							  " does not, and the tile bounds are computed from the latter only: the "
-							  "first iterations would be skipped. param-tiling does not support this scop.";
+			std::string msg = std::format("Parameter tiling: statement {} runs on iterations of the tiled loops where "
+										  "statement {} does not, and the tile bounds are computed from the latter "
+										  "only: the first iterations would be skipped. param-tiling does not "
+										  "support this scop.",
+										  stmt->statement->number, group.stmts.front()->statement->number);
 			this->logger_->error(msg);
 			throw std::runtime_error(msg);
 		}
@@ -1659,14 +1651,14 @@ void ParamTilingRun::check_stale_tile_references(struct clast_root *root) {
 			if (CLAST_STMT_IS_A(stmt, stmt_for)) {
 				auto *loop = (struct clast_for *)stmt;
 				std::set<std::string> body_scope = in_scope;
-				if (rewritten_fors.count(loop) == 0) {
+				if (!rewritten_fors.contains(loop)) {
 					for (auto *bound : {loop->LB, loop->UB}) {
 						if (const char *it = clast_expr_used_name(bound, in_scope)) {
 							fail(("the bounds of loop '" + std::string(loop->iterator) + "'").c_str(), it);
 						}
 					}
 				}
-				if (this->shared_tiling_data_.count(loop) != 0) {
+				if (this->shared_tiling_data_.contains(loop)) {
 					body_scope.insert(loop->iterator);
 				}
 				visit(loop->body, body_scope);

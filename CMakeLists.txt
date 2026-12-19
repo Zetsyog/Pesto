@@ -71,8 +71,10 @@ endif()
 # Language standards of pesto's own code (normal variables: they do not reach a parent project).
 set(CMAKE_C_STANDARD 23)
 set(CMAKE_C_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+# No C++ modules: without this, CMake scans every source with GCC flags that clang-tidy rejects.
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 # Everything built here can go into a consumer's shared library.
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 # compile_commands.json, for clang-tidy (utilities/check-style.sh) and editors.

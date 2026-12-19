@@ -8,6 +8,8 @@
 #pragma once
 
 #include <any>
+#include <concepts>
+#include <format>
 #include <stdexcept>
 #include <string>
 #include <typeindex>
@@ -24,7 +26,7 @@ namespace pesto {
 class MetadataContainer {
   public:
 	/** The stored T, default-constructed and stored first when there is none. */
-	template <typename T> T &get() {
+	template <std::default_initializable T> T &get() {
 		const std::type_index key{typeid(T)};
 		auto it = store_.find(key);
 		if (it == store_.end()) {
@@ -38,29 +40,25 @@ class MetadataContainer {
 	template <typename T> const T &get() const {
 		const T *value = find<T>();
 		if (value == nullptr) {
-			throw std::out_of_range{std::string{"MetadataContainer: type not found: "} + typeid(T).name()};
+			throw std::out_of_range{std::format("MetadataContainer: type not found: {}", typeid(T).name())};
 		}
 		return *value;
 	}
 
-	/** The stored T, or null when there is none. Never stores anything. */
-	template <typename T> T *find() {
-		auto it = store_.find(std::type_index{typeid(T)});
-		return it == store_.end() ? nullptr : std::any_cast<T>(&it->second);
-	}
-	template <typename T> const T *find() const {
-		auto it = store_.find(std::type_index{typeid(T)});
-		return it == store_.end() ? nullptr : std::any_cast<T>(&it->second);
+	/** The stored T, or null when there is none. Const on a const container. Never stores anything. */
+	template <typename T, class Self> auto *find(this Self &&self) {
+		auto it = self.store_.find(std::type_index{typeid(T)});
+		return it == self.store_.end() ? nullptr : std::any_cast<T>(&it->second);
 	}
 
 	/** Stores `value`, replacing the T stored before, if any. */
-	template <typename T> void set(T value) {
+	template <std::copy_constructible T> void set(T value) {
 		store_.insert_or_assign(std::type_index{typeid(T)}, std::move(value));
 	}
 
 	/** Whether a T is stored. */
 	template <typename T> bool has() const {
-		return store_.count(std::type_index{typeid(T)}) > 0;
+		return store_.contains(std::type_index{typeid(T)});
 	}
 
 	/** Removes the stored T. Returns whether there was one. */

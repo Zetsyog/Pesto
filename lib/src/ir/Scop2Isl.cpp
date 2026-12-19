@@ -16,6 +16,7 @@
 
 #include <osl/osl.h>
 
+#include <format>
 #include <stdexcept>
 #include <string>
 
@@ -55,7 +56,7 @@ static int osl_relation_get_row_id_for_nth_dimension(osl_relation_p relation, in
 		return OSL_UNDEFINED;
 
 	if ((relation->nb_rows < ndim) || (0 > ndim)) {
-		throw std::invalid_argument("Scop2Isl: dimension " + std::to_string(ndim) + " out of bounds");
+		throw std::invalid_argument(std::format("Scop2Isl: dimension {} out of bounds", ndim));
 	}
 
 	nb_ndims_found = 0;
@@ -66,10 +67,10 @@ static int osl_relation_get_row_id_for_nth_dimension(osl_relation_p relation, in
 		}
 	}
 	if (nb_ndims_found == 0) {
-		throw std::invalid_argument("Scop2Isl: dimension " + std::to_string(ndim) + " not found");
+		throw std::invalid_argument(std::format("Scop2Isl: dimension {} not found", ndim));
 	}
 	if (nb_ndims_found > 1) {
-		throw std::invalid_argument("Scop2Isl: dimension " + std::to_string(ndim) + " occurs multiple times");
+		throw std::invalid_argument(std::format("Scop2Isl: dimension {} occurs multiple times", ndim));
 	}
 
 	return row_id;
@@ -329,7 +330,7 @@ void Scop2Isl::convert(osl_scop_p scop) {
 	unsigned i;
 	osl_statement_p stmt;
 	for (stmt = this->scop_->statement, i = 0; stmt != NULL; stmt = stmt->next, ++i) {
-		std::string stmt_name = "S_" + std::to_string(i);
+		std::string stmt_name = std::format("S_{}", i);
 
 		// parse domain
 		isl_set *domain_i = this->isl_set_from_statement(stmt);

@@ -10,7 +10,7 @@ Full and detailed json configuration optionss for this pass with default values.
         ...
         {
             "uuid": "param-tiling",
-            "gen-trahrhe": true,
+            "gen-trahrhe": false,
             "trahrhe-use-dichotomy": true,
             "bound-compute-method": "default", 
             "types": [
@@ -47,6 +47,7 @@ Unique identifier of the pass. Case sensitive.
 
 ### `gen-trahrhe`
 
+_Boolean_. Default is `false`: set it to `true` to get the header.
 Whether the program should call the trahrhe software to generate header C files.
 Those definition files contains the trahrhe functions used to compute tile bounds. They are mandatory so the program can be compiled.
 The only valid reason to set this to false, is if the header files already exists, or if they are computed by another mean.
@@ -190,6 +191,18 @@ otherwise generate code that silently skips or repeats iterations:
   Pluto places a statement in a tile with such a guard when it tiles it on
   another dimension than the loop around it, as in NPDP counting_im. Once the
   tile loop is parametric, the guard no longer selects the right tile.
+
+### Scops Pluto does not tile
+
+The pass makes the tile loops Pluto created parametric; it does not look for
+tilable loops itself. Pluto tiles only permutable bands at least two loops wide.
+When the dependences let it build only one-loop bands, Pluto leaves the schedule
+untiled. The pass then logs the warning `No statement groups found, skipping
+tiling` and outputs the code as Pluto scheduled it, with no `DIVn` dividers. This
+is a warning, not an error: the program is correct, just untiled.
+
+PolyBench symm, ludcmp and durbin are such scops: Pluto finds no tilable band in
+them, so the `algebraic` and `hybrid` pipelines leave them untiled.
 
 ## C++
 

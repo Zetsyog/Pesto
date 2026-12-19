@@ -1,6 +1,6 @@
 # Benchmark probe
 
-Probe of 2026-12-18: commit `62c9adb`, medium dataset, Debug build, 300 s per phase, `pluto` column via `polycc-docker.sh`.
+Probe of 2026-12-19: commit `f24a6b2`, medium dataset, Debug build, 300 s per phase, `pluto` column via `polycc-docker.sh`.
 
 178/267 cases pass. Bold cells are tested pipelines of test/regression/benchmarks.txt; `-` means the pipeline does not apply. Details: `cases/<suite>/<kernel>/<pipeline>/`.
 

@@ -8,7 +8,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include <iostream>
+#include <cstdio>
+#include <print>
 
 #include <isl/aff.h>
 #include <isl/map.h>
@@ -96,8 +97,8 @@ void Isl2Scop::apply_schedule(osl_scop_p scop, __isl_keep isl_schedule *schedule
 	isl_set_list *domain_list = isl_union_set_get_set_list(domain);
 	isl_size ndomain = isl_set_list_size(domain_list);
 
-	std::cerr << "nmap: " << nmap << std::endl;
-	std::cerr << "ndomain: " << ndomain << std::endl;
+	std::println(stderr, "nmap: {}", nmap);
+	std::println(stderr, "ndomain: {}", ndomain);
 
 	isl_printer *p = isl_printer_to_file(ctx, stderr);
 	p = isl_printer_set_output_format(p, ISL_FORMAT_EXT_POLYLIB);

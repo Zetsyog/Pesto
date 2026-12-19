@@ -78,7 +78,7 @@ const std::vector<std::pair<const char *, std::optional<int> Options::*>> kOptio
 
 template <class Field>
 Field Options::*find_key(const std::vector<std::pair<const char *, Field Options::*>> &keys, const std::string &key) {
-	auto it = std::find_if(keys.begin(), keys.end(), [&](const auto &entry) { return key == entry.first; });
+	auto it = std::ranges::find_if(keys, [&](const auto &entry) { return key == entry.first; });
 	return it == keys.end() ? nullptr : it->second;
 }
 
@@ -130,8 +130,7 @@ std::unique_ptr<pesto::pass::IPass> PlutoPB::build(PassManagerBuilder &builder, 
 				options.pluto.fuse = pesto::PlutoWrapper::FusePolicy::kHybrid;
 			}
 		} else if (key == "tile-sizes") {
-			if (!val.is_array() ||
-				!std::all_of(val.begin(), val.end(), [](const Json &v) { return v.is_number_integer(); })) {
+			if (!val.is_array() || !std::ranges::all_of(val, [](const Json &v) { return v.is_number_integer(); })) {
 				config_error(uuid, "option 'tile-sizes' must be an array of integers");
 			}
 			val.get_to(options.pluto.tile_sizes);

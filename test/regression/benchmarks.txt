@@ -44,7 +44,7 @@ polybench  stencils/heat-3d                    default pluto-like tpz           
 polybench  stencils/jacobi-1d                  default pluto-like tpz              pluto
 polybench  stencils/jacobi-2d                  default pluto-like tpz              pluto
 polybench  stencils/seidel-2d                  default pluto-like tpz  handtuned   pluto
-polybench  linear-algebra/blas/symm            default pluto-like tpz  handtuned   pluto
+polybench  linear-algebra/blas/symm            default pluto-like tpz  handtuned   pluto # algebraic, hybrid: Pluto finds no tilable band
 polybench  linear-algebra/solvers/lu           default pluto-like tpz  handtuned   pluto
 polybench  linear-algebra/solvers/cholesky     default pluto-like tpz  handtuned   pluto
 polybench  medley/nussinov                     default pluto-like      handtuned   # tpz not supported, pluto is incorrect

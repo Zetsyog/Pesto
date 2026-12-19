@@ -4,6 +4,7 @@
 #include <fstream>
 #include <iterator>
 #include <sstream>
+#include <type_traits>
 
 #include "Options.hpp"
 #include "pipeline/PassManagerBuilder.hpp"
@@ -185,6 +186,15 @@ TEST(MetadataContainer, FindNeverStores) {
 	EXPECT_EQ(metadata.size(), 2u);
 }
 
+TEST(MetadataContainer, FindIsConstOnAConstContainer) {
+	pesto::MetadataContainer metadata;
+	metadata.set(3);
+	const auto &read_only = metadata;
+	static_assert(std::is_same_v<decltype(metadata.find<int>()), int *>);
+	static_assert(std::is_same_v<decltype(read_only.find<int>()), const int *>);
+	EXPECT_EQ(read_only.find<int>(), metadata.find<int>());
+}
+
 TEST(PassManager, RunsCompatiblePass) {
 	bool was_called = false;
 	pesto::PassManager pm;
@@ -225,6 +235,18 @@ TEST(Bundle, TypedIRAccessChecksTheId) {
 	EXPECT_EQ(empty.ir_id(), pesto::Bundle::kEmptyId);
 	EXPECT_EQ(empty.ir_as<TestIR>(), nullptr);
 	EXPECT_THROW(empty.ir<TestIR>(), std::runtime_error);
+}
+
+TEST(Bundle, TypedIRAccessIsConstOnAConstBundle) {
+	pesto::Bundle bundle(std::make_unique<TestIR>());
+	const auto &read_only = bundle;
+	static_assert(std::is_same_v<decltype(bundle.ir_as<TestIR>()), TestIR *>);
+	static_assert(std::is_same_v<decltype(read_only.ir_as<TestIR>()), const TestIR *>);
+	static_assert(std::is_same_v<decltype(bundle.ir<TestIR>()), TestIR &>);
+	static_assert(std::is_same_v<decltype(read_only.ir<TestIR>()), const TestIR &>);
+	EXPECT_EQ(read_only.ir_as<TestIR>(), bundle.ir_as<TestIR>());
+	EXPECT_EQ(&read_only.ir<TestIR>(), bundle.ir_as<TestIR>());
+	EXPECT_THROW(read_only.ir<pesto::ir::OpenScopIR>(), std::runtime_error);
 }
 
 TEST(OpenScopIR, ReleaseGivesUpOwnership) {
@@ -390,12 +412,9 @@ TEST(GenClast, DefaultCodegenContextIsZero) {
 
 TEST(PlutoOptions, RejectsInvalidTileSizes) {
 	for (const std::vector<int> &sizes : {std::vector<int>{0}, {-1, 3}, {}}) {
-		pesto::PlutoWrapper::Options options;
-		options.tile_sizes = sizes;
+		const pesto::PlutoWrapper::Options options{.tile_sizes = sizes};
 		EXPECT_THROW(pesto::PlutoWrapper{options}, std::invalid_argument);
-		pesto::pass::PlutoPass::Options pass_options;
-		pass_options.pluto = options;
-		EXPECT_THROW(pesto::pass::PlutoPass{pass_options}, std::invalid_argument);
+		EXPECT_THROW(pesto::pass::PlutoPass({.pluto = options}), std::invalid_argument);
 	}
 	EXPECT_THROW(pesto::pipeline::load_pipeline_from_string(
 					 R"({"passes": [{"uuid": "pluto", "options": {"tile-sizes": [0]}}]})"),
@@ -457,9 +476,7 @@ std::string apply_and_print(pesto::pass::IPass &pass, const std::string &scop_na
 }
 
 TEST(PlutoWrapper, RunsOnItsOwnAndKeepsNoState) {
-	pesto::PlutoWrapper::Options options;
-	options.should_tile = true;
-	const pesto::PlutoWrapper pluto(options);
+	const pesto::PlutoWrapper pluto({.should_tile = true});
 
 	pesto::util::TemporaryDirectory dir;
 	auto schedule = [&] {
@@ -484,11 +501,11 @@ TEST(PlutoWrapper, RunsOnItsOwnAndKeepsNoState) {
 
 pesto::pass::ParamTilingPass::Options algebraic_tiling() {
 	using pesto::pass::ParamTilingPass;
-	ParamTilingPass::Options options;
-	options.should_gen_trahrhe = true;
-	options.tiling_types = {ParamTilingPass::TilingType::kAlgebraic};
-	options.bound_correction_strategy = ParamTilingPass::BoundCorrectionStrategy::kShoutAndDie;
-	return options;
+	return {
+		.should_gen_trahrhe = true,
+		.tiling_types = {ParamTilingPass::TilingType::kAlgebraic},
+		.bound_correction_strategy = ParamTilingPass::BoundCorrectionStrategy::kShoutAndDie,
+	};
 }
 
 // A pass object gives the same result on its second bundle as a fresh object.
@@ -556,9 +573,9 @@ TEST(ByProducts, TpzTilingRecordsTheHeadersItWrites) {
 	pesto::util::TemporaryDirectory dir;
 	pesto::Bundle bundle(std::make_unique<pesto::ir::OpenScopIR>(read_scop("jac.scop")));
 	bundle.metadata.set(pesto::metadata::FileInfo{dir.path() / "jac.c", dir.path() / "jac.pesto.c"});
-	pesto::pass::TpzTilingPass::Options options;
-	options.maxcut_source = pesto::pass::TpzTilingPass::MaxcutSource::kTrahrhe;
-	const pesto::Bundle result = pesto::pass::TpzTilingPass(options).apply(std::move(bundle));
+	const pesto::Bundle result =
+		pesto::pass::TpzTilingPass({.maxcut_source = pesto::pass::TpzTilingPass::MaxcutSource::kTrahrhe})
+			.apply(std::move(bundle));
 
 	EXPECT_TRUE(result.byproducts_of<pesto::byproduct::HeaderFile>().empty());
 	const auto side_files = result.byproducts_of<pesto::byproduct::SideSourceFile>();

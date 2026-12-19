@@ -6,6 +6,7 @@
  */
 
 #include <algorithm>
+#include <format>
 #include <stdlib.h>
 #include <string.h>
 
@@ -643,10 +644,10 @@ std::string NameHelper::inner_for_ub_name() {
 	return this->get_prefix_str() + "ub" + this->inner_for_it_;
 }
 std::string NameHelper::div_name() {
-	return "DIV" + std::to_string(this->depth_);
+	return std::format("DIV{}", this->depth_);
 }
 std::string NameHelper::target_vol_name() {
-	return this->get_prefix_str() + "TARGET" + this->sep_ + "VOL" + this->sep_ + "L" + std::to_string(this->depth_);
+	return std::format("{}TARGET{}VOL{}L{}", this->get_prefix_str(), this->sep_, this->sep_, this->depth_);
 }
 std::string NameHelper::pc_max_name() {
 	return this->trahrhe_iterator_name() + this->sep_ + "pcmax";

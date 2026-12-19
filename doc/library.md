@@ -1,6 +1,6 @@
 # The pesto library
 
-libpesto (`pesto::pesto`, C++17) is what the `pesto` command is built on: a pass manager, the
+libpesto (`pesto::pesto`, C++23) is what the `pesto` command is built on: a pass manager, the
 passes of [passes.md](passes.md), and the intermediate representations they work on. Use it to
 run passes from your own program, or to write new passes. [cmake.md](cmake.md) explains how to
 link it.
@@ -55,21 +55,24 @@ The complete program is [examples/fetchcontent/main.cpp](../examples/fetchconten
   A pass object can run on any number of bundles, one after the other.
 
 ```cpp
-pesto::pass::TpzTilingPass::Options tiling;       // the defaults of the JSON keys
-tiling.should_tile_reduction = false;              // "tileReduction": false
-tiling.gen_clast.codegen_context = pesto::ParamConstraint(16);
+// The fields not named keep their defaults, those of the JSON keys.
+const pesto::pass::PlutoPass::Options scheduling{
+	.pluto = {.should_tile = true, .should_parallelize = true}, // Pluto's own: "tile", "parallel"
+};
 
-pesto::pass::PlutoPass::Options scheduling;
-scheduling.pluto.should_tile = true;               // Pluto's own options: "tile": true
-scheduling.pluto.should_parallelize = true;        // "parallel": true
+pesto::pass::TpzTilingPass::Options tiling{.should_tile_reduction = false}; // "tileReduction": false
+tiling.gen_clast.codegen_context = pesto::ParamConstraint(16);               // see below
 
 passes.add_pass(std::make_unique<pesto::pass::PlutoPass>(scheduling));
 passes.add_pass(std::make_unique<pesto::pass::TpzTilingPass>(tiling));
 passes.add_pass(std::make_unique<pesto::pass::CloogCodegenPass>());
 ```
 
-Set `Options` fields by name: later 1.x releases may add fields
-([stability.md](stability.md#c-api-of-libpesto)).
+Set `Options` fields by name, with designated initializers or by assignment, never by position:
+later 1.x releases may add fields ([stability.md](stability.md#c-api-of-libpesto)). A nested
+`Options` written as `.gen_clast = {...}` starts from the defaults of its own type, not from those
+of the enclosing field: `gen_clast` of the tiling passes defaults to
+`GenClastPass::Options::for_tiling()`, so change its fields by assignment, as above.
 
 `pesto::PlutoWrapper` (`<pesto/PlutoWrapper.hpp>`) runs Pluto alone, on an `osl_scop`, with the
 same options: `pesto::PlutoWrapper(options).run(scop)`. Pluto's own structs (`PlutoContext`,
@@ -147,6 +150,9 @@ pesto logs through spdlog, on stderr. Each pass and the pass manager have their 
 (`pesto::log::get_logger("<name>")`). These loggers are pesto's own: they are not in spdlog's
 registry, and pesto never changes spdlog's global level, so a program that uses spdlog itself
 keeps its loggers and settings.
+
+The spdlog pesto builds and installs uses `std::format` (`SPDLOG_USE_STD_FORMAT`), not fmt: log
+calls take `std::format` strings, and a type logged with `{}` needs a `std::formatter`.
 
 ```cpp
 #include <pesto/log/logging.hpp>

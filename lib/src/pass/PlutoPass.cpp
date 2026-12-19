@@ -6,6 +6,7 @@
  */
 
 #include <algorithm>
+#include <format>
 #include <iostream>
 #include <map>
 #include <optional>
@@ -101,7 +102,7 @@ isl_stat build_proj(__isl_take isl_set *new_set, void *user) {
 	int n_new = isl_map_dim(pi, isl_dim_out);
 	for (int d = n_new - 1; d >= 0; --d) {
 		const char *dn = isl_map_get_dim_name(pi, isl_dim_out, d);
-		if (dn == nullptr || want_set.count(dn) == 0) {
+		if (dn == nullptr || !want_set.contains(dn)) {
 			pi = isl_map_project_out(pi, isl_dim_out, d, 1);
 		}
 	}
@@ -383,7 +384,7 @@ pesto::Bundle PlutoPass::apply(pesto::Bundle &&bundle) {
 		osl_loop_p ll = (osl_loop_p)osl_generic_lookup(c_scop->extension, OSL_URI_LOOP);
 
 		if (pd >= 0) {
-			std::string iter = "t" + std::to_string(pd + 1);
+			std::string iter = std::format("t{}", pd + 1);
 			if (ll != nullptr) {
 				if (iter != std::string(ll->iter)) {
 					// A scop can hold several bands with different parallel

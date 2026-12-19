@@ -66,5 +66,7 @@ lets `Merge`, `Revert`, `fixup!` and `squash!` commits through. Bypass it in an 
 ## Code style
 
 Names, files and headers follow [conventions.md](conventions.md). Before a merge request, run
-`clang-format`, `cmake-format` and `utilities/check-style.sh build`: CI runs the last one
+`utilities/format.sh` (clang-format on `lib/`, `cli/` and `test/GTest/`; `--check` only lists
+the files it would change), `cmake-format` and `utilities/check-style.sh build`. CI runs
+`utilities/format.sh --check` with clang-format 21.1.8 (`test:format`) and `check-style.sh`
 (`test:style`).

@@ -154,7 +154,7 @@ pairs pass. The others fail cleanly with an error.
 
 - Parameter tiling rejects statement groups whose statements do not all run on
   the same iterations of the tiled loops (PolyBench nussinov, NPDP zuker), and
-  statements placed by a guard on a tile loop (NPDP counting_im). See
+  statements placed by a guard on a tile loop (NPDP counting_im, mcc). See
   [doc/passes/ParamTilingPass.md](doc/passes/ParamTilingPass.md#statements-the-tile-bounds-do-not-cover).
 - Parameter tiling rejects skewed tile loops by default (PolyBench cholesky,
   fdtd-2d, floyd-warshall, heat-3d, jacobi-1d, jacobi-2d, lu, seidel-2d,
@@ -167,7 +167,6 @@ pairs pass. The others fail cleanly with an error.
 - Trapezoidal tiling rejects CLooG separation (`"clast": {"optFirstLevel": n}`
   with `n >= 0`), which gave wrong code; without it, statements sharing a point
   loop keep their guards, and GCC does not vectorize that loop (fdtd-2d).
-- Slow transform (more than 300 s): algebraic and hybrid tiling of NPDP mcc.
 - PolyBench adi cannot be parsed by clan (`(DATA_TYPE)_PB_N` cast).
 - PolyBench symm, ludcmp and durbin: parameter tiling finds nothing to tile
   (correct but untiled code).
