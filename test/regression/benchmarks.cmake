@@ -261,16 +261,19 @@ list(JOIN PESTO_BENCH_KERNEL_SOURCES ":" PESTO_BENCH_KERNEL_SOURCES)
 add_test(NAME osl-isl-bench-round-trip COMMAND $<TARGET_FILE:pesto_gtest>
 											   --gtest_filter=OslIsl.EveryBenchmarkRoundTrips
 )
-set_tests_properties(
-	osl-isl-bench-round-trip PROPERTIES LABELS regression TIMEOUT 900 ENVIRONMENT
-										"PESTO_BENCH_KERNELS=${PESTO_BENCH_KERNEL_SOURCES}"
-)
 add_test(NAME isl-ir-bench-round-trip COMMAND $<TARGET_FILE:pesto_gtest>
 											  --gtest_filter=IslIRTest.EveryBenchmarkRoundTrips
 )
+# Same ASan policy as the other GTest cases and the harness: Pluto leaks internally.
 set_tests_properties(
-	isl-ir-bench-round-trip PROPERTIES LABELS regression TIMEOUT 900 ENVIRONMENT
-									   "PESTO_BENCH_KERNELS=${PESTO_BENCH_KERNEL_SOURCES}"
+	osl-isl-bench-round-trip isl-ir-bench-round-trip
+	PROPERTIES
+		LABELS
+		regression
+		TIMEOUT
+		900
+		ENVIRONMENT
+		"PESTO_BENCH_KERNELS=${PESTO_BENCH_KERNEL_SOURCES};ASAN_OPTIONS=detect_leaks=0:halt_on_error=1"
 )
 
 cmake_host_system_information(RESULT PESTO_BENCH_PROBE_JOBS QUERY NUMBER_OF_LOGICAL_CORES)
