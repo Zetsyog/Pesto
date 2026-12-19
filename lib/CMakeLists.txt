@@ -52,7 +52,6 @@ set(PESTO_SOURCES
 	src/support/clast.c
 	src/support/isl.c
 	src/support/osl.c
-	src/tpz/TpzMaxCut.cpp
 	src/util/Process.cpp
 )
 
