@@ -36,9 +36,8 @@
 // IRs
 #include <pesto/ir/ClastIR.hpp>
 #include <pesto/ir/IR.hpp>
-#include <pesto/ir/Isl2Scop.hpp>
 #include <pesto/ir/OpenScopIR.hpp>
-#include <pesto/ir/Scop2Isl.hpp>
+#include <pesto/ir/OslIsl.hpp>
 
 // Passes
 #include <pesto/pass/CloogCodegenPass.hpp>

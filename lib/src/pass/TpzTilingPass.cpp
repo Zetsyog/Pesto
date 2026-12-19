@@ -36,8 +36,7 @@
 #include "ptile/ParamTilingCodegen.hpp"
 #include <pesto/PlutoWrapper.hpp>
 #include <pesto/byproduct/SideSourceFile.hpp>
-#include <pesto/ir/Isl2Scop.hpp>
-#include <pesto/ir/Scop2Isl.hpp>
+#include <pesto/ir/OslIsl.hpp>
 #include <pesto/metadata/FileInfo.hpp>
 
 #include "pass/side_file.hpp"
@@ -293,15 +292,13 @@ Bundle TpzTilingRun::apply(Bundle &&bundle) {
 }
 
 bool TpzTilingRun::is_hoisting_legal(osl_scop_p scop) {
-	using pesto::ir::Scop2Isl;
-	Scop2Isl ir_helper(this->ctx_);
-	ir_helper.convert(scop);
+	pesto::ir::IslScop ir_helper = pesto::ir::to_isl(this->ctx_, scop);
 
-	isl_union_map *schedules = ir_helper.get_schedules();
-	isl_union_map *writes = ir_helper.get_writes();
-	isl_union_map *reads = ir_helper.get_reads();
-	isl_union_map *may_writes = ir_helper.get_may_writes();
-	isl_union_set *domains = ir_helper.get_domains();
+	isl_union_map *schedules = ir_helper.schedule();
+	isl_union_map *writes = ir_helper.writes();
+	isl_union_map *reads = ir_helper.reads();
+	isl_union_map *may_writes = ir_helper.may_writes();
+	isl_union_set *domains = ir_helper.domains();
 
 	// Une instruction qui ne s'étend pas sur la dimension de réduction a moins de
 	// dimensions de boucle que les plus profondes : ce sont celles que la scission sort.
@@ -2108,17 +2105,14 @@ void TpzTilingRun::insert_omp_pragmas(pesto::ir::ClastIR &clast_ir,
 }
 
 std::optional<pesto::maths::Vec2i> TpzTilingRun::compute_dep_distance_vector(osl_scop_p scop) {
-	using pesto::ir::Scop2Isl;
+	pesto::ir::IslScop ir_helper = pesto::ir::to_isl(this->ctx_, scop);
 
-	Scop2Isl ir_helper(this->ctx_);
-	ir_helper.convert(scop);
-
-	isl_union_set *domains = ir_helper.get_domains();
-	isl_union_map *schedules = ir_helper.get_schedules();
-	isl_union_map *writes = ir_helper.get_writes();
-	isl_union_map *may_writes = ir_helper.get_may_writes();
-	isl_union_map *reads = ir_helper.get_reads();
-	isl_union_map *empty = isl_union_map_empty(ir_helper.get_param_space());
+	isl_union_set *domains = ir_helper.domains();
+	isl_union_map *schedules = ir_helper.schedule();
+	isl_union_map *writes = ir_helper.writes();
+	isl_union_map *may_writes = ir_helper.may_writes();
+	isl_union_map *reads = ir_helper.reads();
+	isl_union_map *empty = isl_union_map_empty(ir_helper.param_space());
 
 	isl_union_access_info *access;
 	isl_union_flow *flow;
@@ -2673,16 +2667,14 @@ bool TpzTilingRun::is_reduction_tileable(osl_scop_p scop) {
 		logger_->debug("stmt depth={}:{}", (int)s->domain->nb_output_dims, acc);
 	}
 
-	using pesto::ir::Scop2Isl;
-	Scop2Isl ir_helper(this->ctx_);
-	ir_helper.convert(scop);
+	pesto::ir::IslScop ir_helper = pesto::ir::to_isl(this->ctx_, scop);
 
-	isl_union_map *schedules = ir_helper.get_schedules();
-	isl_union_map *writes = ir_helper.get_writes();
-	isl_union_map *reads = ir_helper.get_reads();
-	isl_union_map *may_writes = ir_helper.get_may_writes();
-	isl_union_set *domains = ir_helper.get_domains();
-	isl_union_map *empty = isl_union_map_empty(ir_helper.get_param_space());
+	isl_union_map *schedules = ir_helper.schedule();
+	isl_union_map *writes = ir_helper.writes();
+	isl_union_map *reads = ir_helper.reads();
+	isl_union_map *may_writes = ir_helper.may_writes();
+	isl_union_set *domains = ir_helper.domains();
+	isl_union_map *empty = isl_union_map_empty(ir_helper.param_space());
 
 	// named schedules (same as computeDepDistanceVector)
 	isl_map_list *schedule_list = isl_union_map_get_map_list(schedules);
