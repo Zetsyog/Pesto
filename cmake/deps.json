@@ -67,7 +67,7 @@
   },
   "trahrhe": {
     "git": "https://gitlab.inria.fr/crossett/trahrhe-blitzcrank.git",
-    "rev": "484c09b0414afe66f4e23e3382167271505b8ce5",
-    "hash": "sha256-H2B61BHENhsTNaghO9YjiWiEK7z5sdOjUN9qUlCwMP4="
+    "rev": "v7.1.0",
+    "hash": "sha256-UyXKaa7VfRA01X/g/tBOgHn8Zsa3r6RyJobiKXYeTxQ="
   }
 }
