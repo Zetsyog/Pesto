@@ -118,6 +118,10 @@ same, against a later 1.y. A minor release may add:
 - virtual functions to `pass::IPass` and `ir::IR`, with a default implementation;
 - members to classes, and new IR ids.
 
+The isl IR's id `"isl"` and its [schedule contract](schedule-contract.md) are part of this API:
+a schedule built by `to-isl` keeps meeting every rule of the contract in 1.x, and a minor release
+may add rules that every such schedule already meets.
+
 There is no ABI promise: libpesto is a static library, so rebuild against each release.
 
 `ParamTilingPass::TilingType::kScheduled` and `ParamTilingPass::SkewedTilesPolicy::kScheduled`

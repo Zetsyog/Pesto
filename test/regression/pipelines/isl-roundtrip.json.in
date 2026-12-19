@@ -1,0 +1,13 @@
+{
+    "passes": [
+        {
+            "uuid": "to-isl"
+        },
+        {
+            "uuid": "to-openscop"
+        },
+        {
+            "uuid": "codegen-cloog"
+        }
+    ]
+}

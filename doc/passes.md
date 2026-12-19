@@ -29,14 +29,19 @@ Passes work on a `pesto::Bundle`: one intermediate representation (IR) of the
 program plus metadata that passes use to talk to each other (macros, variable
 declarations, generated header files). A pass declares which IR it accepts and
 which one it produces, and the pass manager checks that consecutive passes
-agree. There are two IRs:
+agree. There are three IRs:
 
 - **OpenScop IR**: the polyhedral representation of the scop, as extracted by
   clan. Scheduling passes (Pluto, skewing) work on it.
+- **isl IR**: the scop as isl sets and maps, with its dependences and a schedule
+  tree that follows the [schedule contract](schedule-contract.md). `to-isl` and
+  `to-openscop` convert between it and OpenScop.
 - **Clast IR**: CLooG's loop AST. Tiling passes produce it, and code generation
   prints it.
 
-So a pipeline starts with OpenScop passes and ends with `codegen-cloog`.
+So a pipeline starts with OpenScop passes and ends with `codegen-cloog`. A pass
+on the isl IR sits between a `to-isl` and a `to-openscop` pass: the pass manager
+rejects a pipeline where one is missing, and its error names the pass to insert.
 
 ## Existing passes
 
@@ -47,6 +52,8 @@ So a pipeline starts with OpenScop passes and ends with `codegen-cloog`.
 | `skew`                    | OpenScop → OpenScop | User-given skewing, before trapezoidal tiling            | [SkewPass](passes/SkewPass.md)                     |
 | `match`                   | OpenScop → OpenScop | Choose a sub-pipeline from a condition on the scop       | [MatchCriteriaPass](passes/MatchCriteriaPass.md)   |
 | `dump-osl`                | OpenScop → OpenScop | Write the scop to a file, for debugging                  | [DumpOslPass](passes/DumpOslPass.md)               |
+| `to-isl`                  | OpenScop → isl      | Convert to the isl IR and its schedule tree              | [ToIslPass](passes/ToIslPass.md)                   |
+| `to-openscop`             | isl → OpenScop      | Convert the isl IR back, with its parallel loops         | [ToOpenScopPass](passes/ToOpenScopPass.md)         |
 | `codegen-clast`           | OpenScop → Clast    | Build the CLooG AST                                      | [GenClastPass](passes/GenClastPass.md)             |
 | `param-tiling`            | OpenScop → Clast    | Parametric (algebraic, rectangular, scheduled) tiling    | [ParamTilingPass](passes/ParamTilingPass.md)       |
 | `isl-tpz-tiling`          | OpenScop → Clast    | Trapezoidal tiling                                       | [TpzTilingPass](passes/TpzTilingPass.md)           |

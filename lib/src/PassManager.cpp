@@ -6,6 +6,8 @@
  */
 
 #include <pesto/PassManager.hpp>
+#include <pesto/ir/IslIR.hpp>
+#include <pesto/ir/OpenScopIR.hpp>
 #include <pesto/log/logging.hpp>
 
 #include <stdexcept>
@@ -51,9 +53,14 @@ void PassManager::add_pass(std::unique_ptr<pass::IPass> pass) {
 		const auto produced = previous.output_ir();
 		const auto accepted = pass->input_irs();
 		if (produced && accepted.find(*produced) == accepted.end()) {
+			std::string hint;
+			if (*produced == pesto::ir::OpenScopIR::kId && accepted.contains(pesto::ir::IslIR::kId))
+				hint = ": insert a 'to-isl' pass between them";
+			else if (*produced == pesto::ir::IslIR::kId && accepted.contains(pesto::ir::OpenScopIR::kId))
+				hint = ": insert a 'to-openscop' pass between them";
 			throw std::invalid_argument("PassManager: pass '" + std::string(pass->name()) + "' cannot follow '" +
 										std::string(previous.name()) + "', which produces IR '" +
-										std::string(*produced) + "'");
+										std::string(*produced) + "'" + hint);
 		}
 	}
 	this->pass_list_.push_back(std::move(pass));

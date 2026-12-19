@@ -55,12 +55,17 @@ foreach(
 	pesto_regression(${fixture} default)
 	pesto_regression(${fixture} pluto-like TILE 3)
 	pesto_regression(${fixture} pluto-like TILE 64)
+	# The same schedules, through the isl IR and back.
+	pesto_regression(${fixture} isl-roundtrip)
+	pesto_regression(${fixture} pluto-isl-roundtrip TILE 3)
+	pesto_regression(${fixture} pluto-isl-roundtrip TILE 64)
 endforeach()
 foreach(fixture IN ITEMS pointwise triangle)
 	pesto_regression(${fixture} hybrid)
 	pesto_regression(${fixture} algebraic)
 endforeach()
 pesto_regression(guarded_stride codegen)
+pesto_regression(guarded_stride isl-roundtrip)
 # The skew pass infers where trisolv's statements outside the j loop go (no "substitute"), and
 # trapezoidal tiling places them in the tiles.
 pesto_regression(trisolv_like skew-tpz)
