@@ -4,7 +4,8 @@ include(GoogleTest)
 set(TEST_BINARY_DIR ${CMAKE_CURRENT_BINARY_DIR})
 
 add_executable(
-	pesto_gtest workflow_tests.cpp osl_isl_tests.cpp ${PROJECT_SOURCE_DIR}/cli/src/Options.cpp
+	pesto_gtest workflow_tests.cpp osl_isl_tests.cpp isl_ir_tests.cpp
+				${PROJECT_SOURCE_DIR}/cli/src/Options.cpp
 )
 
 add_dependencies(pesto_gtest pesto pesto-cli)
@@ -24,7 +25,7 @@ target_compile_definitions(
 # executes an instrumented binary as part of the link step.
 gtest_add_tests(
 	TARGET pesto_gtest
-	SOURCES workflow_tests.cpp osl_isl_tests.cpp
+	SOURCES workflow_tests.cpp osl_isl_tests.cpp isl_ir_tests.cpp
 	TEST_LIST PESTO_UNIT_TESTS
 )
 set_tests_properties(

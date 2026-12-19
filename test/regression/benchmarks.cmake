@@ -265,6 +265,13 @@ set_tests_properties(
 	osl-isl-bench-round-trip PROPERTIES LABELS regression TIMEOUT 900 ENVIRONMENT
 										"PESTO_BENCH_KERNELS=${PESTO_BENCH_KERNEL_SOURCES}"
 )
+add_test(NAME isl-ir-bench-round-trip COMMAND $<TARGET_FILE:pesto_gtest>
+											  --gtest_filter=IslIRTest.EveryBenchmarkRoundTrips
+)
+set_tests_properties(
+	isl-ir-bench-round-trip PROPERTIES LABELS regression TIMEOUT 900 ENVIRONMENT
+									   "PESTO_BENCH_KERNELS=${PESTO_BENCH_KERNEL_SOURCES}"
+)
 
 cmake_host_system_information(RESULT PESTO_BENCH_PROBE_JOBS QUERY NUMBER_OF_LOGICAL_CORES)
 add_custom_target(
