@@ -22,8 +22,8 @@ Polyhedral source-to-source optimizer for C (C++17 library + CLI). Hosted on Git
 
 ## Style
 - Names and files: doc/conventions.md (snake_case functions, PascalCase types, `kPascalCase` consts, `member_`).
-- Before an MR: clang-format, cmake-format, `utilities/check-style.sh build` (CI `test:style`).
-- `format-all.sh` is stale (points at `include/`, `tool/`): do not use it.
+- Before an MR: `utilities/format.sh` (clang-format; `--check` to only report), cmake-format,
+  `utilities/check-style.sh build` (CI `test:style`).
 
 ## Commits
 - Conventional Commits, subject ≤72 chars, imperative, one logical change. Types and scopes: doc/contributing.md.
