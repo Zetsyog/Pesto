@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include <concepts>
 #include <string_view>
 
 namespace pesto::ir {
@@ -23,6 +24,12 @@ class IR {
 
 	/** The id of the concrete IR: its kId. */
 	virtual std::string_view id() const = 0;
+};
+
+/** A concrete IR: derived from IR, with its `kId`. The IR types of Bundle::ir<T>() and ir_as<T>(). */
+template <typename T>
+concept ConcreteIR = std::derived_from<T, IR> && requires {
+	{ T::kId } -> std::convertible_to<std::string_view>;
 };
 
 } // namespace pesto::ir

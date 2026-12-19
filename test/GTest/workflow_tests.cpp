@@ -4,6 +4,7 @@
 #include <fstream>
 #include <iterator>
 #include <sstream>
+#include <type_traits>
 
 #include "Options.hpp"
 #include "pipeline/PassManagerBuilder.hpp"
@@ -185,6 +186,15 @@ TEST(MetadataContainer, FindNeverStores) {
 	EXPECT_EQ(metadata.size(), 2u);
 }
 
+TEST(MetadataContainer, FindIsConstOnAConstContainer) {
+	pesto::MetadataContainer metadata;
+	metadata.set(3);
+	const auto &read_only = metadata;
+	static_assert(std::is_same_v<decltype(metadata.find<int>()), int *>);
+	static_assert(std::is_same_v<decltype(read_only.find<int>()), const int *>);
+	EXPECT_EQ(read_only.find<int>(), metadata.find<int>());
+}
+
 TEST(PassManager, RunsCompatiblePass) {
 	bool was_called = false;
 	pesto::PassManager pm;
@@ -225,6 +235,18 @@ TEST(Bundle, TypedIRAccessChecksTheId) {
 	EXPECT_EQ(empty.ir_id(), pesto::Bundle::kEmptyId);
 	EXPECT_EQ(empty.ir_as<TestIR>(), nullptr);
 	EXPECT_THROW(empty.ir<TestIR>(), std::runtime_error);
+}
+
+TEST(Bundle, TypedIRAccessIsConstOnAConstBundle) {
+	pesto::Bundle bundle(std::make_unique<TestIR>());
+	const auto &read_only = bundle;
+	static_assert(std::is_same_v<decltype(bundle.ir_as<TestIR>()), TestIR *>);
+	static_assert(std::is_same_v<decltype(read_only.ir_as<TestIR>()), const TestIR *>);
+	static_assert(std::is_same_v<decltype(bundle.ir<TestIR>()), TestIR &>);
+	static_assert(std::is_same_v<decltype(read_only.ir<TestIR>()), const TestIR &>);
+	EXPECT_EQ(read_only.ir_as<TestIR>(), bundle.ir_as<TestIR>());
+	EXPECT_EQ(&read_only.ir<TestIR>(), bundle.ir_as<TestIR>());
+	EXPECT_THROW(read_only.ir<pesto::ir::OpenScopIR>(), std::runtime_error);
 }
 
 TEST(OpenScopIR, ReleaseGivesUpOwnership) {

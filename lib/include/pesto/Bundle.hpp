@@ -7,10 +7,13 @@
 
 #pragma once
 
+#include <concepts>
+#include <format>
 #include <memory>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <vector>
 
 #include <pesto/ByProduct.hpp>
@@ -58,20 +61,25 @@ class Bundle {
 		return ir_.get();
 	}
 
-	/** The current IR as a T, or null when the bundle holds another IR (or none). */
-	template <class T> T *ir_as() {
-		return ir_ && ir_->id() == T::kId ? static_cast<T *>(ir_.get()) : nullptr;
-	}
-	template <class T> const T *ir_as() const {
-		return ir_ && ir_->id() == T::kId ? static_cast<const T *>(ir_.get()) : nullptr;
+	/**
+	 * The current IR as a T, or null when the bundle holds another IR (or none). Const on a const
+	 * bundle.
+	 */
+	template <ir::ConcreteIR T, class Self> auto *ir_as(this Self &&self) {
+		using Target = std::conditional_t<std::is_const_v<std::remove_reference_t<Self>>, const T, T>;
+		return self.ir_ && self.ir_->id() == T::kId ? static_cast<Target *>(self.ir_.get()) : nullptr;
 	}
 
-	/** The current IR as a T. Throws std::runtime_error when the bundle holds another IR. */
-	template <class T> T &ir() {
-		return *checked<T>(ir_as<T>());
-	}
-	template <class T> const T &ir() const {
-		return *checked<T>(ir_as<T>());
+	/**
+	 * The current IR as a T. Const on a const bundle. Throws std::runtime_error when the bundle holds
+	 * another IR.
+	 */
+	template <ir::ConcreteIR T, class Self> auto &ir(this Self &&self) {
+		auto *ir = self.template ir_as<T>();
+		if (!ir) {
+			throw std::runtime_error(std::format("Bundle: expected IR '{}', got '{}'", T::kId, self.ir_id()));
+		}
+		return *ir;
 	}
 
 	/** Replaces the IR; null empties the bundle. */
@@ -86,7 +94,7 @@ class Bundle {
 		return byproducts_;
 	}
 	/** The by-products that are a T (or derive from it), in the order they were added. */
-	template <class T> std::vector<const T *> byproducts_of() const {
+	template <std::derived_from<IByProduct> T> std::vector<const T *> byproducts_of() const {
 		std::vector<const T *> found;
 		for (const auto &byproduct : byproducts_) {
 			if (const auto *typed = dynamic_cast<const T *>(byproduct.get())) {
@@ -97,14 +105,6 @@ class Bundle {
 	}
 
   private:
-	template <class T, class P> P *checked(P *ir) const {
-		if (!ir) {
-			throw std::runtime_error("Bundle: expected IR '" + std::string(T::kId) + "', got '" + std::string(ir_id()) +
-									 "'");
-		}
-		return ir;
-	}
-
 	std::unique_ptr<IR> ir_;
 	std::vector<std::unique_ptr<IByProduct>> byproducts_;
 };
