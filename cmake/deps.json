@@ -69,5 +69,11 @@
     "git": "https://gitlab.inria.fr/crossett/trahrhe-blitzcrank.git",
     "rev": "v7.1.0",
     "hash": "sha256-UyXKaa7VfRA01X/g/tBOgHn8Zsa3r6RyJobiKXYeTxQ="
+  },
+  "clay": {
+    "git": "https://github.com/periscop/clay.git",
+    "rev": "55535a27c8fa6cc1684ad53d848cf586a9cb544c",
+    "hash": "sha256-B0FYzgX0QQuq1GExiy4AKNGL8uk/gMi/1uclAss3oao=",
+    "note": "0.0.1"
   }
 }

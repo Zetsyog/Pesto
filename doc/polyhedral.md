@@ -43,11 +43,11 @@ target_link_libraries(my_tool PRIVATE pesto::isl pesto::osl pesto::polylib)
 The package's components are library names; `PESTO_POLYHEDRAL_LIBS` lists the libraries it
 holds.
 
-Configured on its own, `polyhedral/` builds every library by default (`PESTO_POLYHEDRAL_LIBS=all`)
-and generates install rules (`PESTO_INSTALL`). As a subproject, it builds everything unless
-`PESTO_POLYHEDRAL_LIBS` says otherwise, and generates no install rules. `PESTO_BUILD_ISCC`
-(default: on when top-level) also builds barvinok's `iscc` calculator (`pesto::iscc`) when
-barvinok is built.
+Configured on its own, `polyhedral/` builds every library by default (`PESTO_POLYHEDRAL_LIBS=all`),
+except the [optional ones](#optional-libraries), and generates install rules (`PESTO_INSTALL`). As
+a subproject, it builds everything unless `PESTO_POLYHEDRAL_LIBS` says otherwise, and generates no
+install rules. `PESTO_BUILD_ISCC` (default: on when top-level) also builds barvinok's `iscc`
+calculator (`pesto::iscc`) when barvinok is built.
 
 ## The libraries
 
@@ -66,6 +66,7 @@ carries its include directories, compile requirements and dependencies.
 | `pesto::pluto`    | Pluto (libpluto), pesto's fork     | [crossett/pluto-openscop](https://gitlab.inria.fr/crossett/pluto-openscop)  | `dacbfd9`       | `<pluto/pluto.h>`             | isl, osl, candl, piplib |                                |
 | `pesto::barvinok` | barvinok, counting and summation   | [barvinok](https://repo.or.cz/barvinok.git)                                 | 0.41.8          | `<barvinok/barvinok.h>`       | isl, polylib           | NTL; cddlib when found          |
 | `pesto::trahrhe`  | trahrhe, tile bounds (pesto's fork) | [crossett/trahrhe-blitzcrank](https://gitlab.inria.fr/crossett/trahrhe-blitzcrank) | `484c09b` | `<trahrhe/trahrhe.h>`    | barvinok               |                                 |
+| `pesto::clay`     | Clay, loop transformations on OpenScop (optional) | [periscop/clay](https://github.com/periscop/clay)            | 0.0.1 `55535a2` | `<clay/clay.h>`               | osl                    | bison, flex                     |
 
 The pins are in [cmake/deps.json](../cmake/deps.json), and each library's build in
 `polyhedral/<name>/CMakeLists.txt`, which says which variant is built (for example PipLib's
@@ -78,6 +79,14 @@ libpesto links isl, OpenScop, CLooG, Pluto, PolyLib and trahrhe publicly (and so
 PipLib, candl and barvinok). PolyLib is linked even though libpesto's own code does not use it
 yet: it is part of what every pesto user can rely on, in passes and in programs using the
 `pesto` package. clan is built for the command line only.
+
+### Optional libraries
+
+clay is not part of `all` and pesto does not use it: it is built only when named, for example
+`-DPESTO_POLYHEDRAL_LIBS=clay`, or `"all;clay"` for everything. Only its library is built, not
+its command line. It is built as upstream builds it, with `CLAN_LINKED`, `CANDL_LINKED` and `CLOOG_LINKED` defined for its users, because they change
+`struct clay_options`. It does not link candl, clan or CLooG, since only its command line calls
+them.
 
 ## System libraries
 

@@ -47,7 +47,7 @@ set(PESTO_POLYHEDRAL_ALL_LIBS
 	barvinok
 	trahrhe
 )
-set(PESTO_POLYHEDRAL_OPTIONAL_LIBS "")
+set(PESTO_POLYHEDRAL_OPTIONAL_LIBS clay)
 set(_pesto_known_libs ${PESTO_POLYHEDRAL_ALL_LIBS} ${PESTO_POLYHEDRAL_OPTIONAL_LIBS})
 # cmake-format: off
 set(_pesto_needs_piplib   "")
@@ -60,6 +60,7 @@ set(_pesto_needs_cloog    isl osl)
 set(_pesto_needs_pluto    isl osl candl piplib)
 set(_pesto_needs_barvinok isl polylib)
 set(_pesto_needs_trahrhe  barvinok)
+set(_pesto_needs_clay     osl)
 # cmake-format: on
 
 # Default selection: everything, unless pesto (not top-level) said what it needs.

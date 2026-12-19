@@ -26,6 +26,14 @@ license files are in their sources: `build/_deps/<name>-src/` after a build,
 | NTL                             | system                 | LGPL v2.1 or later              | shared (barvinok)         |
 | gf2x                            | system                 | GPL v2 or later                 | shared, if NTL uses it    |
 
+## Optional, not linked into `pesto`
+
+Built only when named in `PESTO_POLYHEDRAL_LIBS` (see [doc/polyhedral.md](doc/polyhedral.md#optional-libraries)).
+
+| Library                         | Pin                    | License                         | Redistributed             |
+| ------------------------------- | ---------------------- | ------------------------------- | ------------------------- |
+| Clay                            | `55535a2`              | LGPL v2.1 or later              | in release tarballs       |
+
 ## Used but not linked
 
 | Software                    | Use                                         | License        |
