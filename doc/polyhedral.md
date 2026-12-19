@@ -125,7 +125,8 @@ other break. barvinok from the system also means no `iscc`.
    `pesto_dep_public_headers(<name> <dirs>...)` (the include directories whose `*.h` are
    installed), and link the other libraries by their `pesto::` names.
 3. In [polyhedral/CMakeLists.txt](../polyhedral/CMakeLists.txt), add the library to
-   `PESTO_POLYHEDRAL_ALL_LIBS` (after the libraries it needs) and set `_pesto_needs_<name>`.
+   `PESTO_POLYHEDRAL_ALL_LIBS` (after the libraries it needs), or to
+   `PESTO_POLYHEDRAL_OPTIONAL_LIBS` if pesto does not use it, and set `_pesto_needs_<name>`.
 4. If the package must find something again (like NTL for barvinok), add it to
    [pesto-polyhedralConfig.cmake.in](../polyhedral/cmake/pesto-polyhedralConfig.cmake.in).
 5. Add it to the table above and to [THIRD_PARTY.md](../THIRD_PARTY.md).

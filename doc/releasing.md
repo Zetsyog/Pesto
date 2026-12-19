@@ -187,6 +187,8 @@ edit. Each entry is either a git source or an archive:
 - `hash`: the Nix hash of the sources, used only by `flake.nix` (`fetchgit` for git sources,
   `fetchzip` for archives). CMake ignores it, but a stale hash breaks `nix build`.
 - `testOnly`: needed only by the tests (googletest). The flake skips it.
+- `noVendor`: never shipped in the `vendor/` archives of release tarballs, because its license
+  does not allow it. Building it fetches it from the network.
 - `note`: free text, for example the upstream version a commit corresponds to.
 
 ### Steps

@@ -33,7 +33,8 @@ option(PESTO_INSTALL "Generate the install rules" ${PROJECT_IS_TOP_LEVEL})
 # Which libraries
 # ##################################################################################################
 
-# Every library, in dependency order, and what each one needs.
+# The libraries of 'all', in dependency order, then the optional ones, which are built only when
+# named (pesto does not use them), and what each one needs.
 set(PESTO_POLYHEDRAL_ALL_LIBS
 	piplib
 	osl
@@ -46,6 +47,8 @@ set(PESTO_POLYHEDRAL_ALL_LIBS
 	barvinok
 	trahrhe
 )
+set(PESTO_POLYHEDRAL_OPTIONAL_LIBS "")
+set(_pesto_known_libs ${PESTO_POLYHEDRAL_ALL_LIBS} ${PESTO_POLYHEDRAL_OPTIONAL_LIBS})
 # cmake-format: off
 set(_pesto_needs_piplib   "")
 set(_pesto_needs_osl      "")
@@ -66,7 +69,7 @@ endif()
 set(PESTO_POLYHEDRAL_LIBS
 	"${PESTO_POLYHEDRAL_LIBS_DEFAULT}"
 	CACHE STRING
-		  "Polyhedral libraries to build: 'all', or a list (the libraries they need are added)"
+		  "Polyhedral libraries to build: 'all', a list, or both (their dependencies are added)"
 )
 
 # The fetch and build helpers (and PESTO_POLYHEDRAL_SYSTEM_CAPABLE, from system.cmake).
@@ -87,19 +90,16 @@ option(PESTO_BUILD_ISCC "Build iscc, barvinok's calculator, when barvinok is bui
 	   ${PESTO_BUILD_ISCC_DEFAULT}
 )
 
-# The selection: the requested libraries, those of PESTO_POLYHEDRAL_REQUIRED (set by pesto), and
+# The selection: the requested libraries ('all' among them stands for PESTO_POLYHEDRAL_ALL_LIBS, so
+# that 'all;clay' adds an optional one), those of PESTO_POLYHEDRAL_REQUIRED (set by pesto), and
 # everything they need.
-if(PESTO_POLYHEDRAL_LIBS STREQUAL "all")
-	set(_pesto_wanted ${PESTO_POLYHEDRAL_ALL_LIBS})
-else()
-	set(_pesto_wanted ${PESTO_POLYHEDRAL_LIBS})
-endif()
-list(APPEND _pesto_wanted ${PESTO_POLYHEDRAL_REQUIRED})
+set(_pesto_wanted ${PESTO_POLYHEDRAL_LIBS} ${PESTO_POLYHEDRAL_REQUIRED})
+list(TRANSFORM _pesto_wanted REPLACE "^all$" "${PESTO_POLYHEDRAL_ALL_LIBS}")
 foreach(lib IN LISTS _pesto_wanted)
-	if(NOT lib IN_LIST PESTO_POLYHEDRAL_ALL_LIBS)
+	if(NOT lib IN_LIST _pesto_known_libs)
 		message(
 			FATAL_ERROR
-				"PESTO_POLYHEDRAL_LIBS: unknown library '${lib}' (known: ${PESTO_POLYHEDRAL_ALL_LIBS})"
+				"PESTO_POLYHEDRAL_LIBS: unknown library '${lib}' (known: all ${_pesto_known_libs})"
 		)
 	endif()
 endforeach()
@@ -112,7 +112,7 @@ while(_pesto_wanted)
 	endif()
 endwhile()
 set(PESTO_POLYHEDRAL_BUILT_LIBS "")
-foreach(lib IN LISTS PESTO_POLYHEDRAL_ALL_LIBS)
+foreach(lib IN LISTS _pesto_known_libs)
 	if(lib IN_LIST _pesto_closure)
 		list(APPEND PESTO_POLYHEDRAL_BUILT_LIBS ${lib})
 	endif()

@@ -15,7 +15,7 @@
 # network.
 #
 # Script mode, used by the release scripts, prints one "name|url|rev" line per dep (rev is empty for
-# archive downloads):
+# archive downloads), except the deps marked "noVendor", which release tarballs never ship:
 #
 # ~~~
 # cmake -DPESTO_DEPS_LIST=ON -P cmake/deps.cmake
@@ -29,7 +29,9 @@ include(${CMAKE_CURRENT_LIST_DIR}/../polyhedral/cmake/pins.cmake)
 if(CMAKE_SCRIPT_MODE_FILE)
 	if(PESTO_DEPS_LIST)
 		foreach(dep IN LISTS PESTO_DEPS)
-			if(PESTO_DEP_${dep}_GIT)
+			if(PESTO_DEP_${dep}_NO_VENDOR)
+				continue()
+			elseif(PESTO_DEP_${dep}_GIT)
 				set(_line "${dep}|${PESTO_DEP_${dep}_GIT}|${PESTO_DEP_${dep}_TAG}")
 			else()
 				set(_line "${dep}|${PESTO_DEP_${dep}_URL}|")
