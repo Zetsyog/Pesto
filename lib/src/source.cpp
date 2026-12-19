@@ -11,6 +11,7 @@
 #include <cstring>
 #include <fstream>
 #include <memory>
+#include <ranges>
 #include <regex>
 #include <set>
 #include <stdexcept>
@@ -18,8 +19,6 @@
 
 #include <clan/clan.h>
 #include <osl/osl.h>
-
-#include <spdlog/fmt/ranges.h>
 
 #include <pesto/byproduct/HeaderFile.hpp>
 #include <pesto/byproduct/OutputSourceFile.hpp>
@@ -105,7 +104,7 @@ void run_preprocessor(const std::string &preprocessor, const std::filesystem::pa
 
 	if (result.exit_code != 0) {
 		logger()->error("Preprocessing failed: exit code {}", result.exit_code);
-		logger()->error("Command: {}", fmt::join(cmd, " "));
+		logger()->error("Command: {}", std::views::join_with(cmd, ' ') | std::ranges::to<std::string>());
 		throw std::runtime_error("Generated code preprocessing failed");
 	}
 }
@@ -187,11 +186,11 @@ void run_formatter(const std::string &formatter, const std::filesystem::path &ta
 	process::Result result =
 		Process{}.command(cmd).stdout_to(process::RedirectTo::null()).stderr_to(process::RedirectTo::null()).run();
 
-	logger()->debug("Running formatter command: {}", fmt::join(cmd, " "));
+	logger()->debug("Running formatter command: {}", std::views::join_with(cmd, ' ') | std::ranges::to<std::string>());
 
 	if (result.exit_code != 0) {
 		logger()->warn("Code formatting failed: exit code {}", result.exit_code);
-		logger()->warn("Command: {}", fmt::join(cmd, " "));
+		logger()->warn("Command: {}", std::views::join_with(cmd, ' ') | std::ranges::to<std::string>());
 	}
 }
 

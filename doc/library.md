@@ -148,6 +148,9 @@ pesto logs through spdlog, on stderr. Each pass and the pass manager have their 
 registry, and pesto never changes spdlog's global level, so a program that uses spdlog itself
 keeps its loggers and settings.
 
+The spdlog pesto builds and installs uses `std::format` (`SPDLOG_USE_STD_FORMAT`), not fmt: log
+calls take `std::format` strings, and a type logged with `{}` needs a `std::formatter`.
+
 ```cpp
 #include <pesto/log/logging.hpp>
 
