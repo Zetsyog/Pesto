@@ -41,8 +41,9 @@ The complete program is [examples/fetchcontent/main.cpp](../examples/fetchconten
   moved, not copied.
 - **The IRs** (`pesto/ir/`): `OpenScopIR` owns an `osl_scop` (`kId` `"openscop"`; `scop()`
   reads it, `release()` takes it back), `ClastIR` owns a CLooG AST and the CLooG objects it came
-  from (`kId` `"clast"`; strings a pass puts in the AST go through `keep_alive()`). Scheduling
-  passes work on OpenScop, tiling passes produce a clast, and code generation prints it.
+  from (`kId` `"clast"`; strings a pass puts in the AST go through `keep_alive()`), and `IslIR`
+  holds the scop in isl (`kId` `"isl"`; see [the isl IR](#the-isl-ir)). Scheduling passes work on
+  OpenScop, tiling passes produce a clast, and code generation prints it.
   `bundle.ir<T>()` returns the IR as a `T` and throws `std::runtime_error` if the bundle holds
   another one; `bundle.ir_as<T>()` returns null instead.
 - **`pesto::PassManager`** ([PassManager.hpp](../lib/include/pesto/PassManager.hpp)) runs its
@@ -180,6 +181,37 @@ isl_ctx_free(ctx); // after every IslScop built in it
   their rows.
 - A malformed scop, or an isl object that does not fit it, throws `pesto::ir::ConversionError`
   (a `std::invalid_argument`). `to_osl()` and `apply_schedule()` then leave the scop as it was.
+
+### The isl IR
+
+`pesto::ir::IslIR` ([ir/IslIR.hpp](../lib/include/pesto/ir/IslIR.hpp)) is the IR the `to-isl`
+pass makes from an OpenScop scop, and `to-openscop` turns back into one. It owns its `isl_ctx`
+and, in it:
+
+- `scop()`: the statements, an `IslScop` as above, with the tile dims Pluto adds to the domains
+  folded into the scatterings;
+- `dependences()`: the memory dependences (flow, anti, output) of the order the IR was built from,
+  a copy the caller frees;
+- `schedule()`: the schedule tree, which follows the [schedule contract](schedule-contract.md):
+  sequences for scalar dims, permutable bands, coincident members, `"tile"` and `"point"` marks;
+- `source()`: the OpenScop scop it came from, for the bodies, arrays and extensions.
+
+A pass on the isl IR declares `IslIR::kId` as its input and output, reads the tree, and replaces
+it with `set_schedule()`, which takes the new tree and checks that it covers the same domains:
+
+```cpp
+pesto::Bundle apply(pesto::Bundle &&bundle) override {
+	auto &ir = bundle.ir<pesto::ir::IslIR>();
+	isl_schedule *schedule = isl_schedule_copy(ir.schedule());
+	// ... transform the tree; keep the contract ...
+	ir.set_schedule(schedule);
+	return std::move(bundle);
+}
+```
+
+`pesto::ir::check_schedule_contract(ir)` lists what in the IR breaks the contract (an empty list
+means it holds): run it in the tests of such a pass. In a pipeline, put the pass between `to-isl`
+and `to-openscop`.
 
 ## Logging
 

@@ -20,6 +20,8 @@
 #include "pipeline/PassManagerBuilder.hpp"
 #include "pipeline/PlutoPB.hpp"
 #include "pipeline/SkewPB.hpp"
+#include "pipeline/ToIslPB.hpp"
+#include "pipeline/ToOpenScopPB.hpp"
 #include "pipeline/TpzTilingPB.hpp"
 
 using namespace pesto::pipeline;
@@ -44,6 +46,8 @@ std::unique_ptr<PassManagerBuilder> PassManagerBuilder::create_default() {
 	pm->register_pass_builder(DumpOslPB::get_id(), std::make_unique<DumpOslPB>());
 	pm->register_pass_builder(TpzTilingPB::get_id(), std::make_unique<TpzTilingPB>());
 	pm->register_pass_builder(SkewPB::get_id(), std::make_unique<SkewPB>());
+	pm->register_pass_builder(ToIslPB::get_id(), std::make_unique<ToIslPB>());
+	pm->register_pass_builder(ToOpenScopPB::get_id(), std::make_unique<ToOpenScopPB>());
 
 	return pm;
 }

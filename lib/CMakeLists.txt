@@ -18,9 +18,12 @@ set(PESTO_SOURCES
 	src/byproduct/OutputSourceFile.cpp
 	src/byproduct/SideSourceFile.cpp
 	src/ir/ClastIR.cpp
+	src/ir/IslIR.cpp
 	src/ir/OpenScopIR.cpp
 	src/ir/OslIsl.cpp
 	src/ir/osl_isl_relation.cpp
+	src/ir/dependences.cpp
+	src/ir/schedule_tree.cpp
 	src/log/logging.cpp
 	src/pass/CloogCodegenPass.cpp
 	src/pass/CustomVecPragmaPass.cpp
@@ -33,6 +36,8 @@ set(PESTO_SOURCES
 	src/pass/PlutoPass.cpp
 	src/pass/SkewPass.cpp
 	src/pass/SkewTransform.cpp
+	src/pass/ToIslPass.cpp
+	src/pass/ToOpenScopPass.cpp
 	src/pass/TpzTilingPass.cpp
 	src/pipeline/CloogCodegenPB.cpp
 	src/pipeline/CustomVecPragmaPB.cpp
@@ -45,6 +50,8 @@ set(PESTO_SOURCES
 	src/pipeline/PassManagerBuilder.cpp
 	src/pipeline/PlutoPB.cpp
 	src/pipeline/SkewPB.cpp
+	src/pipeline/ToIslPB.cpp
+	src/pipeline/ToOpenScopPB.cpp
 	src/pipeline/TpzTilingPB.cpp
 	src/pipeline/load.cpp
 	src/ptile/ParamTilingCodegen.cpp
