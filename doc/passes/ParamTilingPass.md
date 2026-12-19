@@ -192,6 +192,18 @@ otherwise generate code that silently skips or repeats iterations:
   another dimension than the loop around it, as in NPDP counting_im. Once the
   tile loop is parametric, the guard no longer selects the right tile.
 
+### Scops Pluto does not tile
+
+The pass makes the tile loops Pluto created parametric; it does not look for
+tilable loops itself. Pluto tiles only permutable bands at least two loops wide.
+When the dependences let it build only one-loop bands, Pluto leaves the schedule
+untiled. The pass then logs the warning `No statement groups found, skipping
+tiling` and outputs the code as Pluto scheduled it, with no `DIVn` dividers. This
+is a warning, not an error: the program is correct, just untiled.
+
+PolyBench symm, ludcmp and durbin are such scops: Pluto finds no tilable band in
+them, so the `algebraic` and `hybrid` pipelines leave them untiled.
+
 ## C++
 
 `pesto::pass::ParamTilingPass` takes these options as `ParamTilingPass::Options` fields ([library.md](../library.md)):
