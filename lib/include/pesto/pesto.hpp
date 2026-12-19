@@ -52,6 +52,8 @@
 #include <pesto/pass/PlutoPass.hpp>
 #include <pesto/pass/SkewPass.hpp>
 #include <pesto/pass/SkewTransform.hpp>
+#include <pesto/pass/ToIslPass.hpp>
+#include <pesto/pass/ToOpenScopPass.hpp>
 #include <pesto/pass/TpzTilingPass.hpp>
 
 // Pipelines
