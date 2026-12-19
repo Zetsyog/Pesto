@@ -67,6 +67,7 @@ carries its include directories, compile requirements and dependencies.
 | `pesto::barvinok` | barvinok, counting and summation   | [barvinok](https://repo.or.cz/barvinok.git)                                 | 0.41.8          | `<barvinok/barvinok.h>`       | isl, polylib           | NTL; cddlib when found          |
 | `pesto::trahrhe`  | trahrhe, tile bounds (pesto's fork) | [crossett/trahrhe-blitzcrank](https://gitlab.inria.fr/crossett/trahrhe-blitzcrank) | `484c09b` | `<trahrhe/trahrhe.h>`    | barvinok               |                                 |
 | `pesto::clay`     | Clay, loop transformations on OpenScop (optional) | [periscop/clay](https://github.com/periscop/clay)            | 0.0.1 `55535a2` | `<clay/clay.h>`               | osl                    | bison, flex                     |
+| `pesto::chlore`   | ChLORe, recovers Clay scripts, C++ API (optional) | [ftynse/chlore](https://github.com/ftynse/chlore)            | `c2021c1`       | `<chlore/chlore.h>`           | osl, clay, cloog       |                                 |
 
 The pins are in [cmake/deps.json](../cmake/deps.json), and each library's build in
 `polyhedral/<name>/CMakeLists.txt`, which says which variant is built (for example PipLib's
@@ -82,11 +83,15 @@ yet: it is part of what every pesto user can rely on, in passes and in programs 
 
 ### Optional libraries
 
-clay is not part of `all` and pesto does not use it: it is built only when named, for example
-`-DPESTO_POLYHEDRAL_LIBS=clay`, or `"all;clay"` for everything. Only its library is built, not
-its command line. It is built as upstream builds it, with `CLAN_LINKED`, `CANDL_LINKED` and `CLOOG_LINKED` defined for its users, because they change
+clay and chlore are not part of `all` and pesto does not use them: they are built only when
+named, for example `-DPESTO_POLYHEDRAL_LIBS="clay;chlore"`, or `"all;chlore"` for everything.
+Only their libraries are built, not their command lines. clay is built as upstream builds it,
+with `CLAN_LINKED`, `CANDL_LINKED` and `CLOOG_LINKED` defined for its users, because they change
 `struct clay_options`. It does not link candl, clan or CLooG, since only its command line calls
 them.
+
+chlore has no license, so it cannot be redistributed. Its pin is marked `noVendor`: release
+tarballs do not ship it, and building it always fetches it from GitHub.
 
 ## System libraries
 

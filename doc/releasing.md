@@ -148,7 +148,9 @@ docker run --rm -it -v "$PWD:/home/pesto/work" registry.gitlab.inria.fr/crossett
 Pesto's polyhedral dependencies (isl, polylib, piplib, OpenScop, candl, clan, CLooG, Pluto,
 barvinok, trahrhe) and its C++ libraries are normally cloned at configure time. The pinned
 sources live in [cmake/deps.json](../cmake/deps.json). The full tarball ships them under
-`vendor/<name>.tar.gz`, and the build uses them automatically instead of the network.
+`vendor/<name>.tar.gz`, and the build uses them automatically instead of the network. The
+optional chlore (`noVendor`, below) is the exception: it is not shipped, and building it from the
+tarball still needs the network.
 
 ```bash
 tar xzf pesto-1.0.0-full.tar.gz && cd pesto-1.0.0
@@ -188,7 +190,7 @@ edit. Each entry is either a git source or an archive:
   `fetchzip` for archives). CMake ignores it, but a stale hash breaks `nix build`.
 - `testOnly`: needed only by the tests (googletest). The flake skips it.
 - `noVendor`: never shipped in the `vendor/` archives of release tarballs, because its license
-  does not allow it. Building it fetches it from the network.
+  does not allow it (chlore has none). Building it fetches it from the network.
 - `note`: free text, for example the upstream version a commit corresponds to.
 
 ### Steps

@@ -33,6 +33,7 @@ Built only when named in `PESTO_POLYHEDRAL_LIBS` (see [doc/polyhedral.md](doc/po
 | Library                         | Pin                    | License                         | Redistributed             |
 | ------------------------------- | ---------------------- | ------------------------------- | ------------------------- |
 | Clay                            | `55535a2`              | LGPL v2.1 or later              | in release tarballs       |
+| ChLORe                          | `c2021c1`              | **none (all rights reserved)**  | never: fetched at build   |
 
 ## Used but not linked
 

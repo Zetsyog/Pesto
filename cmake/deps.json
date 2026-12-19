@@ -75,5 +75,12 @@
     "rev": "55535a27c8fa6cc1684ad53d848cf586a9cb544c",
     "hash": "sha256-B0FYzgX0QQuq1GExiy4AKNGL8uk/gMi/1uclAss3oao=",
     "note": "0.0.1"
+  },
+  "chlore": {
+    "git": "https://github.com/ftynse/chlore.git",
+    "rev": "c2021c14d24fec00cdc2648390ca5450d093f7f3",
+    "hash": "sha256-jgRVtvR8XhG5XkpsDkP9qhydsMAux2qLjUmuGVKffsE=",
+    "noVendor": true,
+    "note": "no license: never vendored"
   }
 }
