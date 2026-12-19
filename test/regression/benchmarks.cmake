@@ -236,6 +236,36 @@ endfunction()
 _pesto_bench_rows(PESTO_BENCH_ROWS)
 _pesto_bench_probe("${PESTO_BENCH_ROWS}")
 
+# OpenScop -> isl -> OpenScop round trip of the scop of every tested kernel, before and after Pluto.
+set(PESTO_BENCH_KERNEL_SOURCES)
+foreach(row IN LISTS PESTO_BENCH_ROWS)
+	string(REPLACE "|" ";" row "${row}")
+	list(GET row 0 suite)
+	list(GET row 1 kernel)
+	list(LENGTH row nfields)
+	if(nfields LESS 4)
+		continue()
+	endif()
+	list(GET row 3 tested)
+	if(tested STREQUAL "")
+		continue() # "-": pesto does not take the kernel (clan cannot parse it, for one)
+	endif()
+	get_filename_component(name "${kernel}" NAME)
+	if(suite STREQUAL "polybench")
+		list(APPEND PESTO_BENCH_KERNEL_SOURCES "${pesto_polybench_SOURCE_DIR}/${kernel}/${name}.c")
+	else()
+		list(APPEND PESTO_BENCH_KERNEL_SOURCES "${pesto_npdp_SOURCE_DIR}/${kernel}/${name}.c")
+	endif()
+endforeach()
+list(JOIN PESTO_BENCH_KERNEL_SOURCES ":" PESTO_BENCH_KERNEL_SOURCES)
+add_test(NAME osl-isl-bench-round-trip COMMAND $<TARGET_FILE:pesto_gtest>
+											   --gtest_filter=OslIsl.EveryBenchmarkRoundTrips
+)
+set_tests_properties(
+	osl-isl-bench-round-trip PROPERTIES LABELS regression TIMEOUT 900 ENVIRONMENT
+										"PESTO_BENCH_KERNELS=${PESTO_BENCH_KERNEL_SOURCES}"
+)
+
 cmake_host_system_information(RESULT PESTO_BENCH_PROBE_JOBS QUERY NUMBER_OF_LOGICAL_CORES)
 add_custom_target(
 	check-bench-probe
