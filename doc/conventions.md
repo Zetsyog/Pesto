@@ -57,6 +57,24 @@ The names of external C libraries (isl, OpenScop, CLooG, Pluto, trahrhe) are the
   includes.
 - Each header includes what it uses: it compiles on its own.
 
+## C++23
+
+pesto's code is C++23, within what GCC 14 implements: no `std::flat_map`, no modules. libc++
+lacks `std::generator`, so it is not used either. Prefer:
+
+- `std::format` and `std::print` to string concatenation and streams for building and printing
+  text. A lone number stays `std::to_string(n)`. Streams stay where an API writes to an
+  `std::ostream`.
+- `std::ranges::` algorithms, and `contains` (`std::ranges::contains`, or the container's own),
+  to iterator pairs and `find(...) != end()`.
+- `std::views::enumerate` and `std::views::zip` to an index used only to reach elements.
+- Designated initializers for aggregates such as `Options`: `{.should_tile = true}`.
+- An explicit object parameter (`this Self &&self`) to a const and a non-const overload that
+  only differ in constness.
+- Concepts (`ir::ConcreteIR`, `std::derived_from`) to constrain the type parameters of the API.
+
+Errors are exceptions: no `std::expected` in the API.
+
 ## What the check enforces
 
 `utilities/check-style.sh` runs clang-tidy ([`.clang-tidy`](../.clang-tidy)) on the code of
