@@ -8,6 +8,7 @@
 #include <pesto/ParamConstraint.hpp>
 #include <pesto/log/logging.hpp>
 
+#include <format>
 #include <sstream>
 #include <stdexcept>
 #include <vector>
@@ -228,12 +229,12 @@ std::string ParamConstraint::str() const {
 		return "none";
 	}
 	if (auto *v = std::get_if<int>(&spec)) {
-		return "every parameter >= " + std::to_string(*v);
+		return std::format("every parameter >= {}", *v);
 	}
 	if (auto *m = std::get_if<PerParam>(&spec)) {
 		std::string s;
 		for (auto &[name, v] : *m) {
-			s += (s.empty() ? "" : ", ") + name + " >= " + std::to_string(v);
+			s += std::format("{}{} >= {}", s.empty() ? "" : ", ", name, v);
 		}
 		return s + (s.empty() ? "" : ", ") + "others >= 0";
 	}
@@ -256,7 +257,7 @@ void apply_param_constraint(osl_scop_p scop, const ParamConstraint &constraint) 
 
 	auto check_bound = [](int v, const std::string &what) {
 		if (v < 0) {
-			throw std::invalid_argument("param constraint: " + what + " must be >= 0, got " + std::to_string(v));
+			throw std::invalid_argument(std::format("param constraint: {} must be >= 0, got {}", what, v));
 		}
 	};
 

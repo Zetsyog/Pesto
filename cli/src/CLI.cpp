@@ -13,6 +13,7 @@
 
 #include <cstdio>
 #include <iostream>
+#include <print>
 
 using pesto::CLI;
 
@@ -21,44 +22,20 @@ CLI::CLI() {
 }
 
 void CLI::print_usage(std::ostream &out) {
-	out << "Usage: pesto [options] <input file>" << std::endl;
-	out << "Options:" << std::endl;
-	out << "\t"
-		<< "--readscop"
-		<< "\t\t"
-		<< "Input file is openscop format" << std::endl;
-	out << "\t"
-		<< "--config,-c <file>"
-		<< "\t\t"
-		<< "Specify a JSON configuration file" << std::endl;
-	out << "\t"
-		<< "--output,-o <file>"
-		<< "\t\t"
-		<< "Set output file path" << std::endl;
-	out << "\t"
-		<< "--indent,-i"
-		<< "\t\t"
-		<< "Format generated code" << std::endl;
-	out << "\t"
-		<< "--debug"
-		<< "\t\t\t"
-		<< "Enable debug mode (more verbose output, keep intermediate files...)" << std::endl;
-	out << "\t"
-		<< "--quiet,-q"
-		<< "\t\t"
-		<< "Only print warnings and errors" << std::endl;
-	out << "\t"
-		<< "--help,-h"
-		<< "\t\t"
-		<< "Print this help message" << std::endl;
-	out << "\t"
-		<< "--version,-v"
-		<< "\t\t"
-		<< "Print the version number" << std::endl;
+	std::print(out, "Usage: pesto [options] <input file>\n"
+					"Options:\n"
+					"\t--readscop\t\tInput file is openscop format\n"
+					"\t--config,-c <file>\t\tSpecify a JSON configuration file\n"
+					"\t--output,-o <file>\t\tSet output file path\n"
+					"\t--indent,-i\t\tFormat generated code\n"
+					"\t--debug\t\t\tEnable debug mode (more verbose output, keep intermediate files...)\n"
+					"\t--quiet,-q\t\tOnly print warnings and errors\n"
+					"\t--help,-h\t\tPrint this help message\n"
+					"\t--version,-v\t\tPrint the version number\n");
 }
 
 void CLI::print_version(std::ostream &out) {
-	out << "Pesto version " << PESTO_VERSION_STRING << std::endl;
+	std::println(out, "Pesto version {}", PESTO_VERSION_STRING);
 }
 
 int CLI::start(int argc, char **argv) try {

@@ -17,6 +17,8 @@
 #include <osl/osl.h>
 
 #include <algorithm>
+#include <format>
+#include <ranges>
 #include <stdexcept>
 
 using namespace pesto::pass;
@@ -51,7 +53,7 @@ std::vector<std::string> statement_iterators(osl_statement_p stmt) {
 
 // "S2 (substitute[1])": how messages name the statement at index `idx`.
 std::string statement_label(int idx) {
-	return "S" + std::to_string(idx + 1) + " (substitute[" + std::to_string(idx) + "])";
+	return std::format("S{} (substitute[{}])", idx + 1, idx);
 }
 
 // Constant value of scattering output dim `o` (a beta dim of a 2d+1
@@ -93,7 +95,7 @@ bool set_scattering_constant(osl_relation_p scat, int o, long value) {
 }
 
 bool is_in(const std::vector<std::string> &v, const std::string &x) {
-	return std::find(v.begin(), v.end(), x) != v.end();
+	return std::ranges::contains(v, x);
 }
 
 // The loop on `iter` directly inside the innermost loop of statement `stmtIdx`
@@ -293,7 +295,7 @@ static SkewTarget infer_substitution(isl_ctx *ctx, osl_scop_p scop, int stmt_idx
 	isl_union_set *domains = ir_helper.get_domains();
 	isl_set *loop_dom = nullptr;
 	for (int k : in_loop) {
-		std::string name = "S_" + std::to_string(k);
+		std::string name = std::format("S_{}", k);
 		isl_set *d = nullptr;
 		isl_set_list *list = isl_union_set_get_set_list(domains);
 		for (int i = 0; i < isl_set_list_n_set(list) && !d; i++) {
@@ -484,9 +486,9 @@ pesto::Bundle SkewPass::apply(pesto::Bundle &&bundle) {
 	for (osl_statement_p stmt = scop->statement; stmt; stmt = stmt->next)
 		stmts.push_back(stmt);
 	if (options_.substitutions && options_.substitutions->size() != stmts.size()) {
-		std::string msg = "skew: 'substitute' has " + std::to_string(options_.substitutions->size()) +
-						  " entries, but the scop has " + std::to_string(stmts.size()) +
-						  " statements (one entry per statement, {} for none)";
+		std::string msg = std::format("skew: 'substitute' has {} entries, but the scop has {} statements (one "
+									  "entry per statement, {{}} for none)",
+									  options_.substitutions->size(), stmts.size());
 		logger_->error("{}", msg);
 		throw std::runtime_error(msg);
 	}
@@ -574,9 +576,9 @@ pesto::Bundle SkewPass::apply(pesto::Bundle &&bundle) {
 			long sb = 0;
 			scattering_constant(stmts[mv.stmt]->scattering, 2 * n, sb);
 			if (2 * n + 2 >= stmts[mv.stmt]->scattering->nb_output_dims)
-				throw std::runtime_error("skew: cannot move statement " + statement_label(mv.stmt) +
-										 " into its sibling loop: its scattering has no dimension " +
-										 std::to_string(2 * n + 2));
+				throw std::runtime_error(std::format(
+					"skew: cannot move statement {} into its sibling loop: its scattering has no dimension {}",
+					statement_label(mv.stmt), 2 * n + 2));
 			long lo = std::min(sb, mv.loop.beta), hi = std::max(sb, mv.loop.beta);
 			// Another statement between S and the loop would change order.
 			for (int k = 0; k < (int)stmts.size(); k++) {
@@ -585,7 +587,7 @@ pesto::Bundle SkewPass::apply(pesto::Bundle &&bundle) {
 				for (int d = 0; d < n && is_same_outer; d++)
 					is_same_outer = scattering_constant(stmts[k]->scattering, 2 * d, b) &&
 									scattering_constant(stmts[mv.stmt]->scattering, 2 * d, ob) && b == ob;
-				bool was_moved = std::any_of(moves.begin(), moves.end(), [&](const Move &m) { return m.stmt == k; });
+				bool was_moved = std::ranges::any_of(moves, [&](const Move &m) { return m.stmt == k; });
 				if (is_same_outer && !was_moved && scattering_constant(stmts[k]->scattering, 2 * n, kb) && kb > lo &&
 					kb < hi)
 					throw std::runtime_error("skew: statement " + statement_label(mv.stmt) +
@@ -598,14 +600,14 @@ pesto::Bundle SkewPass::apply(pesto::Bundle &&bundle) {
 		throw;
 	}
 
-	for (size_t k = 0; k < stmts.size(); k++) {
-		osl_relation_p new_scat = skew_statement_scattering(*logger_, transform_, stmts[k], param_names, subs[k]);
+	for (auto [stmt, sub] : std::views::zip(stmts, subs)) {
+		osl_relation_p new_scat = skew_statement_scattering(*logger_, transform_, stmt, param_names, sub);
 		if (!new_scat) {
 			isl_ctx_free(ctx);
 			throw std::runtime_error("skew: failed to skew a statement scattering");
 		}
-		osl_relation_free(stmts[k]->scattering);
-		stmts[k]->scattering = new_scat;
+		osl_relation_free(stmt->scattering);
+		stmt->scattering = new_scat;
 	}
 
 	// Renumber beta 2n+2 of each loop that receives statements: the ones
@@ -625,8 +627,8 @@ pesto::Bundle SkewPass::apply(pesto::Bundle &&bundle) {
 			inner.push_back(v);
 		}
 		std::vector<long> distinct = inner;
-		std::sort(distinct.begin(), distinct.end());
-		distinct.erase(std::unique(distinct.begin(), distinct.end()), distinct.end());
+		std::ranges::sort(distinct);
+		distinct.erase(std::ranges::unique(distinct).begin(), distinct.end());
 		long n_before = 0;
 		for (const Move *mv : mvs)
 			n_before += mv->loop.is_before ? 1 : 0;

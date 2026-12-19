@@ -5,6 +5,7 @@
  * Copyright (c) 2024 Clément Rossetti
  */
 
+#include <format>
 #include <iostream>
 
 #include <pesto/support/osl.h>
@@ -38,7 +39,7 @@ pesto::Bundle DumpOslPass::apply(Bundle &&bundle) {
 		bundle.metadata.set(DumpOslCount{});
 	}
 	int &count = bundle.metadata.get<DumpOslCount>().next;
-	std::string path = options_.path_prefix + "." + std::to_string(count++) + ".scop";
+	std::string path = std::format("{}.{}.scop", options_.path_prefix, count++);
 	logger_->info("Dumping scop to {}", path.c_str());
 	FILE *fd = fopen(path.c_str(), "w");
 	osl_scop_print(fd, scop);

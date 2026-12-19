@@ -49,7 +49,7 @@ void set_tile_sizes(PlutoOptions &p, const std::vector<int> &sizes) {
 	free(p.tile_sizes);
 	p.tile_sizes_len = static_cast<int>(sizes.size());
 	p.tile_sizes = static_cast<int *>(malloc(sizes.size() * sizeof(int)));
-	std::copy(sizes.begin(), sizes.end(), p.tile_sizes);
+	std::ranges::copy(sizes, p.tile_sizes);
 }
 
 void configure(PlutoOptions &p, const pesto::PlutoWrapper::Options &o) {
@@ -128,8 +128,7 @@ struct ProgDeleter {
 PlutoWrapper::PlutoWrapper() : PlutoWrapper(Options()) {}
 
 PlutoWrapper::PlutoWrapper(Options options) : options_(std::move(options)) {
-	if (options_.tile_sizes.empty() ||
-		std::any_of(options_.tile_sizes.begin(), options_.tile_sizes.end(), [](int size) { return size <= 0; })) {
+	if (options_.tile_sizes.empty() || std::ranges::any_of(options_.tile_sizes, [](int size) { return size <= 0; })) {
 		throw std::invalid_argument("Tile sizes must be a nonempty list of strictly positive integers");
 	}
 }

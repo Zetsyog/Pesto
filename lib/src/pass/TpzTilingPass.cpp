@@ -7,8 +7,10 @@
 
 #include <algorithm>
 #include <climits>
+#include <format>
 #include <functional>
 #include <numeric>
+#include <ranges>
 #include <set>
 #include <vector>
 
@@ -137,10 +139,10 @@ TpzTilingPass::TpzTilingPass(Options options) : IPass("tpz-tiling"), options_(st
 	// CLooG separation (an optFirstLevel >= 0) copies the point loops; the pass tiles only one copy, and
 	// the generated code is wrong (#18).
 	const auto &clast = options_.gen_clast;
-	const bool is_separating = clast.stmt_opt_first_levels.empty()
-								   ? clast.opt_first_level >= 0
-								   : std::any_of(clast.stmt_opt_first_levels.begin(), clast.stmt_opt_first_levels.end(),
-												 [](int level) { return level >= 0; });
+	const bool is_separating =
+		clast.stmt_opt_first_levels.empty()
+			? clast.opt_first_level >= 0
+			: std::ranges::any_of(clast.stmt_opt_first_levels, [](int level) { return level >= 0; });
 	if (is_separating) {
 		throw std::invalid_argument("option 'clast.optFirstLevel' must be -1: trapezoidal tiling does not support "
 									"CLooG separation, which would give wrong code");
@@ -422,7 +424,7 @@ void TpzTilingRun::tile_clast_for(Bundle &bundle, struct clast_for *loop, pesto:
 	/*{
 		int nd = isl_set_dim(innerDomain, isl_dim_set);
 		for (int i = 0; i < nd; i++) {
-			std::string nm = "t" + std::to_string(2 * (i + 1)); // t2, t4, t6
+			std::string nm = std::format("t{}", 2 * (i + 1)); // t2, t4, t6
 			innerDomain = isl_set_set_dim_name(innerDomain, isl_dim_set, i, nm.c_str());
 		}
 	} */
@@ -644,12 +646,7 @@ void TpzTilingRun::tile_clast_for(Bundle &bundle, struct clast_for *loop, pesto:
 	logger_->debug("Trahrhe header generation done.");
 
 	for (std::size_t i = 0; i < clast_tiling_pairs.size(); ++i) {
-		macro_data.verbatim.push_back("#ifndef DIV" + std::to_string(i) +
-									  "\n"
-									  "#define DIV" +
-									  std::to_string(i) +
-									  " 8\n"
-									  "#endif");
+		macro_data.verbatim.push_back(std::format("#ifndef DIV{0}\n#define DIV{0} 8\n#endif", i));
 	}
 
 	isl_set_free(inner_domain);
@@ -699,8 +696,8 @@ std::vector<pesto::ptile::ClastTilingPair> TpzTilingRun::compute_tiling_pairs(pe
 		it->depth = depth++;
 	}
 
-	std::sort(clast_tiling_pairs.begin(), clast_tiling_pairs.end(),
-			  [](const ClastTilingPair &a, const ClastTilingPair &b) { return a.depth < b.depth; });
+	std::ranges::sort(clast_tiling_pairs,
+					  [](const ClastTilingPair &a, const ClastTilingPair &b) { return a.depth < b.depth; });
 	// The reduction handling applies only where there is a reduction: statements
 	// of differing depth. A pure stencil has a single depth, and its innermost
 	// level is a space dimension — life and seidel-2d have three levels, 3d7pt
@@ -908,7 +905,7 @@ void TpzTilingRun::insert_outer_for_loop(Bundle &bundle, std::vector<ptile::Clas
 		// The nests are sequential siblings, so their tile loops never coexist:
 		// they share the same iterator and bound names, each recomputing them.
 		const char *inner_it_name = it->inner_for->iterator;
-		std::string inner_it_safe = inner_it_name ? std::string(inner_it_name) : ("d" + std::to_string(it->depth));
+		std::string inner_it_safe = inner_it_name ? std::string(inner_it_name) : std::format("d{}", it->depth);
 		const char *it_name = this->clast_ir_->keep_alive("z" + inner_it_safe);
 		NameHelper name_helper = NameHelper(it->depth, it_name, inner_it_safe.c_str());
 		const char *lb_name = this->clast_ir_->keep_alive(name_helper.outer_for_lb_name());
@@ -1028,8 +1025,7 @@ void TpzTilingRun::codegen(Bundle &bundle, std::vector<pesto::ptile::ClastTiling
 		free(dstr);
 		isl_printer_free(dp);
 
-		std::string t_arg =
-			(gap_stride == 1) ? std::string("$DIV0") : ("$((DIV0 * " + std::to_string(gap_stride) + "))");
+		std::string t_arg = (gap_stride == 1) ? std::string("$DIV0") : std::format("$((DIV0 * {}))", gap_stride);
 
 		// Minimum de la premiere dimension. gen_maxcut le calcule par lexmin mais
 		// echoue quand il est defini par morceaux, et il change avec le domaine :
@@ -1061,7 +1057,7 @@ void TpzTilingRun::codegen(Bundle &bundle, std::vector<pesto::ptile::ClastTiling
 				isl_pw_aff_free(mn);
 			}
 			if (c.is_ok)
-				f1_arg = "      --f1 " + std::to_string(c.v) + " \\\n";
+				f1_arg = std::format("      --f1 {} \\\n", c.v);
 		}
 
 		std::string maxcut_cmd = "/* max_cut_volume() comes from maxcut.h.\n"
@@ -1092,8 +1088,8 @@ void TpzTilingRun::codegen(Bundle &bundle, std::vector<pesto::ptile::ClastTiling
 
 		const char *outer_it_raw = pair.outer_for ? pair.outer_for->iterator : nullptr;
 		const char *inner_it_raw = pair.inner_for ? pair.inner_for->iterator : nullptr;
-		std::string outer_it_safe = outer_it_raw ? std::string(outer_it_raw) : ("b" + std::to_string(pair.depth));
-		std::string inner_it_safe2 = inner_it_raw ? std::string(inner_it_raw) : ("z" + std::to_string(pair.depth));
+		std::string outer_it_safe = outer_it_raw ? std::string(outer_it_raw) : std::format("b{}", pair.depth);
+		std::string inner_it_safe2 = inner_it_raw ? std::string(inner_it_raw) : std::format("z{}", pair.depth);
 		NameHelper name_helper = NameHelper(pair.depth, outer_it_safe.c_str(), inner_it_safe2.c_str());
 
 		var_decl_data.add_var(name_helper.pc_max_name());
@@ -1108,8 +1104,7 @@ void TpzTilingRun::codegen(Bundle &bundle, std::vector<pesto::ptile::ClastTiling
 		isl_set *min_set = isl_set_copy(inner_domain);
 		for (int i = 0; i < isl_set_dim(inner_domain, isl_dim_set); ++i) {
 			char const *dim_name_raw = isl_set_get_dim_name(inner_domain, isl_dim_set, i);
-			std::string dim_name_safe =
-				dim_name_raw ? std::string(dim_name_raw) : ("d" + std::to_string(pair.depth) + "_" + std::to_string(i));
+			std::string dim_name_safe = dim_name_raw ? std::string(dim_name_raw) : std::format("d{}_{}", pair.depth, i);
 			NameHelper helper = NameHelper(pair.depth, pair.outer_for->iterator, dim_name_safe.c_str());
 			std::string lb_name = helper.inner_for_lb_name();
 			std::string ub_name = helper.inner_for_ub_name();
@@ -1149,7 +1144,7 @@ void TpzTilingRun::codegen(Bundle &bundle, std::vector<pesto::ptile::ClastTiling
 			stmt_str += ", " + name_helper.div_name() + ") - 1;";
 			stmt_str += nthreads_name + " = omp_get_max_threads();";
 
-			macro_data.define_func("S" + std::to_string(pair.outer_header_stmt->statement->number), "", stmt_str);
+			macro_data.define_func(std::format("S{}", pair.outer_header_stmt->statement->number), "", stmt_str);
 
 			var_decl_data.add_var(name_helper.outer_for_ub_name());
 			var_decl_data.add_var(name_helper.inner_for_lb_name());
@@ -1162,7 +1157,7 @@ void TpzTilingRun::codegen(Bundle &bundle, std::vector<pesto::ptile::ClastTiling
 						name_helper.div_name() + " * " + stride + " - " + stride + " + " + min_str + ", " + max_str +
 						");";
 
-			macro_data.define_func("S" + std::to_string(pair.outer_body_stmt->statement->number), "", stmt_str);
+			macro_data.define_func(std::format("S{}", pair.outer_body_stmt->statement->number), "", stmt_str);
 
 			// Trapezoidal bounds
 			// Trapezoidal bounds
@@ -1173,16 +1168,15 @@ void TpzTilingRun::codegen(Bundle &bundle, std::vector<pesto::ptile::ClastTiling
 				stmt_str =
 					trapezoidal_lb_name + " = max(" + d1_bounds.first + ", " + next_helper.inner_for_lb_name() + ");";
 			} else {
-				stmt_str = trapezoidal_lb_name + " = max(" + d1_bounds.first + ", " + next_helper.inner_for_lb_name() +
-						   " + " + offset_name + " + floord(" + std::to_string(slope.y) + " * (" +
-						   pair.inner_for->iterator + " - " + name_helper.inner_for_lb_name() + "), " +
-						   std::to_string(slope.x) + "));";
+				stmt_str = std::format("{} = max({}, {} + {} + floord({} * ({} - {}), {}));", trapezoidal_lb_name,
+									   d1_bounds.first, next_helper.inner_for_lb_name(), offset_name, slope.y,
+									   pair.inner_for->iterator, name_helper.inner_for_lb_name(), slope.x);
 			}
 			stmt_str +=
 				trapezoidal_ub_name + " = min(" + d1_bounds.second + ", " + next_helper.inner_for_ub_name() + ");";
 
 			for (auto *s : pair.inner_body_stmts0)
-				macro_data.define_func("S" + std::to_string(s->statement->number), "", stmt_str);
+				macro_data.define_func(std::format("S{}", s->statement->number), "", stmt_str);
 
 			// Second front: emitted only when the cut has a slope, since
 			// innerBodyStmts1 is then empty and the band was not duplicated.
@@ -1190,12 +1184,12 @@ void TpzTilingRun::codegen(Bundle &bundle, std::vector<pesto::ptile::ClastTiling
 				stmt_str = "";
 				stmt_str +=
 					trapezoidal_lb_name + " = max(" + d1_bounds.first + ", " + next_helper.inner_for_lb_name() + ");";
-				stmt_str += trapezoidal_ub_name + " = min(min(" + d1_bounds.second + ", " +
-							next_helper.inner_for_ub_name() + "), " + next_helper.inner_for_lb_name() + " + " +
-							offset_name + " + floord(" + std::to_string(slope.y) + " * (" + pair.inner_for->iterator +
-							" - " + name_helper.inner_for_lb_name() + "), " + std::to_string(slope.x) + ") - 1);";
+				stmt_str += std::format("{} = min(min({}, {}), {} + {} + floord({} * ({} - {}), {}) - 1);",
+										trapezoidal_ub_name, d1_bounds.second, next_helper.inner_for_ub_name(),
+										next_helper.inner_for_lb_name(), offset_name, slope.y, pair.inner_for->iterator,
+										name_helper.inner_for_lb_name(), slope.x);
 				for (auto *s : pair.inner_body_stmts1)
-					macro_data.define_func("S" + std::to_string(s->statement->number), "", stmt_str);
+					macro_data.define_func(std::format("S{}", s->statement->number), "", stmt_str);
 			}
 		}
 
@@ -1231,8 +1225,8 @@ void TpzTilingRun::codegen(Bundle &bundle, std::vector<pesto::ptile::ClastTiling
 					maxcut_args += isl_set_get_dim_name(inner_domain, isl_dim_param, i);
 					maxcut_args += ", ";
 				}
-				maxcut_args += band_iter + ", " +
-							   (gap_stride == 1 ? std::string("DIV0") : "(DIV0) * " + std::to_string(gap_stride));
+				maxcut_args +=
+					band_iter + ", " + (gap_stride == 1 ? std::string("DIV0") : std::format("(DIV0) * {}", gap_stride));
 			} else {
 				maxcut_args = band_iter;
 			}
@@ -1241,8 +1235,7 @@ void TpzTilingRun::codegen(Bundle &bundle, std::vector<pesto::ptile::ClastTiling
 			stmt_str += name_helper.outer_for_ub_name() + " = max(floord(" + name_helper.pc_max_name() + ", " +
 						name_helper.target_vol_name() + "), 1) - 1;";
 
-			macro_data.define_func(std::string("S") + std::to_string(pair.outer_header_stmt->statement->number), "",
-								   stmt_str);
+			macro_data.define_func(std::format("S{}", pair.outer_header_stmt->statement->number), "", stmt_str);
 
 			// body stmt (inside the tiling for)
 
@@ -1321,20 +1314,19 @@ void TpzTilingRun::codegen(Bundle &bundle, std::vector<pesto::ptile::ClastTiling
 			// loop with slope 1: with stride 2 (diamond tiling) it is 2 * DIV0 - 2,
 			// and centering on DIV0 pushed the cut past the slice end. The second
 			// front then covered whole slices and adjacent slices raced.
-			std::string cut_height = "floord(" + std::to_string(slope.y) + " * (" + root_helper.inner_for_ub_name() +
-									 " - " + root_helper.inner_for_lb_name() + "), " + std::to_string(slope.x) + ")";
+			std::string cut_height = std::format("floord({} * ({} - {}), {})", slope.y, root_helper.inner_for_ub_name(),
+												 root_helper.inner_for_lb_name(), slope.x);
 			stmt_str += offset_name + " = max(";
 			stmt_str += "floord((" + name_helper.inner_for_ub_name() + " - " + name_helper.inner_for_lb_name() +
 						") - " + cut_height + ", 2)";
 			stmt_str += ", 0);";
 
-			macro_data.define_func(std::string("S") + std::to_string(pair.outer_body_stmt->statement->number), "",
-								   stmt_str);
+			macro_data.define_func(std::format("S{}", pair.outer_body_stmt->statement->number), "", stmt_str);
 
 			for (auto *s : pair.inner_body_stmts0)
-				macro_data.define_func("S" + std::to_string(s->statement->number), "", "");
+				macro_data.define_func(std::format("S{}", s->statement->number), "", "");
 			for (auto *s : pair.inner_body_stmts1)
-				macro_data.define_func("S" + std::to_string(s->statement->number), "", "");
+				macro_data.define_func(std::format("S{}", s->statement->number), "", "");
 		}
 
 		// dans la boucle, avant if(pair.underGap) :
@@ -1396,8 +1388,7 @@ void TpzTilingRun::codegen(Bundle &bundle, std::vector<pesto::ptile::ClastTiling
 					std::string hdr = name_helper.outer_for_lb_name() + " = 0;";
 					hdr += name_helper.outer_for_ub_name() + " = ceild((" + zhi + ") - (" + zlo + ") + 1, " +
 						   name_helper.div_name() + ") - 1;";
-					macro_data.define_func("S" + std::to_string(pair.outer_header_stmts[ni]->statement->number), "",
-										   hdr);
+					macro_data.define_func(std::format("S{}", pair.outer_header_stmts[ni]->statement->number), "", hdr);
 
 					std::string bdy = name_helper.inner_for_lb_name() + " = " + pair.outer_for->iterator + " * " +
 									  name_helper.div_name() + " + (" + zlo + ");";
@@ -1437,7 +1428,7 @@ void TpzTilingRun::codegen(Bundle &bundle, std::vector<pesto::ptile::ClastTiling
 						bdy += "_tpzlb2 = _tpzlb;";
 						bdy += "_tpzub2 = _tpzub;";
 					}
-					macro_data.define_func("S" + std::to_string(pair.outer_body_stmts[ni]->statement->number), "", bdy);
+					macro_data.define_func(std::format("S{}", pair.outer_body_stmts[ni]->statement->number), "", bdy);
 				}
 
 				var_decl_data.add_var(name_helper.outer_for_lb_name());
@@ -1453,24 +1444,24 @@ void TpzTilingRun::codegen(Bundle &bundle, std::vector<pesto::ptile::ClastTiling
 				var_decl_data.add_var("_tpzw");
 
 				for (auto *s : pair.inner_body_stmts0)
-					macro_data.define_func("S" + std::to_string(s->statement->number), "", "");
+					macro_data.define_func(std::format("S{}", s->statement->number), "", "");
 				for (auto *s : pair.inner_body_stmts1)
-					macro_data.define_func("S" + std::to_string(s->statement->number), "", "");
+					macro_data.define_func(std::format("S{}", s->statement->number), "", "");
 			} else {
 				std::string stmt_str = "";
 				stmt_str += name_helper.outer_for_lb_name() + " = 0;";
 				stmt_str += name_helper.outer_for_ub_name() + " = ceild(" + max_str + " - (" + min_str + "), " +
 							name_helper.div_name() + ");";
-				macro_data.define_func("S" + std::to_string(pair.outer_header_stmt->statement->number), "", stmt_str);
+				macro_data.define_func(std::format("S{}", pair.outer_header_stmt->statement->number), "", stmt_str);
 				stmt_str = name_helper.inner_for_lb_name() + " = " + pair.outer_for->iterator + " * " +
 						   name_helper.div_name() + " + " + min_str + ";";
 				stmt_str += name_helper.inner_for_ub_name() + " = min((" + pair.outer_for->iterator + " + 1) * " +
 							name_helper.div_name() + " + " + min_str + " - 1, " + max_str + ");";
-				macro_data.define_func("S" + std::to_string(pair.outer_body_stmt->statement->number), "", stmt_str);
+				macro_data.define_func(std::format("S{}", pair.outer_body_stmt->statement->number), "", stmt_str);
 				for (auto *s : pair.inner_body_stmts0)
-					macro_data.define_func("S" + std::to_string(s->statement->number), "", "");
+					macro_data.define_func(std::format("S{}", s->statement->number), "", "");
 				for (auto *s : pair.inner_body_stmts1)
-					macro_data.define_func("S" + std::to_string(s->statement->number), "", "");
+					macro_data.define_func(std::format("S{}", s->statement->number), "", "");
 			}
 		}
 		isl_set_free(max_set);
@@ -1664,7 +1655,7 @@ __isl_give isl_set *TpzTilingRun::compute_inner_domain(pesto::ir::ClastIR &clast
 			isl_set *deep_outer = isl_set_project_out(isl_set_copy(dp.acc), isl_dim_set, n_outer, max_dim - n_outer);
 			isl_set *outer_no_name = isl_set_set_tuple_name(isl_set_copy(outer), nullptr);
 			for (int k = 0; k < n_outer; k++) {
-				std::string nm = "d" + std::to_string(k);
+				std::string nm = std::format("d{}", k);
 				deep_outer = isl_set_set_dim_name(deep_outer, isl_dim_set, k, nm.c_str());
 				outer_no_name = isl_set_set_dim_name(outer_no_name, isl_dim_set, k, nm.c_str());
 			}
@@ -1701,7 +1692,7 @@ __isl_give isl_set *TpzTilingRun::compute_inner_domain(pesto::ir::ClastIR &clast
 				// deja dans le meme ordre.
 				int nd = isl_set_dim(set, isl_dim_set);
 				for (int k = 0; k < nd; k++) {
-					std::string nm = "d" + std::to_string(k);
+					std::string nm = std::format("d{}", k);
 					set = isl_set_set_dim_name(set, isl_dim_set, k, nm.c_str());
 					deep = isl_set_set_dim_name(deep, isl_dim_set, k, nm.c_str());
 				}
@@ -1738,8 +1729,8 @@ __isl_give isl_set *TpzTilingRun::compute_inner_domain(pesto::ir::ClastIR &clast
 		set = isl_set_from_basic_set(isl_set_convex_hull(set));
 	}
 
-	for (size_t i = 0; i < clast_tiling_pairs.size(); ++i)
-		logger_->debug("clastTilingPair[{}] innerFor iterator: {}", i, clast_tiling_pairs[i].inner_for->iterator);
+	for (const auto &[i, pair] : std::views::enumerate(clast_tiling_pairs))
+		logger_->debug("clastTilingPair[{}] innerFor iterator: {}", i, pair.inner_for->iterator);
 
 	// The detected-stencil schedule (from Pluto's size-1 tiling) can leave a
 	// dimension equal to another (t4 = t2), giving the inner domain one more
@@ -1815,15 +1806,14 @@ __isl_give isl_set *TpzTilingRun::compute_inner_domain(pesto::ir::ClastIR &clast
 
 	logger_->debug("innerDomain dims: {} tiling levels: {}", isl_set_dim(set, isl_dim_set), clast_tiling_pairs.size());
 
-	for (size_t i = 0; i < clast_tiling_pairs.size(); ++i) {
-		ptile::ClastTilingPair &pair = clast_tiling_pairs[i];
+	for (const auto &[i, pair] : std::views::enumerate(clast_tiling_pairs)) {
 		set = isl_set_set_dim_name(set, isl_dim_set, i, pair.inner_for->iterator);
 	}
 	// Dimensions beyond the tiling levels (an untiled reduction) keep no name,
 	// and Trahrhe writes names with fputs — a null one segfaults.
 	for (int i = 0; i < isl_set_dim(set, isl_dim_set); ++i)
 		if (!isl_set_has_dim_name(set, isl_dim_set, i)) {
-			std::string nm = "d" + std::to_string(i);
+			std::string nm = std::format("d{}", i);
 			set = isl_set_set_dim_name(set, isl_dim_set, i, nm.c_str());
 		}
 
@@ -2509,7 +2499,7 @@ static void collect_scalar_writes(osl_scop_p scop, std::vector<std::string> &nam
 			for (int k = 0; k < arrays->nb_names; ++k)
 				if (arrays->id[k] == id) {
 					std::string nm = arrays->names[k];
-					if (std::find(names.begin(), names.end(), nm) == names.end())
+					if (!std::ranges::contains(names, nm))
 						names.push_back(nm);
 					break;
 				}
@@ -2678,7 +2668,7 @@ bool TpzTilingRun::is_reduction_tileable(osl_scop_p scop) {
 				continue;
 			}
 			const char *k = a->elt->type == OSL_TYPE_WRITE ? "W" : a->elt->type == OSL_TYPE_MAY_WRITE ? "MW" : "R";
-			acc += " " + std::string(k) + "(out=" + std::to_string(a->elt->nb_output_dims) + ")";
+			acc += std::format(" {}(out={})", k, a->elt->nb_output_dims);
 		}
 		logger_->debug("stmt depth={}:{}", (int)s->domain->nb_output_dims, acc);
 	}

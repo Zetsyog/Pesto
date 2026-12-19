@@ -98,7 +98,7 @@ std::unique_ptr<pesto::pass::IPass> PassManagerBuilder::build_pass(const Json &j
 			(void)pb;
 			ids.push_back(id);
 		}
-		std::sort(ids.begin(), ids.end());
+		std::ranges::sort(ids);
 		std::string known;
 		for (auto &id : ids) {
 			known += (known.empty() ? "" : ", ") + id;
