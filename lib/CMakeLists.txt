@@ -57,6 +57,8 @@ set(PESTO_SOURCES
 
 add_library(pesto STATIC ${PESTO_SOURCES})
 add_library(pesto::pesto ALIAS pesto)
+# The installed headers use C++23: consumers of pesto::pesto get it too.
+target_compile_features(pesto PUBLIC cxx_std_23)
 
 configure_file(
 	${CMAKE_CURRENT_SOURCE_DIR}/src/version.hpp.in # input template file

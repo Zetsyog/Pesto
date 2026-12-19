@@ -17,7 +17,7 @@ set(PESTO_POLYHEDRAL_LIBS clan)
 FetchContent_MakeAvailable(pesto)
 
 add_library(loopstats SHARED LoopStatsPass.cpp loopstats.cpp)
-target_compile_features(loopstats PRIVATE cxx_std_17)
+target_compile_features(loopstats PRIVATE cxx_std_23)
 target_include_directories(loopstats PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(loopstats PRIVATE pesto::pesto pesto::clan)
 # Export loopstats_run only: hide the example's own C++ symbols and those of the static libraries

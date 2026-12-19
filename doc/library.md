@@ -1,6 +1,6 @@
 # The pesto library
 
-libpesto (`pesto::pesto`, C++17) is what the `pesto` command is built on: a pass manager, the
+libpesto (`pesto::pesto`, C++23) is what the `pesto` command is built on: a pass manager, the
 passes of [passes.md](passes.md), and the intermediate representations they work on. Use it to
 run passes from your own program, or to write new passes. [cmake.md](cmake.md) explains how to
 link it.

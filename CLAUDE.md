@@ -1,6 +1,6 @@
 # pesto
 
-Polyhedral source-to-source optimizer for C (C++17 library + CLI). Hosted on GitLab
+Polyhedral source-to-source optimizer for C (C++23 library + CLI). Hosted on GitLab
 (gitlab.inria.fr/crossett/pesto); work on `dev`, merges to `main` happen on GitLab.
 
 ## Layout

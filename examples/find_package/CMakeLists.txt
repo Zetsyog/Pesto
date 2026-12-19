@@ -16,5 +16,5 @@ project(pesto_example_find_package LANGUAGES C CXX)
 find_package(pesto 1.0 REQUIRED COMPONENTS clan polylib)
 
 add_executable(optimize ../fetchcontent/main.cpp)
-target_compile_features(optimize PRIVATE cxx_std_17)
+target_compile_features(optimize PRIVATE cxx_std_23)
 target_link_libraries(optimize PRIVATE pesto::pesto pesto::clan)

@@ -59,7 +59,7 @@ CMake downloads the pinned sources of every polyhedral library pesto uses (isl, 
 OpenScop, candl, clan, CLooG, Pluto, barvinok, trahrhe) and builds them as part of the pesto
 build. The pins are in [cmake/deps.json](cmake/deps.json). The system needs:
 
-- a C/C++ compiler with C23 support (GCC 14 or a recent Clang)
+- a C/C++ compiler with C23 and C++23 support (GCC 14, or Clang 18 or newer)
 - CMake (3.28 or newer; 3.30+ configures faster and skips dependency submodules), git, pkg-config, make or ninja
 - GMP, NTL, bison and flex
 - optionally cddlib (barvinok uses it when found)
