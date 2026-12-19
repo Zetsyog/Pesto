@@ -37,7 +37,7 @@
 
 #include <pesto/Bundle.hpp>
 #include <pesto/ir/OpenScopIR.hpp>
-#include <pesto/ir/Scop2Isl.hpp>
+#include <pesto/ir/OslIsl.hpp>
 #include <pesto/metadata/VarDecl.hpp>
 #include <pesto/pass/PlutoPass.hpp>
 #include <pesto/support/isl.h>
@@ -132,12 +132,11 @@ PlutoPass::~PlutoPass() {
 }
 
 static __isl_give isl_union_map *compute_deps(isl_ctx *ctx, osl_scop_p scop) {
-	pesto::ir::Scop2Isl conv(ctx);
-	conv.convert(scop);
+	pesto::ir::IslScop conv = pesto::ir::to_isl(ctx, scop);
 
-	isl_union_map *sched = conv.get_schedules();
-	isl_union_map *reads = conv.get_reads();
-	isl_union_map *writes = isl_union_map_union(conv.get_writes(), conv.get_may_writes());
+	isl_union_map *sched = conv.schedule();
+	isl_union_map *reads = conv.reads();
+	isl_union_map *writes = isl_union_map_union(conv.writes(), conv.may_writes());
 
 	/* pairs of accesses hitting the same array element, at least one a write */
 	isl_union_map *wr =
@@ -166,11 +165,10 @@ static __isl_give isl_union_map *projected_schedule(spdlog::logger &logger, isl_
 													__isl_keep isl_union_set *orig_domains, bool *reliable) {
 	*reliable = true;
 
-	pesto::ir::Scop2Isl conv(ctx);
-	conv.convert(scop);
+	pesto::ir::IslScop conv = pesto::ir::to_isl(ctx, scop);
 
-	isl_union_set *new_domains = conv.get_domains();
-	isl_union_map *sched = conv.get_schedules();
+	isl_union_set *new_domains = conv.domains();
+	isl_union_map *sched = conv.schedule();
 
 	DimCollector c;
 	isl_union_set_foreach_set(orig_domains, &collect_dim, &c);
@@ -340,9 +338,8 @@ pesto::Bundle PlutoPass::apply(pesto::Bundle &&bundle) {
 	isl_union_set *orig_domains = nullptr;
 	if (options_.should_check_legality) {
 		{
-			pesto::ir::Scop2Isl conv(ctx);
-			conv.convert(c_scop);
-			orig_domains = conv.get_domains();
+			pesto::ir::IslScop conv = pesto::ir::to_isl(ctx, c_scop);
+			orig_domains = conv.domains();
 		}
 		deps = compute_deps(ctx, c_scop);
 	}

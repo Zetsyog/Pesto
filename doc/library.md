@@ -144,6 +144,43 @@ a shared library, and runs it after Pluto. To make a pass part of pesto itself (
 `uuid` for the command line), see [contributing.md](contributing.md) and the existing passes in
 [lib/src/pass/](../lib/src/pass).
 
+### OpenScop and isl
+
+A pass that wants isl's view of an OpenScop scop (dependences, schedules, sets) converts it with
+[ir/OslIsl.hpp](../lib/include/pesto/ir/OslIsl.hpp):
+
+```cpp
+#include <pesto/ir/OslIsl.hpp>
+
+isl_ctx *ctx = isl_ctx_alloc();
+{
+	pesto::ir::IslScop isl = pesto::ir::to_isl(ctx, ir.scop()); // the scop is only read
+	isl_union_map *reads = isl.reads();                       // a copy: the caller frees it
+	isl_union_map *schedule = isl.schedule();
+	// ... compute a new schedule ...
+	pesto::ir::apply_schedule(ir.scop(), new_schedule); // replaces the scatterings only
+	isl_union_map_free(reads);
+	isl_union_map_free(schedule);
+}
+isl_ctx_free(ctx); // after every IslScop built in it
+```
+
+- Statement i (from 0, in scop order) is `S_<i>` in isl (`statement_name()`,
+  `parse_statement_name()`). Its domain is `S_<i>[iterators]`, its scattering
+  `S_<i>[iterators] -> [...]`, and each access `S_<i>[iterators] -> Array[subscripts]`, named
+  after the scop's `arrays` extension.
+- The conversion is exact: equalities and inequalities, local dimensions (as existentials), every
+  part of a union, and integers of any size at GMP precision. `domain()`, `scattering()` and
+  `access()` return a relation as the scop has it. `domains()`, `reads()`, `writes()` and
+  `may_writes()` restrict them to the context and the statement domains.
+- `IslScop` keeps the accesses of each statement in order, each with its type. The `set_*`
+  functions replace one relation, and `to_osl()` writes all of them back into the scop, keeping
+  its bodies and extensions. OpenScop -> isl -> OpenScop gives back the same statements,
+  dimensions, names and accesses, and relations that describe the same sets. isl may simplify
+  their rows.
+- A malformed scop, or an isl object that does not fit it, throws `pesto::ir::ConversionError`
+  (a `std::invalid_argument`). `to_osl()` and `apply_schedule()` then leave the scop as it was.
+
 ## Logging
 
 pesto logs through spdlog, on stderr. Each pass and the pass manager have their own logger

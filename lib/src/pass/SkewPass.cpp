@@ -1,5 +1,5 @@
 #include <pesto/ir/OpenScopIR.hpp>
-#include <pesto/ir/Scop2Isl.hpp>
+#include <pesto/ir/OslIsl.hpp>
 #include <pesto/pass/SkewPass.hpp>
 
 #include <isl/aff.h>
@@ -289,13 +289,11 @@ static SkewTarget infer_substitution(isl_ctx *ctx, osl_scop_p scop, int stmt_idx
 	bool is_before = loop.is_before;
 
 	// { [outer iterators] -> [iter] } over the union of the loop's statements.
-	using pesto::ir::Scop2Isl;
-	Scop2Isl ir_helper(ctx);
-	ir_helper.convert(scop);
-	isl_union_set *domains = ir_helper.get_domains();
+	pesto::ir::IslScop ir_helper = pesto::ir::to_isl(ctx, scop);
+	isl_union_set *domains = ir_helper.domains();
 	isl_set *loop_dom = nullptr;
 	for (int k : in_loop) {
-		std::string name = std::format("S_{}", k);
+		std::string name = pesto::ir::statement_name(k);
 		isl_set *d = nullptr;
 		isl_set_list *list = isl_union_set_get_set_list(domains);
 		for (int i = 0; i < isl_set_list_n_set(list) && !d; i++) {
@@ -371,14 +369,12 @@ static SkewTarget infer_substitution(isl_ctx *ctx, osl_scop_p scop, int stmt_idx
 }
 
 static void check_cone(spdlog::logger &logger, isl_ctx *ctx, osl_scop_p scop) {
-	using pesto::ir::Scop2Isl;
-	Scop2Isl ir_helper(ctx);
-	ir_helper.convert(scop);
+	pesto::ir::IslScop ir_helper = pesto::ir::to_isl(ctx, scop);
 
-	isl_union_map *schedules = ir_helper.get_schedules();
+	isl_union_map *schedules = ir_helper.schedule();
 
-	isl_union_map *reads = ir_helper.get_reads();
-	isl_union_map *writes = ir_helper.get_writes();
+	isl_union_map *reads = ir_helper.reads();
+	isl_union_map *writes = ir_helper.writes();
 
 	isl_union_access_info *access = isl_union_access_info_from_sink(isl_union_map_copy(reads));
 	access = isl_union_access_info_set_must_source(access, isl_union_map_copy(writes));

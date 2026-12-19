@@ -18,9 +18,9 @@ set(PESTO_SOURCES
 	src/byproduct/OutputSourceFile.cpp
 	src/byproduct/SideSourceFile.cpp
 	src/ir/ClastIR.cpp
-	src/ir/Isl2Scop.cpp
 	src/ir/OpenScopIR.cpp
-	src/ir/Scop2Isl.cpp
+	src/ir/OslIsl.cpp
+	src/ir/osl_isl_relation.cpp
 	src/log/logging.cpp
 	src/pass/CloogCodegenPass.cpp
 	src/pass/CustomVecPragmaPass.cpp
