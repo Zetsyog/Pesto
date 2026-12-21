@@ -14,10 +14,12 @@ include_guard(GLOBAL)
 
 set(PESTO_DEPS "")
 
-# pesto_dep(<name> GIT <url> TAG <rev>) or pesto_dep(<name> URL <url>), called for each entry of
-# deps.json
+# pesto_dep(<name> GIT <url> TAG <rev> [NO_VENDOR]) or pesto_dep(<name> URL <url> [NO_VENDOR]),
+# called for each entry of deps.json. NO_VENDOR ("noVendor": true) keeps the sources out of the
+# vendored archives of release tarballs (their license does not allow redistribution): they are
+# always fetched from the network.
 function(pesto_dep name)
-	cmake_parse_arguments(D "" "GIT;TAG;URL" "" ${ARGN})
+	cmake_parse_arguments(D "NO_VENDOR" "GIT;TAG;URL" "" ${ARGN})
 	set(PESTO_DEPS
 		${PESTO_DEPS} ${name}
 		PARENT_SCOPE
@@ -32,6 +34,10 @@ function(pesto_dep name)
 	)
 	set(PESTO_DEP_${name}_URL
 		"${D_URL}"
+		PARENT_SCOPE
+	)
+	set(PESTO_DEP_${name}_NO_VENDOR
+		${D_NO_VENDOR}
 		PARENT_SCOPE
 	)
 endfunction()
@@ -72,5 +78,18 @@ foreach(_i RANGE ${_deps_last})
 			list(APPEND _args ${_kw} "${_val}")
 		endif()
 	endforeach()
+	string(
+		JSON
+		_val
+		ERROR_VARIABLE
+		_err
+		GET
+		"${_deps_json}"
+		${_name}
+		noVendor
+	)
+	if(NOT _err AND _val)
+		list(APPEND _args NO_VENDOR)
+	endif()
 	pesto_dep(${_name} ${_args})
 endforeach()

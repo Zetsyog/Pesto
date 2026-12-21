@@ -43,11 +43,11 @@ target_link_libraries(my_tool PRIVATE pesto::isl pesto::osl pesto::polylib)
 The package's components are library names; `PESTO_POLYHEDRAL_LIBS` lists the libraries it
 holds.
 
-Configured on its own, `polyhedral/` builds every library by default (`PESTO_POLYHEDRAL_LIBS=all`)
-and generates install rules (`PESTO_INSTALL`). As a subproject, it builds everything unless
-`PESTO_POLYHEDRAL_LIBS` says otherwise, and generates no install rules. `PESTO_BUILD_ISCC`
-(default: on when top-level) also builds barvinok's `iscc` calculator (`pesto::iscc`) when
-barvinok is built.
+Configured on its own, `polyhedral/` builds every library by default (`PESTO_POLYHEDRAL_LIBS=all`),
+except the [optional ones](#optional-libraries), and generates install rules (`PESTO_INSTALL`). As
+a subproject, it builds everything unless `PESTO_POLYHEDRAL_LIBS` says otherwise, and generates no
+install rules. `PESTO_BUILD_ISCC` (default: on when top-level) also builds barvinok's `iscc`
+calculator (`pesto::iscc`) when barvinok is built.
 
 ## The libraries
 
@@ -56,16 +56,18 @@ carries its include directories, compile requirements and dependencies.
 
 | Target            | Library                            | Pinned source                                                               | Version         | Include                       | Needs                  | Build requirements              |
 | ----------------- | ---------------------------------- | --------------------------------------------------------------------------- | --------------- | ----------------------------- | ---------------------- | ------------------------------- |
-| `pesto::isl`      | isl, the isl-for-pluto fork        | [bondhugula/isl-for-pluto](https://github.com/bondhugula/isl-for-pluto)     | `0114734`       | `<isl/set.h>`, ...            |                        | GMP                             |
+| `pesto::isl`      | isl                                | [isl](https://repo.or.cz/isl.git)                                           | 0.28            | `<isl/set.h>`, ...            |                        | GMP                             |
 | `pesto::osl`      | OpenScop                           | [periscop/openscop](https://github.com/periscop/openscop)                   | 0.9.8 `2f86173` | `<osl/osl.h>`                 |                        | GMP                             |
 | `pesto::piplib`   | PipLib, 64-bit integers            | [periscop/piplib](https://github.com/periscop/piplib)                       | `89090bf`       | `<piplib/piplib64.h>`         |                        |                                 |
 | `pesto::polylib`  | PolyLib, GMP integers              | [vincentloechner/polylib](https://github.com/vincentloechner/polylib)       | `9822337`       | `<polylib/polylibgmp.h>`      |                        | GMP, threads                    |
 | `pesto::candl`    | candl, dependence analysis         | [periscop/candl](https://github.com/periscop/candl)                         | 0.6.3 `6820f76` | `<candl/candl.h>`             | osl, piplib            |                                 |
 | `pesto::clan`     | clan, SCoP extraction from C       | [periscop/clan](https://github.com/periscop/clan)                           | 0.9.0 `ea62466` | `<clan/clan.h>`               | osl                    | bison, flex                     |
 | `pesto::cloog`    | CLooG, isl backend                 | [periscop/cloog](https://github.com/periscop/cloog)                         | 0.21.1 `059654a` | `<cloog/isl/cloog.h>`        | isl, osl               | GMP                             |
-| `pesto::pluto`    | Pluto (libpluto), pesto's fork     | [crossett/pluto-openscop](https://gitlab.inria.fr/crossett/pluto-openscop)  | `dacbfd9`       | `<pluto/pluto.h>`             | isl, osl, candl, piplib |                                |
+| `pesto::pluto`    | Pluto (libpluto), pesto's fork     | [Zetsyog/pluto](https://github.com/Zetsyog/pluto)                           | `78f65fa`       | `<pluto/pluto.h>`             | isl, osl, candl, piplib |                                |
 | `pesto::barvinok` | barvinok, counting and summation   | [barvinok](https://repo.or.cz/barvinok.git)                                 | 0.41.8          | `<barvinok/barvinok.h>`       | isl, polylib           | NTL; cddlib when found          |
 | `pesto::trahrhe`  | trahrhe, tile bounds (pesto's fork) | [crossett/trahrhe-blitzcrank](https://gitlab.inria.fr/crossett/trahrhe-blitzcrank) | `484c09b` | `<trahrhe/trahrhe.h>`    | barvinok               |                                 |
+| `pesto::clay`     | Clay, loop transformations on OpenScop (optional) | [periscop/clay](https://github.com/periscop/clay)            | 0.0.1 `55535a2` | `<clay/clay.h>`               | osl                    | bison, flex                     |
+| `pesto::chlore`   | ChLORe, recovers Clay scripts, C++ API (optional) | [ftynse/chlore](https://github.com/ftynse/chlore)            | `c2021c1`       | `<chlore/chlore.h>`           | osl, clay, cloog       |                                 |
 
 The pins are in [cmake/deps.json](../cmake/deps.json), and each library's build in
 `polyhedral/<name>/CMakeLists.txt`, which says which variant is built (for example PipLib's
@@ -78,6 +80,18 @@ libpesto links isl, OpenScop, CLooG, Pluto, PolyLib and trahrhe publicly (and so
 PipLib, candl and barvinok). PolyLib is linked even though libpesto's own code does not use it
 yet: it is part of what every pesto user can rely on, in passes and in programs using the
 `pesto` package. clan is built for the command line only.
+
+### Optional libraries
+
+clay and chlore are not part of `all` and pesto does not use them: they are built only when
+named, for example `-DPESTO_POLYHEDRAL_LIBS="clay;chlore"`, or `"all;chlore"` for everything.
+Only their libraries are built, not their command lines. clay is built as upstream builds it,
+with `CLAN_LINKED`, `CANDL_LINKED` and `CLOOG_LINKED` defined for its users, because they change
+`struct clay_options`. It does not link candl, clan or CLooG, since only its command line calls
+them.
+
+chlore has no license, so it cannot be redistributed. Its pin is marked `noVendor`: release
+tarballs do not ship it, and building it always fetches it from GitHub.
 
 ## System libraries
 
@@ -103,12 +117,12 @@ there again.
 
 The others have no such switch:
 
-- **isl** is the isl-for-pluto fork, which Pluto needs;
+- **isl** is shared by Pluto, CLooG, barvinok and pesto, which must all use the same one;
 - **Pluto** and **trahrhe** are forks with changes pesto relies on.
 
 A system copy must be compatible with the libraries built from pins. In particular, a system
-CLooG or barvinok is linked with an isl of its own: unless that isl is the same isl-for-pluto
-revision, the program ends up with two isl libraries, and isl objects passed from one to the
+CLooG or barvinok is linked with an isl of its own: unless that isl is the same
+release (0.28), the program ends up with two isl libraries, and isl objects passed from one to the
 other break. barvinok from the system also means no `iscc`.
 
 ## Adding a library
@@ -125,7 +139,8 @@ other break. barvinok from the system also means no `iscc`.
    `pesto_dep_public_headers(<name> <dirs>...)` (the include directories whose `*.h` are
    installed), and link the other libraries by their `pesto::` names.
 3. In [polyhedral/CMakeLists.txt](../polyhedral/CMakeLists.txt), add the library to
-   `PESTO_POLYHEDRAL_ALL_LIBS` (after the libraries it needs) and set `_pesto_needs_<name>`.
+   `PESTO_POLYHEDRAL_ALL_LIBS` (after the libraries it needs), or to
+   `PESTO_POLYHEDRAL_OPTIONAL_LIBS` if pesto does not use it, and set `_pesto_needs_<name>`.
 4. If the package must find something again (like NTL for barvinok), add it to
    [pesto-polyhedralConfig.cmake.in](../polyhedral/cmake/pesto-polyhedralConfig.cmake.in).
 5. Add it to the table above and to [THIRD_PARTY.md](../THIRD_PARTY.md).

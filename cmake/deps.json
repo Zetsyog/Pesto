@@ -51,14 +51,14 @@
     "hash": "sha256-84ETFvHluX58JJUau19gSDkKmq7I8au81s1McxjwrhM="
   },
   "isl": {
-    "git": "https://github.com/bondhugula/isl-for-pluto.git",
-    "rev": "0114734350a32cbc6811cfc12693f3f40d14621b",
-    "hash": "sha256-pKdqZDe2ODOTfjRN8uidTd4IdrjtSq8vZMtotr99Lbw="
+    "git": "https://repo.or.cz/isl.git",
+    "rev": "isl-0.28",
+    "hash": "sha256-/fKTRsjBi+QyUkZpR8cg7bGmgQ7JRRVZdtimJa9tVv0="
   },
   "pluto": {
-    "git": "https://gitlab.inria.fr/crossett/pluto-openscop.git",
-    "rev": "dacbfd98ee9b71de6c7ed52c1c68495a972937b4",
-    "hash": "sha256-PUMgvxW2SbGN3PZBgSQuoCNKVaGvmEWoH1XGpAZ1XpU="
+    "git": "https://github.com/Zetsyog/pluto.git",
+    "rev": "78f65fa75aa8c1ba1bf8a2cefee892c76c96806c",
+    "hash": "sha256-8l6I0v5yqH9bVJTvOBYON57hxEW2wL5BPJf4xcYIulI="
   },
   "barvinok": {
     "git": "https://repo.or.cz/barvinok.git",
@@ -69,5 +69,18 @@
     "git": "https://gitlab.inria.fr/crossett/trahrhe-blitzcrank.git",
     "rev": "v7.1.0",
     "hash": "sha256-UyXKaa7VfRA01X/g/tBOgHn8Zsa3r6RyJobiKXYeTxQ="
+  },
+  "clay": {
+    "git": "https://github.com/periscop/clay.git",
+    "rev": "55535a27c8fa6cc1684ad53d848cf586a9cb544c",
+    "hash": "sha256-B0FYzgX0QQuq1GExiy4AKNGL8uk/gMi/1uclAss3oao=",
+    "note": "0.0.1"
+  },
+  "chlore": {
+    "git": "https://github.com/ftynse/chlore.git",
+    "rev": "c2021c14d24fec00cdc2648390ca5450d093f7f3",
+    "hash": "sha256-jgRVtvR8XhG5XkpsDkP9qhydsMAux2qLjUmuGVKffsE=",
+    "noVendor": true,
+    "note": "no license: never vendored"
   }
 }

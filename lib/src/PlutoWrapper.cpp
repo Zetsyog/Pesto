@@ -7,13 +7,10 @@
 
 #include <pluto/osl_pluto.h>
 #include <pluto/pluto.h>
-#include <pluto/pluto_internal.h>
-#include <pluto/program.h>
 
 #include <pesto/PlutoWrapper.hpp>
 
 #include <algorithm>
-#include <cstdlib>
 #include <memory>
 #include <stdexcept>
 #include <utility>
@@ -45,13 +42,6 @@ FusionType to_pluto(pesto::PlutoWrapper::FusePolicy fuse) {
 	throw std::invalid_argument("PlutoWrapper: unknown fuse policy");
 }
 
-void set_tile_sizes(PlutoOptions &p, const std::vector<int> &sizes) {
-	free(p.tile_sizes);
-	p.tile_sizes_len = static_cast<int>(sizes.size());
-	p.tile_sizes = static_cast<int *>(malloc(sizes.size() * sizeof(int)));
-	std::ranges::copy(sizes, p.tile_sizes);
-}
-
 void configure(PlutoOptions &p, const pesto::PlutoWrapper::Options &o) {
 	p.silent = o.is_silent;
 	p.quiet = o.is_silent;
@@ -64,7 +54,11 @@ void configure(PlutoOptions &p, const pesto::PlutoWrapper::Options &o) {
 	p.parallel = o.should_parallelize;
 	p.prevector = o.should_prevector;
 	p.unrolljam = o.should_unroll_jam;
-	set_tile_sizes(p, o.tile_sizes);
+	if (!o.should_find_tile_sizes.value_or(false)) {
+		pluto_options_set_tile_sizes(&p, o.tile_sizes.data(), static_cast<unsigned>(o.tile_sizes.size()));
+	}
+	// Fewer sizes than tiled dimensions: the last one is used for the others.
+	p.tile_sizes_repeat_last = true;
 
 	if (o.fuse) {
 		p.fuse = to_pluto(*o.fuse);
@@ -136,19 +130,24 @@ PlutoWrapper::PlutoWrapper(Options options) : options_(std::move(options)) {
 void PlutoWrapper::run(osl_scop_p scop) const {
 	// Pluto's OSL importer exits the process on these relations. Reject them
 	// at the library boundary so callers get an actionable, catchable error.
-	auto check = [](osl_relation_p relation) {
+	auto check = [](osl_relation_p relation, const char *message) {
 		for (; relation; relation = relation->next) {
 			if (relation->nb_local_dims > 0) {
-				throw std::invalid_argument(
-					"Pluto does not support local dimensions (including non-unit loop strides)");
+				throw std::invalid_argument(message);
 			}
 		}
 	};
+	const bool has_candl_deps = options_.should_use_candl_dep.value_or(false);
 	for (auto *stmt = scop->statement; stmt; stmt = stmt->next) {
-		check(stmt->domain);
-		check(stmt->scattering);
-		for (auto *access = stmt->access; access; access = access->next)
-			check(access->elt);
+		for (auto *relation : {stmt->domain, stmt->scattering}) {
+			check(relation, "Pluto does not support local dimensions in domains and scatterings (including non-unit "
+							"loop strides)");
+		}
+		if (has_candl_deps) {
+			for (auto *access = stmt->access; access; access = access->next) {
+				check(access->elt, "Pluto does not support local dimensions in accesses with Candl dependences");
+			}
+		}
 	}
 
 	std::unique_ptr<PlutoContext, ContextDeleter> context(pluto_context_alloc());
