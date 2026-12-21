@@ -57,8 +57,8 @@
   },
   "pluto": {
     "git": "https://github.com/Zetsyog/pluto.git",
-    "rev": "78f65fa75aa8c1ba1bf8a2cefee892c76c96806c",
-    "hash": "sha256-8l6I0v5yqH9bVJTvOBYON57hxEW2wL5BPJf4xcYIulI="
+    "rev": "671420585332f434f3dfeb536dde9be7690037e7",
+    "hash": "sha256-yLCTpxPAGWhPJuQE7R3Rm2auHIXfZ4YpMy39NFsDs00="
   },
   "barvinok": {
     "git": "https://repo.or.cz/barvinok.git",
