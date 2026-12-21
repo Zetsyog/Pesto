@@ -111,6 +111,7 @@ Any other value is rejected with an error.
 ### `tile-sizes`
 
 `tile-sizes` is an array of integers. It sets both Pluto tile size storage and length.
+When it has fewer sizes than there are loops to tile, the last one is used for the others.
 
 Example:
 

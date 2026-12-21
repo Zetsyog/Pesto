@@ -56,14 +56,14 @@ carries its include directories, compile requirements and dependencies.
 
 | Target            | Library                            | Pinned source                                                               | Version         | Include                       | Needs                  | Build requirements              |
 | ----------------- | ---------------------------------- | --------------------------------------------------------------------------- | --------------- | ----------------------------- | ---------------------- | ------------------------------- |
-| `pesto::isl`      | isl, the isl-for-pluto fork        | [bondhugula/isl-for-pluto](https://github.com/bondhugula/isl-for-pluto)     | `0114734`       | `<isl/set.h>`, ...            |                        | GMP                             |
+| `pesto::isl`      | isl                                | [isl](https://repo.or.cz/isl.git)                                           | 0.28            | `<isl/set.h>`, ...            |                        | GMP                             |
 | `pesto::osl`      | OpenScop                           | [periscop/openscop](https://github.com/periscop/openscop)                   | 0.9.8 `2f86173` | `<osl/osl.h>`                 |                        | GMP                             |
 | `pesto::piplib`   | PipLib, 64-bit integers            | [periscop/piplib](https://github.com/periscop/piplib)                       | `89090bf`       | `<piplib/piplib64.h>`         |                        |                                 |
 | `pesto::polylib`  | PolyLib, GMP integers              | [vincentloechner/polylib](https://github.com/vincentloechner/polylib)       | `9822337`       | `<polylib/polylibgmp.h>`      |                        | GMP, threads                    |
 | `pesto::candl`    | candl, dependence analysis         | [periscop/candl](https://github.com/periscop/candl)                         | 0.6.3 `6820f76` | `<candl/candl.h>`             | osl, piplib            |                                 |
 | `pesto::clan`     | clan, SCoP extraction from C       | [periscop/clan](https://github.com/periscop/clan)                           | 0.9.0 `ea62466` | `<clan/clan.h>`               | osl                    | bison, flex                     |
 | `pesto::cloog`    | CLooG, isl backend                 | [periscop/cloog](https://github.com/periscop/cloog)                         | 0.21.1 `059654a` | `<cloog/isl/cloog.h>`        | isl, osl               | GMP                             |
-| `pesto::pluto`    | Pluto (libpluto), pesto's fork     | [crossett/pluto-openscop](https://gitlab.inria.fr/crossett/pluto-openscop)  | `dacbfd9`       | `<pluto/pluto.h>`             | isl, osl, candl, piplib |                                |
+| `pesto::pluto`    | Pluto (libpluto), pesto's fork     | [Zetsyog/pluto](https://github.com/Zetsyog/pluto)                           | `78f65fa`       | `<pluto/pluto.h>`             | isl, osl, candl, piplib |                                |
 | `pesto::barvinok` | barvinok, counting and summation   | [barvinok](https://repo.or.cz/barvinok.git)                                 | 0.41.8          | `<barvinok/barvinok.h>`       | isl, polylib           | NTL; cddlib when found          |
 | `pesto::trahrhe`  | trahrhe, tile bounds (pesto's fork) | [crossett/trahrhe-blitzcrank](https://gitlab.inria.fr/crossett/trahrhe-blitzcrank) | `484c09b` | `<trahrhe/trahrhe.h>`    | barvinok               |                                 |
 | `pesto::clay`     | Clay, loop transformations on OpenScop (optional) | [periscop/clay](https://github.com/periscop/clay)            | 0.0.1 `55535a2` | `<clay/clay.h>`               | osl                    | bison, flex                     |
@@ -117,12 +117,12 @@ there again.
 
 The others have no such switch:
 
-- **isl** is the isl-for-pluto fork, which Pluto needs;
+- **isl** is shared by Pluto, CLooG, barvinok and pesto, which must all use the same one;
 - **Pluto** and **trahrhe** are forks with changes pesto relies on.
 
 A system copy must be compatible with the libraries built from pins. In particular, a system
-CLooG or barvinok is linked with an isl of its own: unless that isl is the same isl-for-pluto
-revision, the program ends up with two isl libraries, and isl objects passed from one to the
+CLooG or barvinok is linked with an isl of its own: unless that isl is the same
+release (0.28), the program ends up with two isl libraries, and isl objects passed from one to the
 other break. barvinok from the system also means no `iscc`.
 
 ## Adding a library

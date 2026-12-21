@@ -11,8 +11,8 @@ license files are in their sources: `build/_deps/<name>-src/` after a build,
 | ------------------------------- | ---------------------- | ------------------------------- | ------------------------- |
 | barvinok                        | `barvinok-0.41.8`      | **GPL v2 or later**             | static, through trahrhe   |
 | trahrhe (`trahrhe-blitzcrank`)  | `484c09b`              | MIT                             | static                    |
-| Pluto (`pluto-openscop`)        | `dacbfd9`              | MIT                             | static                    |
-| isl (`isl-for-pluto`)           | `0114734`              | MIT                             | static                    |
+| Pluto (`Zetsyog/pluto`)         | `78f65fa`              | MIT                             | static                    |
+| isl                             | `isl-0.28`             | MIT                             | static                    |
 | PolyLib                         | `9822337`              | MIT                             | static                    |
 | OpenScop                        | `2f86173` (0.9.8)      | BSD 3-Clause                    | static                    |
 | CLooG                           | `059654a`              | LGPL v2.1                       | static                    |

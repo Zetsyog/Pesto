@@ -135,7 +135,7 @@ command line with `-D<option>=<value>`.
 | Target            | Library                                                      | Built for libpesto |
 | ----------------- | ------------------------------------------------------------ | ------------------ |
 | `pesto::pesto`    | libpesto: pass manager, passes, IRs (C++23)                  |                    |
-| `pesto::isl`      | isl (the isl-for-pluto fork)                                 | yes                |
+| `pesto::isl`      | isl                                                          | yes                |
 | `pesto::osl`      | OpenScop                                                     | yes                |
 | `pesto::piplib`   | PipLib (64-bit integers)                                     | yes                |
 | `pesto::candl`    | candl                                                        | yes                |

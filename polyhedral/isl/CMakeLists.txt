@@ -22,7 +22,7 @@ pesto_dep_sources(sources ${src}
 	isl_ast_build.c isl_ast_build_expr.c isl_ast_codegen.c isl_ast_graft.c isl_bernstein.c
 	isl_blk.c isl_bound.c isl_box.c isl_coalesce.c isl_constraint.c isl_convex_hull.c isl_ctx.c
 	isl_deprecated.c isl_dim_map.c isl_equalities.c isl_factorization.c isl_farkas.c isl_ffs.c
-	isl_flow.c isl_fold.c isl_hash.c isl_id.c isl_id_to_ast_expr.c isl_id_to_id.c
+	isl_flow.c isl_fold.c isl_hash.c isl_id.c isl_id_set.c isl_id_to_ast_expr.c isl_id_to_id.c
 	isl_id_to_pw_aff.c isl_ilp.c isl_input.c isl_local.c isl_local_space.c isl_lp.c isl_map.c
 	isl_map_list.c isl_map_simplify.c isl_map_subtract.c isl_map_to_basic_set.c isl_mat.c
 	isl_morph.c isl_obj.c isl_options.c isl_output.c isl_point.c isl_polynomial.c isl_printer.c

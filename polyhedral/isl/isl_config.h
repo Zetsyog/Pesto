@@ -24,11 +24,11 @@
 #define HAVE___ATTRIBUTE__ 1
 #define PACKAGE "isl"
 #define PACKAGE_NAME "isl"
-#define PACKAGE_STRING "isl 0.27"
+#define PACKAGE_STRING "isl 0.28"
 #define PACKAGE_TARNAME "isl"
-#define PACKAGE_VERSION "0.27"
+#define PACKAGE_VERSION "0.28"
 #define STDC_HEADERS 1
 #define USE_GMP_FOR_MP
-#define VERSION "0.27"
+#define VERSION "0.28"
 
 #include <isl_config_post.h>

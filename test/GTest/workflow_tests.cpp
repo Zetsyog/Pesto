@@ -475,28 +475,38 @@ std::string apply_and_print(pesto::pass::IPass &pass, const std::string &scop_na
 	return printed;
 }
 
+// The scop of test/GTest/data/tri.c, scheduled by `pluto` and printed.
+std::string schedule_tri(const pesto::PlutoWrapper &pluto) {
+	pesto::util::TemporaryDirectory dir;
+	pesto::Bundle bundle = pesto::read_source(std::string(PESTO_TEST_DATA_DIR) + "/tri.c", dir.path() / "tri.pesto.c");
+	osl_scop_p scop = bundle.ir<pesto::ir::OpenScopIR>().release();
+	pluto.run(scop);
+	char *text = nullptr;
+	size_t size = 0;
+	FILE *stream = open_memstream(&text, &size);
+	osl_scop_print(stream, scop);
+	fclose(stream);
+	std::string printed(text, size);
+	free(text);
+	osl_scop_free(scop);
+	return printed;
+}
+
 TEST(PlutoWrapper, RunsOnItsOwnAndKeepsNoState) {
 	const pesto::PlutoWrapper pluto({.should_tile = true});
 
-	pesto::util::TemporaryDirectory dir;
-	auto schedule = [&] {
-		pesto::Bundle bundle =
-			pesto::read_source(std::string(PESTO_TEST_DATA_DIR) + "/tri.c", dir.path() / "tri.pesto.c");
-		osl_scop_p scop = bundle.ir<pesto::ir::OpenScopIR>().release();
-		pluto.run(scop);
-		char *text = nullptr;
-		size_t size = 0;
-		FILE *stream = open_memstream(&text, &size);
-		osl_scop_print(stream, scop);
-		fclose(stream);
-		std::string printed(text, size);
-		free(text);
-		osl_scop_free(scop);
-		return printed;
-	};
-	const std::string first = schedule();
+	const std::string first = schedule_tri(pluto);
 	EXPECT_FALSE(first.empty());
-	EXPECT_EQ(schedule(), first);
+	EXPECT_EQ(schedule_tri(pluto), first);
+}
+
+TEST(PlutoWrapper, RepeatsTheLastTileSize) {
+	auto schedule = [](std::vector<int> sizes) {
+		return schedule_tri(pesto::PlutoWrapper({.should_tile = true, .tile_sizes = std::move(sizes)}));
+	};
+	const std::string repeated = schedule({7});
+	EXPECT_EQ(repeated, schedule({7, 7}));
+	EXPECT_NE(repeated, schedule({7, 32}));
 }
 
 pesto::pass::ParamTilingPass::Options algebraic_tiling() {

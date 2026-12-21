@@ -30,11 +30,6 @@
 
 #include <osl/scop.h>
 
-#include <pluto/osl_pluto.h>
-#include <pluto/pluto.h>
-#include <pluto/pluto_internal.h>
-#include <pluto/program.h>
-
 #include "ir/dependences.hpp"
 #include <pesto/Bundle.hpp>
 #include <pesto/ir/OpenScopIR.hpp>

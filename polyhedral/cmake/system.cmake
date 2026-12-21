@@ -6,8 +6,9 @@
 # Copyright (c) 2024 Clément Rossetti
 #
 # System copies of the libraries pesto pins from their upstream repositories
-# (PESTO_USE_SYSTEM_<LIB>). The forks (isl-for-pluto, pluto, trahrhe) have no such switch: their
-# APIs differ from the upstream releases a system would provide.
+# (PESTO_USE_SYSTEM_<LIB>). The forks (pluto, trahrhe) have no such switch: their APIs differ from
+# the upstream releases a system would provide. Neither does isl, which every other library must
+# share.
 #
 # A system library becomes the imported target pesto::<name>, the name its users link, so nothing
 # else changes. The installed CMake package recreates it from pesto-polyhedral-system.cmake.

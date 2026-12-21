@@ -7,13 +7,10 @@
 
 #include <pluto/osl_pluto.h>
 #include <pluto/pluto.h>
-#include <pluto/pluto_internal.h>
-#include <pluto/program.h>
 
 #include <pesto/PlutoWrapper.hpp>
 
 #include <algorithm>
-#include <cstdlib>
 #include <memory>
 #include <stdexcept>
 #include <utility>
@@ -45,13 +42,6 @@ FusionType to_pluto(pesto::PlutoWrapper::FusePolicy fuse) {
 	throw std::invalid_argument("PlutoWrapper: unknown fuse policy");
 }
 
-void set_tile_sizes(PlutoOptions &p, const std::vector<int> &sizes) {
-	free(p.tile_sizes);
-	p.tile_sizes_len = static_cast<int>(sizes.size());
-	p.tile_sizes = static_cast<int *>(malloc(sizes.size() * sizeof(int)));
-	std::ranges::copy(sizes, p.tile_sizes);
-}
-
 void configure(PlutoOptions &p, const pesto::PlutoWrapper::Options &o) {
 	p.silent = o.is_silent;
 	p.quiet = o.is_silent;
@@ -64,7 +54,11 @@ void configure(PlutoOptions &p, const pesto::PlutoWrapper::Options &o) {
 	p.parallel = o.should_parallelize;
 	p.prevector = o.should_prevector;
 	p.unrolljam = o.should_unroll_jam;
-	set_tile_sizes(p, o.tile_sizes);
+	if (!o.should_find_tile_sizes.value_or(false)) {
+		pluto_options_set_tile_sizes(&p, o.tile_sizes.data(), static_cast<unsigned>(o.tile_sizes.size()));
+	}
+	// Fewer sizes than tiled dimensions: the last one is used for the others.
+	p.tile_sizes_repeat_last = true;
 
 	if (o.fuse) {
 		p.fuse = to_pluto(*o.fuse);
