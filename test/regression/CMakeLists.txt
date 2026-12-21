@@ -64,6 +64,9 @@ foreach(fixture IN ITEMS pointwise triangle)
 	pesto_regression(${fixture} hybrid)
 	pesto_regression(${fixture} algebraic)
 endforeach()
+# Accesses with local dimensions: Pluto must keep the dependences through sums[j % 4].
+pesto_regression(modulo_access pluto-like TILE 3)
+pesto_regression(modulo_access pluto-isl-roundtrip TILE 3)
 pesto_regression(guarded_stride codegen)
 pesto_regression(guarded_stride isl-roundtrip)
 # The skew pass infers where trisolv's statements outside the j loop go (no "substitute"), and

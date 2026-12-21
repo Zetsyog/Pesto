@@ -63,12 +63,21 @@ def body(args: Args) -> None:
                "--config", "invalid-tiles.json", "input.c")
 
     # CLooG supports these domains (a positive regression exercises that path),
-    # while Pluto's importer cannot represent their existential local dimensions.
+    # while Pluto's importer cannot represent local dimensions in a domain.
     # The default pipeline no longer runs Pluto: ask for it explicitly.
     shutil.copyfile(fixtures / "guarded_stride.c", work / "stride.c")
     pluto_config = {"passes": [{"uuid": "pluto"}, {"uuid": "codegen-cloog"}]}
     (work / "pluto.json").write_text(json.dumps(pluto_config), encoding="utf-8")
-    reject("stride", "Pluto does not support local dimensions", "--config", "pluto.json", "stride.c")
+    reject("stride", "Pluto does not support local dimensions in domains",
+           "--config", "pluto.json", "stride.c")
+
+    # In accesses they are supported, but not by Candl's dependence analysis.
+    shutil.copyfile(fixtures / "modulo_access.c", work / "modulo.c")
+    candl_config = {"passes": [{"uuid": "pluto", "options": {"isldep": False, "candldep": True}},
+                               {"uuid": "codegen-cloog"}]}
+    (work / "candl.json").write_text(json.dumps(candl_config), encoding="utf-8")
+    reject("modulo-candl", "Pluto does not support local dimensions in accesses",
+           "--config", "candl.json", "modulo.c")
 
     # TpzTiling tiles one top-level loop; CLooG splits this nest in two at a
     # condition on the outer iterator. It used to emit wrong code for it.

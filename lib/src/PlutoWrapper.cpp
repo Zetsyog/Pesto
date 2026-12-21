@@ -130,19 +130,24 @@ PlutoWrapper::PlutoWrapper(Options options) : options_(std::move(options)) {
 void PlutoWrapper::run(osl_scop_p scop) const {
 	// Pluto's OSL importer exits the process on these relations. Reject them
 	// at the library boundary so callers get an actionable, catchable error.
-	auto check = [](osl_relation_p relation) {
+	auto check = [](osl_relation_p relation, const char *message) {
 		for (; relation; relation = relation->next) {
 			if (relation->nb_local_dims > 0) {
-				throw std::invalid_argument(
-					"Pluto does not support local dimensions (including non-unit loop strides)");
+				throw std::invalid_argument(message);
 			}
 		}
 	};
+	const bool has_candl_deps = options_.should_use_candl_dep.value_or(false);
 	for (auto *stmt = scop->statement; stmt; stmt = stmt->next) {
-		check(stmt->domain);
-		check(stmt->scattering);
-		for (auto *access = stmt->access; access; access = access->next)
-			check(access->elt);
+		for (auto *relation : {stmt->domain, stmt->scattering}) {
+			check(relation, "Pluto does not support local dimensions in domains and scatterings (including non-unit "
+							"loop strides)");
+		}
+		if (has_candl_deps) {
+			for (auto *access = stmt->access; access; access = access->next) {
+				check(access->elt, "Pluto does not support local dimensions in accesses with Candl dependences");
+			}
+		}
 	}
 
 	std::unique_ptr<PlutoContext, ContextDeleter> context(pluto_context_alloc());

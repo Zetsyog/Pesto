@@ -151,7 +151,8 @@ class PlutoWrapper {
 
 	/**
 	 * Schedules `scop` with Pluto, in place. Throws std::invalid_argument on relations that
-	 * Pluto cannot import (local dimensions, as from non-unit loop strides). Thread-compatible:
+	 * Pluto cannot import: local dimensions in a domain or a scattering (as from non-unit loop
+	 * strides), or in an access (as from `a[i % 4]`) with should_use_candl_dep. Thread-compatible:
 	 * a const PlutoWrapper may run on several scops, one at a time.
 	 */
 	void run(osl_scop_p scop) const;
