@@ -2,6 +2,8 @@
 
 ## PassBuilder configuration
 
+Built with `PESTO_BUILD_PASSES` and `PESTO_WITH_CLOOG` ([cmake.md](../cmake.md#optional-libraries-and-passes)).
+
 Full and detailed json configuration optionss for this pass with default values.
 
 ```json

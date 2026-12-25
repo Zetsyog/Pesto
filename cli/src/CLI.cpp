@@ -14,6 +14,7 @@
 #include <cstdio>
 #include <iostream>
 #include <print>
+#include <stdexcept>
 
 using pesto::CLI;
 
@@ -93,8 +94,13 @@ int CLI::start(int argc, char **argv) try {
 		logger_->info("Considering input as openscop file");
 		bundle = read_scop_file(input_file, options->output_path());
 	} else {
+#if PESTO_HAS_CLAN
 		logger_->info("Considering input file as plain c");
 		bundle = pesto::read_source(input_file, options->output_path());
+#else
+		throw std::invalid_argument("This pesto was built without clan (PESTO_WITH_CLAN=OFF): it reads OpenScop "
+									"input only (--readscop)");
+#endif
 	}
 
 	/* Build pass manager */
@@ -103,9 +109,14 @@ int CLI::start(int argc, char **argv) try {
 		logger_->info("Building pass manager from config file '{}'", options->config_path().value());
 		pass_manager = pesto::pipeline::load_pipeline(options->config_path().value());
 	} else {
+#if PESTO_HAS_PASS_CLOOG_CODEGEN
 		logger_->info("No config file specified, using default pass pipeline");
 		// by default, do nothing. Just regegerate the input code. This is useful for testing the codegen pass.
 		pass_manager.add_pass(std::make_unique<pass::CloogCodegenPass>());
+#else
+		throw std::invalid_argument("This pesto has no default pipeline (it was built without the codegen-cloog "
+									"pass): give one with --config");
+#endif
 	}
 
 	logger_->info("Applying passes");

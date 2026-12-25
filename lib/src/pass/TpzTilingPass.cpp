@@ -34,7 +34,6 @@
 
 #include "maths/Vec2i.hpp"
 #include "ptile/ParamTilingCodegen.hpp"
-#include <pesto/PlutoWrapper.hpp>
 #include <pesto/byproduct/SideSourceFile.hpp>
 #include <pesto/ir/OslIsl.hpp>
 #include <pesto/metadata/FileInfo.hpp>
@@ -43,7 +42,6 @@
 #include <pesto/metadata/Macro.hpp>
 #include <pesto/metadata/VarDecl.hpp>
 #include <pesto/pass/CloogCodegenPass.hpp>
-#include <pesto/pass/PlutoPass.hpp>
 #include <pesto/pass/TpzTilingPass.hpp>
 #include <pesto/support/clast.h>
 

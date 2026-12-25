@@ -3,6 +3,8 @@
 Puts a user-chosen pragma in front of every loop marked vectorizable
 (`clast-custom-vec-pragma`), for example the loops Pluto marks with `prevector`.
 
+Built with `PESTO_BUILD_PASSES` and `PESTO_WITH_CLOOG` ([cmake.md](../cmake.md#optional-libraries-and-passes)).
+
 Input and output: Clast IR, so it runs between a pass that produces a clast
 (`param-tiling`, `isl-tpz-tiling`, `codegen-clast`) and `codegen-cloog`.
 

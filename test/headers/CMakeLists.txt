@@ -11,12 +11,8 @@
 # as C too, since C code may call them. Part of the default build: a header that needs an include it
 # does not have breaks the build.
 
-file(
-	GLOB_RECURSE pesto_public_headers
-	RELATIVE ${PESTO_SOURCE_HEADER_DIR}
-	CONFIGURE_DEPENDS ${PESTO_SOURCE_HEADER_DIR}/pesto/*.hpp ${PESTO_SOURCE_HEADER_DIR}/pesto/*.h
-)
-list(APPEND pesto_public_headers pesto/version.hpp)
+# The headers this build installs (lib/CMakeLists.txt): not those of the parts left out.
+set(pesto_public_headers ${PESTO_PUBLIC_HEADERS})
 list(SORT pesto_public_headers)
 
 set(pesto_header_sources)

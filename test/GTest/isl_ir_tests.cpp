@@ -30,16 +30,24 @@
 #include <osl/statement.h>
 #include <osl/strings.h>
 
+#include <pesto/config.hpp>
+
 #include "ir/dependences.hpp"
 #include "ir/schedule_tree.hpp"
 #include "osl_isl_support.hpp"
 #include <pesto/PassManager.hpp>
+#if PESTO_HAS_PLUTO
 #include <pesto/PlutoWrapper.hpp>
+#endif
 #include <pesto/ir/IslIR.hpp>
 #include <pesto/ir/OpenScopIR.hpp>
 #include <pesto/ir/OslIsl.hpp>
+#if PESTO_HAS_PASS_TO_ISL
 #include <pesto/pass/ToIslPass.hpp>
+#endif
+#if PESTO_HAS_PASS_TO_OPENSCOP
 #include <pesto/pass/ToOpenScopPass.hpp>
+#endif
 #include <pesto/source.hpp>
 #include <pesto/util/TemporaryDirectory.hpp>
 
@@ -166,14 +174,22 @@ std::string shape_of(const IslIR &ir) {
 	return text;
 }
 
-/** to-isl, then to-openscop, on a copy of `scop`, through the passes. */
+/**
+ * to-isl, then to-openscop, on a copy of `scop`: through the passes, or through IslIR alone in a
+ * pesto built without them.
+ */
 Scop through_isl(const osl_scop *scop) {
+#if PESTO_HAS_PASS_TO_ISL && PESTO_HAS_PASS_TO_OPENSCOP
 	pesto::Bundle bundle(std::make_unique<pesto::ir::OpenScopIR>(osl_scop_clone(scop)));
 	pesto::PassManager pm;
 	pm.add_pass(std::make_unique<pesto::pass::ToIslPass>());
 	pm.add_pass(std::make_unique<pesto::pass::ToOpenScopPass>());
 	bundle = pm.run(std::move(bundle));
 	return Scop(bundle.ir<pesto::ir::OpenScopIR>().release());
+#else
+	IslIR ir(osl_scop_clone(scop));
+	return Scop(ir.release_openscop());
+#endif
 }
 
 /** The IR of `scop` keeps the contract, and the trip to OpenScop and back keeps its order. */
@@ -239,6 +255,7 @@ void kernel(int n, double a[100][100], double x[100], double y[100]) {
 /* ---- Tree building --------------------------------------------------------------------------- */
 
 TEST_F(IslIRTest, TwoDPlusOneGivesSequencesAndParallelBands) {
+	PESTO_TEST_REQUIRES(PESTO_HAS_CLAN);
 	Scop scop = scop_of(kTwoNests);
 	ASSERT_NE(scop, nullptr);
 	IslIR ir(osl_scop_clone(scop.get()));
@@ -249,6 +266,7 @@ TEST_F(IslIRTest, TwoDPlusOneGivesSequencesAndParallelBands) {
 }
 
 TEST_F(IslIRTest, StencilBandIsSplitWhereADistanceIsNegative) {
+	PESTO_TEST_REQUIRES(PESTO_HAS_CLAN);
 	Scop scop = scop_of(kStencil);
 	ASSERT_NE(scop, nullptr);
 	IslIR ir(osl_scop_clone(scop.get()));
@@ -260,6 +278,7 @@ TEST_F(IslIRTest, StencilBandIsSplitWhereADistanceIsNegative) {
 }
 
 TEST_F(IslIRTest, ReductionLoopIsNotCoincident) {
+	PESTO_TEST_REQUIRES(PESTO_HAS_CLAN);
 	Scop scop = scop_of(kReduction);
 	ASSERT_NE(scop, nullptr);
 	IslIR ir(osl_scop_clone(scop.get()));
@@ -268,6 +287,7 @@ TEST_F(IslIRTest, ReductionLoopIsNotCoincident) {
 }
 
 TEST_F(IslIRTest, DependencesAreTheMemoryOnes) {
+	PESTO_TEST_REQUIRES(PESTO_HAS_CLAN);
 	Scop scop = scop_of(kReduction);
 	ASSERT_NE(scop, nullptr);
 	IslIR ir(osl_scop_clone(scop.get()));
@@ -283,6 +303,7 @@ TEST_F(IslIRTest, DependencesAreTheMemoryOnes) {
 	isl_union_map_free(expected);
 }
 
+#if PESTO_HAS_PLUTO && PESTO_HAS_CLAN
 TEST_F(IslIRTest, PlutoTilesBecomeTileAndPointBands) {
 	Scop scop = scop_of(kTwoNests);
 	ASSERT_NE(scop, nullptr);
@@ -309,6 +330,7 @@ TEST_F(IslIRTest, PlutoTilesBecomeTileAndPointBands) {
 	Scop back = through_isl(scop.get());
 	EXPECT_TRUE(same_order(ctx(), scop.get(), back.get()));
 }
+#endif
 
 TEST_F(IslIRTest, UnitEqualitiesAreNotTileDims) {
 	// jac.scop: fk0 = 2t - i and fk1 = 2t + i are skewed iterators, named by no body but with no
@@ -325,6 +347,7 @@ TEST_F(IslIRTest, UnitEqualitiesAreNotTileDims) {
 /* ---- Parallel loops -------------------------------------------------------------------------- */
 
 TEST_F(IslIRTest, ParallelLoopsAreTheOutermostCoincidentMembers) {
+	PESTO_TEST_REQUIRES(PESTO_HAS_CLAN);
 	Scop scop = scop_of(kTwoNests);
 	ASSERT_NE(scop, nullptr);
 	IslIR ir(osl_scop_clone(scop.get()));
@@ -347,6 +370,7 @@ TEST_F(IslIRTest, ParallelLoopsAreTheOutermostCoincidentMembers) {
 }
 
 TEST_F(IslIRTest, ReleaseWritesTheLoopExtension) {
+	PESTO_TEST_REQUIRES(PESTO_HAS_CLAN);
 	Scop scop = scop_of(kReduction);
 	ASSERT_NE(scop, nullptr);
 	IslIR ir(osl_scop_clone(scop.get()));
@@ -370,6 +394,7 @@ TEST_F(IslIRTest, ReleaseWritesTheLoopExtension) {
 /* ---- The contract checker -------------------------------------------------------------------- */
 
 TEST_F(IslIRTest, CheckerReportsAnIllegalSchedule) {
+	PESTO_TEST_REQUIRES(PESTO_HAS_CLAN);
 	Scop scop = scop_of(kStencil);
 	ASSERT_NE(scop, nullptr);
 	IslIR ir(osl_scop_clone(scop.get()));
@@ -385,6 +410,7 @@ TEST_F(IslIRTest, CheckerReportsAnIllegalSchedule) {
 }
 
 TEST_F(IslIRTest, CheckerReportsAWrongCoincidentFlag) {
+	PESTO_TEST_REQUIRES(PESTO_HAS_CLAN);
 	Scop scop = scop_of(kReduction);
 	ASSERT_NE(scop, nullptr);
 	IslIR ir(osl_scop_clone(scop.get()));
@@ -398,6 +424,7 @@ TEST_F(IslIRTest, CheckerReportsAWrongCoincidentFlag) {
 }
 
 TEST_F(IslIRTest, CheckerReportsAScalarBandMember) {
+	PESTO_TEST_REQUIRES(PESTO_HAS_CLAN);
 	Scop scop = scop_of(kReduction);
 	ASSERT_NE(scop, nullptr);
 	IslIR ir(osl_scop_clone(scop.get()));
@@ -411,6 +438,7 @@ TEST_F(IslIRTest, CheckerReportsAScalarBandMember) {
 }
 
 TEST_F(IslIRTest, SetScheduleRejectsOtherDomains) {
+	PESTO_TEST_REQUIRES(PESTO_HAS_CLAN);
 	Scop scop = scop_of(kReduction);
 	ASSERT_NE(scop, nullptr);
 	IslIR ir(osl_scop_clone(scop.get()));
@@ -422,6 +450,7 @@ TEST_F(IslIRTest, SetScheduleRejectsOtherDomains) {
 
 /* ---- Passes ---------------------------------------------------------------------------------- */
 
+#if PESTO_HAS_PASS_TO_ISL && PESTO_HAS_PASS_TO_OPENSCOP
 TEST(IslIRPasses, AddPassNamesTheMissingConversion) {
 	{
 		pesto::PassManager pm;
@@ -444,12 +473,14 @@ TEST(IslIRPasses, AddPassNamesTheMissingConversion) {
 		}
 	}
 }
+#endif
 
 TEST(IslIRPasses, NullScopThrows) { EXPECT_THROW(IslIR(nullptr), pesto::ir::ConversionError); }
 
 /* ---- Round trips ----------------------------------------------------------------------------- */
 
 TEST_F(IslIRTest, EveryFixtureRoundTrips) {
+	PESTO_TEST_REQUIRES(PESTO_HAS_CLAN);
 	pesto::util::TemporaryDirectory dir;
 	const std::vector<fs::path> files = c_sources();
 	ASSERT_GE(files.size(), 10u);
@@ -461,6 +492,7 @@ TEST_F(IslIRTest, EveryFixtureRoundTrips) {
 	}
 }
 
+#if PESTO_HAS_PLUTO && PESTO_HAS_CLAN
 TEST_F(IslIRTest, EveryFixtureRoundTripsAfterPluto) {
 	pesto::util::TemporaryDirectory dir;
 	const pesto::PlutoWrapper pluto({.should_tile = true, .should_parallelize = true});
@@ -479,6 +511,7 @@ TEST_F(IslIRTest, EveryFixtureRoundTripsAfterPluto) {
 	}
 	EXPECT_GE(tiled, 10) << "too few fixtures went through Pluto";
 }
+#endif
 
 TEST_F(IslIRTest, EveryOpenScopFileRoundTrips) {
 	for (const fs::path &file : files_in(PESTO_TEST_DATA_DIR, ".scop")) {
@@ -489,6 +522,7 @@ TEST_F(IslIRTest, EveryOpenScopFileRoundTrips) {
 	}
 }
 
+#if PESTO_HAS_PLUTO && PESTO_HAS_CLAN
 // Registered by test/regression/benchmarks.cmake, with PESTO_BENCH_KERNELS.
 TEST_F(IslIRTest, EveryBenchmarkRoundTrips) {
 	const std::vector<fs::path> files = benchmark_sources();
@@ -513,5 +547,6 @@ TEST_F(IslIRTest, EveryBenchmarkRoundTrips) {
 	}
 	std::fprintf(stderr, "%zu benchmarks through the isl IR, %d of them after Pluto\n", files.size(), tiled);
 }
+#endif
 
 } // namespace

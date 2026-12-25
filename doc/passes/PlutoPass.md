@@ -2,6 +2,8 @@
 
 The Pluto pass runs Pluto scheduling and transformation on OpenScop IR.
 
+Built with `PESTO_BUILD_PASSES`, `PESTO_WITH_PLUTO` and `PESTO_WITH_CLOOG` ([cmake.md](../cmake.md#optional-libraries-and-passes)).
+
 Pass UUID: `pluto`
 
 ## PassBuilder configuration

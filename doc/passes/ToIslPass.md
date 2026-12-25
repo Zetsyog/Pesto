@@ -4,6 +4,8 @@ Converts the scop to the isl IR (`to-isl`): the statements as isl sets and maps,
 dependences, and a schedule tree that follows the
 [schedule contract](../schedule-contract.md).
 
+Built with `PESTO_BUILD_PASSES`: it needs no optional library ([cmake.md](../cmake.md#optional-libraries-and-passes)).
+
 Input: OpenScop IR. Output: isl IR. The pass takes no option.
 
 ```json

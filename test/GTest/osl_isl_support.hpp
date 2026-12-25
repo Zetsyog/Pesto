@@ -27,9 +27,15 @@
 #include <osl/scop.h>
 #include <osl/statement.h>
 
+#include <pesto/config.hpp>
 #include <pesto/ir/OpenScopIR.hpp>
 #include <pesto/ir/OslIsl.hpp>
 #include <pesto/source.hpp>
+
+/** Skips the test unless `feature`, a PESTO_HAS_* macro of pesto/config.hpp, is 1. */
+#define PESTO_TEST_REQUIRES(feature)                                                                                   \
+	if (!(feature))                                                                                                    \
+	GTEST_SKIP() << "pesto was built without " #feature
 
 namespace osl_isl_test {
 
@@ -164,9 +170,15 @@ inline std::vector<fs::path> files_in(const fs::path &dir, std::string_view exte
 	return files;
 }
 
+// Without clan, the tests that read C files start with PESTO_TEST_REQUIRES(PESTO_HAS_CLAN).
 inline Scop read_c(const fs::path &file, const fs::path &dir) {
+#if PESTO_HAS_CLAN
 	pesto::Bundle bundle = pesto::read_source(file, dir / file.filename());
 	return Scop(bundle.ir<pesto::ir::OpenScopIR>().release());
+#else
+	(void)dir;
+	throw std::logic_error("reading " + file.string() + " needs clan");
+#endif
 }
 
 inline Scop read_osl(const fs::path &file) {

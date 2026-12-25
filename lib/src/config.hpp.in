@@ -1,0 +1,20 @@
+/*
+ * Pesto - A polyhedral loop nest optimizer
+ *
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2024 Clément Rossetti
+ */
+
+// What this libpesto was built with (see doc/cmake.md): each macro is 1 or 0.
+//
+// PESTO_HAS_<LIB>: libpesto was built with that library (PESTO_WITH_<LIB>), and has the API that
+//   needs it: CLAN, pesto::read_source(); CLOOG, the clast IR (ClastIR, pesto/support/clast.h);
+//   PLUTO, PlutoWrapper. TRAHRHE and MUPARSER are only used by passes.
+// PESTO_HAS_PASSES: the passes were built (PESTO_BUILD_PASSES).
+// PESTO_HAS_PASS_<NAME>: the pass <Name>Pass was built, and its header is installed.
+
+#pragma once
+
+// clang-format off
+@PESTO_CONFIG_DEFINES@
+// clang-format on

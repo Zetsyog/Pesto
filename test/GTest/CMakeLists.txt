@@ -11,14 +11,20 @@ add_executable(
 add_dependencies(pesto_gtest pesto pesto-cli)
 
 target_link_libraries(pesto_gtest pesto nlohmann_json GTest::gtest_main)
+# The passes lib/CMakeLists.txt built and left out, ","-separated.
+list(JOIN PESTO_BUILT_PASSES "," _pesto_built_passes)
+list(JOIN PESTO_MISSING_PASSES "," _pesto_missing_passes)
 target_include_directories(
 	pesto_gtest PRIVATE ${PROJECT_SOURCE_DIR}/cli/src ${PROJECT_SOURCE_DIR}/lib/src
 )
 target_compile_definitions(
 	pesto_gtest
-	PRIVATE _GLIBCXX_ASSERTIONS PESTO_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
+	PRIVATE _GLIBCXX_ASSERTIONS
+			PESTO_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
 			PESTO_FIXTURE_DIR="${PROJECT_SOURCE_DIR}/test/regression/fixtures"
 			PESTO_CLI="$<TARGET_FILE:pesto-cli>"
+			PESTO_TEST_BUILT_PASSES="${_pesto_built_passes}"
+			PESTO_TEST_MISSING_PASSES="${_pesto_missing_passes}"
 )
 
 # These tests have no runtime-generated parameters. Scan their declarations so discovery never
