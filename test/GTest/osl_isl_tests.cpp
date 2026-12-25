@@ -34,9 +34,13 @@
 #include <osl/statement.h>
 #include <osl/strings.h>
 
+#include <pesto/config.hpp>
+
 #include "ir/osl_isl_relation.hpp"
 #include "osl_isl_support.hpp"
+#if PESTO_HAS_PLUTO
 #include <pesto/PlutoWrapper.hpp>
+#endif
 #include <pesto/ir/OpenScopIR.hpp>
 #include <pesto/ir/OslIsl.hpp>
 #include <pesto/source.hpp>
@@ -624,6 +628,7 @@ TEST_F(OslIsl, HandBuiltScopsRoundTrip) {
 }
 
 TEST_F(OslIsl, EveryFixtureRoundTrips) {
+	PESTO_TEST_REQUIRES(PESTO_HAS_CLAN);
 	pesto::util::TemporaryDirectory dir;
 	const std::vector<fs::path> files = c_sources();
 	ASSERT_GE(files.size(), 10u);
@@ -644,6 +649,7 @@ TEST_F(OslIsl, EveryOpenScopFileRoundTrips) {
 	}
 }
 
+#if PESTO_HAS_PLUTO && PESTO_HAS_CLAN
 TEST_F(OslIsl, EveryFixtureRoundTripsAfterPluto) {
 	pesto::util::TemporaryDirectory dir;
 	const pesto::PlutoWrapper pluto({.should_tile = true, .should_parallelize = true});
@@ -667,7 +673,9 @@ TEST_F(OslIsl, EveryFixtureRoundTripsAfterPluto) {
 		std::fprintf(stderr, "skipped %s\n", s.c_str());
 	EXPECT_GE(tiled, 10) << "too few fixtures went through Pluto";
 }
+#endif
 
+#if PESTO_HAS_PLUTO && PESTO_HAS_CLAN
 // Registered by test/regression/benchmarks.cmake, which sets PESTO_BENCH_KERNELS to the sources of the
 // kernels of benchmarks.txt.
 TEST_F(OslIsl, EveryBenchmarkRoundTrips) {
@@ -693,5 +701,6 @@ TEST_F(OslIsl, EveryBenchmarkRoundTrips) {
 	}
 	std::fprintf(stderr, "%zu benchmarks round-tripped, %d of them after Pluto\n", files.size(), tiled);
 }
+#endif
 
 } // namespace

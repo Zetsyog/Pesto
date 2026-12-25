@@ -19,6 +19,22 @@ if(PESTO_REGRESSION_SANITIZERS)
 	endif()
 endif()
 
+# pesto_regression_available(<out-var> <test> <pipeline>): whether this build has the passes of
+# <pipeline>, a pipelines/*.json.in name or "default" (see pesto_pipeline_available).
+function(pesto_regression_available var test pipeline)
+	if(pipeline STREQUAL "default")
+		pesto_pipeline_available(available ${test} PASSES codegen-cloog)
+	else()
+		pesto_pipeline_available(
+			available ${test} CONFIGS ${CMAKE_CURRENT_SOURCE_DIR}/pipelines/${pipeline}.json.in
+		)
+	endif()
+	set(${var}
+		${available}
+		PARENT_SCOPE
+	)
+endfunction()
+
 # pesto_regression(<fixture> <pipeline> [TILE <size>]): TILE fills @TILE@ in pipelines with fixed
 # Pluto tile sizes. Parameter-tiling pipelines (algebraic, hybrid) take none: their tile sizes are
 # the DIVn macros of the generated code, set at compile time by the harness.
@@ -29,6 +45,10 @@ function(pesto_regression fixture pipeline)
 	if(DEFINED arg_TILE)
 		string(APPEND name -${arg_TILE})
 		set(tile_args --tile ${arg_TILE})
+	endif()
+	pesto_regression_available(available ${name} ${pipeline})
+	if(NOT available)
+		return()
 	endif()
 	add_test(
 		NAME ${name}
@@ -73,14 +93,27 @@ pesto_regression(guarded_stride isl-roundtrip)
 # trapezoidal tiling places them in the tiles.
 pesto_regression(trisolv_like skew-tpz)
 
-add_test(
-	NAME regression-rejections
-	COMMAND
-		${PESTO_TEST_PYTHON} ${PESTO_TEST_HARNESS_DIR}/reject.py --pesto $<TARGET_FILE:pesto-cli>
-		--source-dir ${CMAKE_CURRENT_SOURCE_DIR} --work-dir
-		${PESTO_REGRESSION_ARTIFACT_DIR}/regression-rejections
+# The rejections (test/harness/reject.py) run these passes.
+pesto_pipeline_available(
+	available
+	regression-rejections
+	PASSES
+	pluto
+	skew
+	param-tiling
+	isl-tpz-tiling
+	codegen-cloog
 )
-set_tests_properties(regression-rejections PROPERTIES LABELS regression TIMEOUT 90)
+if(available)
+	add_test(
+		NAME regression-rejections
+		COMMAND
+			${PESTO_TEST_PYTHON} ${PESTO_TEST_HARNESS_DIR}/reject.py --pesto
+			$<TARGET_FILE:pesto-cli> --source-dir ${CMAKE_CURRENT_SOURCE_DIR} --work-dir
+			${PESTO_REGRESSION_ARTIFACT_DIR}/regression-rejections
+	)
+	set_tests_properties(regression-rejections PROPERTIES LABELS regression TIMEOUT 90)
+endif()
 
 add_custom_target(
 	check-regressions

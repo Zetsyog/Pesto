@@ -4,32 +4,54 @@
 #include <fstream>
 #include <iterator>
 #include <sstream>
+#include <string>
 #include <type_traits>
+#include <vector>
+
+#include <pesto/config.hpp>
 
 #include "Options.hpp"
 #include "pipeline/PassManagerBuilder.hpp"
+#if PESTO_HAS_PASS_PLUTO
 #include "pipeline/PlutoPB.hpp"
+#endif
 #include "pipeline/param_constraint_json.hpp"
 #include <pesto/ParamConstraint.hpp>
 #include <pesto/PassManager.hpp>
+#if PESTO_HAS_PLUTO
 #include <pesto/PlutoWrapper.hpp>
+#endif
 #include <pesto/byproduct/HeaderFile.hpp>
 #include <pesto/byproduct/OutputSourceFile.hpp>
 #include <pesto/byproduct/SideSourceFile.hpp>
+#if PESTO_HAS_CLOOG
 #include <pesto/ir/ClastIR.hpp>
+#endif
 #include <pesto/ir/OpenScopIR.hpp>
 #include <pesto/log/logging.hpp>
 #include <pesto/metadata/FileInfo.hpp>
+#if PESTO_HAS_PASS_GEN_CLAST
 #include <pesto/pass/GenClastPass.hpp>
+#endif
+#if PESTO_HAS_PASS_PARAM_TILING
 #include <pesto/pass/ParamTilingPass.hpp>
+#endif
+#if PESTO_HAS_PASS_PLUTO
 #include <pesto/pass/PlutoPass.hpp>
+#endif
+#if PESTO_HAS_PASS_SKEW
 #include <pesto/pass/SkewPass.hpp>
+#endif
+#if PESTO_HAS_PASS_TPZ_TILING
 #include <pesto/pass/TpzTilingPass.hpp>
+#endif
 #include <pesto/pipeline/load.hpp>
 #include <pesto/source.hpp>
 #include <pesto/util/TemporaryDirectory.hpp>
 
+#if PESTO_HAS_CLOOG
 #include <cloog/cloog.h>
+#endif
 #include <osl/generic.h>
 #include <osl/macros.h>
 #include <osl/relation.h>
@@ -262,12 +284,15 @@ TEST(OpenScopIR, ReleaseGivesUpOwnership) {
 	osl_scop_free(released);
 }
 
+#if PESTO_HAS_PASS_SKEW
 TEST(SkewPass, AcceptsTheOpenScopIRIdentifier) {
 	pesto::pass::SkewPass pass;
 	EXPECT_EQ(pass.input_irs().count(pesto::ir::OpenScopIR::kId), 1u);
 	EXPECT_EQ(pass.output_ir(), pesto::ir::OpenScopIR::kId);
 }
+#endif
 
+#if PESTO_HAS_PASS_SKEW
 TEST(SkewTransform, SubstitutesAnAbsentIterator) {
 	using pesto::pass::SkewTransform;
 	auto x = SkewTransform::parse_line("x = i + 2*j - 1");
@@ -286,7 +311,9 @@ TEST(SkewTransform, SubstitutesAnAbsentIterator) {
 	auto z = SkewTransform::substitute(SkewTransform::parse_line("z = k"), {{"j", j}});
 	EXPECT_EQ(z.coeffs, (std::map<std::string, int>{{"k", 1}}));
 }
+#endif
 
+#if PESTO_HAS_PASS_SKEW
 TEST(SkewTransform, AcceptsOneLeadingSign) {
 	using pesto::pass::SkewTransform;
 	auto t = SkewTransform::parse_line("x = -i + N");
@@ -296,7 +323,9 @@ TEST(SkewTransform, AcceptsOneLeadingSign) {
 	EXPECT_THROW(SkewTransform::parse_line("x = i + - j"), std::runtime_error);
 	EXPECT_THROW(SkewTransform::parse_line("x = -"), std::runtime_error);
 }
+#endif
 
+#if PESTO_HAS_PASS_GEN_CLAST
 TEST(GenClast, RejectsStatementsWithoutBodies) {
 	auto *scop = osl_scop_malloc();
 	scop->statement = osl_statement_malloc();
@@ -304,6 +333,7 @@ TEST(GenClast, RejectsStatementsWithoutBodies) {
 	pesto::pass::GenClastPass pass;
 	EXPECT_THROW(pass.apply(std::move(bundle)), std::runtime_error);
 }
+#endif
 
 // A scop with parameters N and M and an unconstrained context.
 osl_scop_p make_param_scop() {
@@ -405,11 +435,14 @@ TEST(ParamConstraint, ParsesJsonForms) {
 	EXPECT_THROW(parse_param_constraint(Json::array({1}), "k", *logger), std::invalid_argument);
 }
 
+#if PESTO_HAS_PASS_GEN_CLAST
 TEST(GenClast, DefaultCodegenContextIsZero) {
 	pesto::pass::GenClastPass pass;
 	EXPECT_EQ(std::get<int>(pass.options().codegen_context.spec), 0);
 }
+#endif
 
+#if PESTO_HAS_PASS_PLUTO
 TEST(PlutoOptions, RejectsInvalidTileSizes) {
 	for (const std::vector<int> &sizes : {std::vector<int>{0}, {-1, 3}, {}}) {
 		const pesto::PlutoWrapper::Options options{.tile_sizes = sizes};
@@ -420,7 +453,9 @@ TEST(PlutoOptions, RejectsInvalidTileSizes) {
 					 R"({"passes": [{"uuid": "pluto", "options": {"tile-sizes": [0]}}]})"),
 				 std::invalid_argument);
 }
+#endif
 
+#if PESTO_HAS_PASS_PLUTO
 TEST(PlutoOptions, JsonKeysSetTheOptionsFields) {
 	using pesto::pass::PlutoPass;
 	pesto::pipeline::PassManagerBuilder builder;
@@ -444,7 +479,9 @@ TEST(PlutoOptions, JsonKeysSetTheOptionsFields) {
 	EXPECT_TRUE(options.pluto.should_use_isl_dep);
 	EXPECT_FALSE(options.pluto.should_use_glpk.has_value());
 }
+#endif
 
+#if PESTO_HAS_CLOOG
 // Post-Pluto scops of test/GTest/data, made by pesto with a dump-osl pass after Pluto.
 osl_scop_p read_scop(const std::string &name) {
 	const std::string path = std::string(PESTO_TEST_DATA_DIR) + "/" + name;
@@ -456,7 +493,9 @@ osl_scop_p read_scop(const std::string &name) {
 	fclose(file);
 	return scop;
 }
+#endif
 
+#if PESTO_HAS_CLOOG
 // Applies `pass` to a fresh bundle of `scop_name` and prints the resulting clast.
 std::string apply_and_print(pesto::pass::IPass &pass, const std::string &scop_name, const std::filesystem::path &dir) {
 	std::filesystem::create_directories(dir);
@@ -474,7 +513,9 @@ std::string apply_and_print(pesto::pass::IPass &pass, const std::string &scop_na
 	free(text);
 	return printed;
 }
+#endif
 
+#if PESTO_HAS_PLUTO && PESTO_HAS_CLAN
 // The scop of test/GTest/data/tri.c, scheduled by `pluto` and printed.
 std::string schedule_tri(const pesto::PlutoWrapper &pluto) {
 	pesto::util::TemporaryDirectory dir;
@@ -491,7 +532,9 @@ std::string schedule_tri(const pesto::PlutoWrapper &pluto) {
 	osl_scop_free(scop);
 	return printed;
 }
+#endif
 
+#if PESTO_HAS_PLUTO && PESTO_HAS_CLAN
 TEST(PlutoWrapper, RunsOnItsOwnAndKeepsNoState) {
 	const pesto::PlutoWrapper pluto({.should_tile = true});
 
@@ -499,7 +542,9 @@ TEST(PlutoWrapper, RunsOnItsOwnAndKeepsNoState) {
 	EXPECT_FALSE(first.empty());
 	EXPECT_EQ(schedule_tri(pluto), first);
 }
+#endif
 
+#if PESTO_HAS_PLUTO && PESTO_HAS_CLAN
 TEST(PlutoWrapper, RepeatsTheLastTileSize) {
 	auto schedule = [](std::vector<int> sizes) {
 		return schedule_tri(pesto::PlutoWrapper({.should_tile = true, .tile_sizes = std::move(sizes)}));
@@ -508,7 +553,9 @@ TEST(PlutoWrapper, RepeatsTheLastTileSize) {
 	EXPECT_EQ(repeated, schedule({7, 7}));
 	EXPECT_NE(repeated, schedule({7, 32}));
 }
+#endif
 
+#if PESTO_HAS_PASS_PARAM_TILING
 pesto::pass::ParamTilingPass::Options algebraic_tiling() {
 	using pesto::pass::ParamTilingPass;
 	return {
@@ -517,7 +564,9 @@ pesto::pass::ParamTilingPass::Options algebraic_tiling() {
 		.bound_correction_strategy = ParamTilingPass::BoundCorrectionStrategy::kShoutAndDie,
 	};
 }
+#endif
 
+#if PESTO_HAS_CLOOG
 // A pass object gives the same result on its second bundle as a fresh object.
 template <class Pass> void expect_reusable(const typename Pass::Options &options, const std::string &scop_name) {
 	pesto::util::TemporaryDirectory dir;
@@ -531,15 +580,21 @@ template <class Pass> void expect_reusable(const typename Pass::Options &options
 	EXPECT_EQ(first, second);
 	EXPECT_EQ(first, from_fresh);
 }
+#endif
 
+#if PESTO_HAS_PASS_PARAM_TILING
 TEST(PassReuse, ParamTilingKeepsNoStateBetweenRuns) {
 	expect_reusable<pesto::pass::ParamTilingPass>(algebraic_tiling(), "tri.scop");
 }
+#endif
 
+#if PESTO_HAS_PASS_TPZ_TILING
 TEST(PassReuse, TpzTilingKeepsNoStateBetweenRuns) {
 	expect_reusable<pesto::pass::TpzTilingPass>(pesto::pass::TpzTilingPass::Options(), "jac.scop");
 }
+#endif
 
+#if PESTO_HAS_CLOOG
 // A pass that writes headers needs the output path: it never falls back to the current directory.
 template <class Pass> void expect_headers_need_file_info(const typename Pass::Options &options, const char *scop_name) {
 	pesto::util::TemporaryDirectory dir;
@@ -553,14 +608,19 @@ template <class Pass> void expect_headers_need_file_info(const typename Pass::Op
 	std::filesystem::current_path(cwd);
 	EXPECT_FALSE(wrote_something);
 }
+#endif
 
+#if PESTO_HAS_PASS_PARAM_TILING
 TEST(SideFiles, ParamTilingHeadersNeedFileInfo) {
 	expect_headers_need_file_info<pesto::pass::ParamTilingPass>(algebraic_tiling(), "tri.scop");
 }
+#endif
 
+#if PESTO_HAS_PASS_TPZ_TILING
 TEST(SideFiles, TpzTilingHeadersNeedFileInfo) {
 	expect_headers_need_file_info<pesto::pass::TpzTilingPass>(pesto::pass::TpzTilingPass::Options(), "jac.scop");
 }
+#endif
 
 TEST(ByProducts, LookupByTypeFindsSubclasses) {
 	struct GuardedHeader : pesto::byproduct::HeaderFile {
@@ -579,6 +639,7 @@ TEST(ByProducts, LookupByTypeFindsSubclasses) {
 	EXPECT_TRUE(bundle.byproducts_of<pesto::byproduct::OutputSourceFile>().empty());
 }
 
+#if PESTO_HAS_PASS_TPZ_TILING
 TEST(ByProducts, TpzTilingRecordsTheHeadersItWrites) {
 	pesto::util::TemporaryDirectory dir;
 	pesto::Bundle bundle(std::make_unique<pesto::ir::OpenScopIR>(read_scop("jac.scop")));
@@ -596,7 +657,9 @@ TEST(ByProducts, TpzTilingRecordsTheHeadersItWrites) {
 	EXPECT_EQ(side_files[0]->path().filename(), "jac.pesto.maxcut.h");
 	EXPECT_EQ(side_files[1]->path().filename(), "jac.pesto.trahrhe.n0.h");
 }
+#endif
 
+#if PESTO_HAS_PASS_TPZ_TILING
 TEST(TpzTiling, RejectsCloogSeparation) {
 	using pesto::pass::TpzTilingPass;
 	TpzTilingPass::Options options;
@@ -610,7 +673,9 @@ TEST(TpzTiling, RejectsCloogSeparation) {
 	options.gen_clast.opt_first_level = 2;
 	EXPECT_THROW(TpzTilingPass{options}, std::invalid_argument);
 }
+#endif
 
+#if PESTO_HAS_PASS_PARAM_TILING
 TEST(PassReuse, ScheduledFallbackLeavesTheOptionsUnchanged) {
 	using pesto::pass::ParamTilingPass;
 	auto options = algebraic_tiling();
@@ -622,7 +687,9 @@ TEST(PassReuse, ScheduledFallbackLeavesTheOptionsUnchanged) {
 	EXPECT_EQ(pass.options().tiling_types, options.tiling_types);
 	EXPECT_EQ(apply_and_print(pass, "jac.scop", dir.path() / "second"), first);
 }
+#endif
 
+#if PESTO_HAS_PASS_PLUTO && PESTO_HAS_PASS_TPZ_TILING && PESTO_HAS_PASS_CLOOG_CODEGEN
 TEST(Pipeline, RejectsInvalidConfigurations) {
 	using pesto::pipeline::load_pipeline;
 	using pesto::pipeline::load_pipeline_from_string;
@@ -634,7 +701,9 @@ TEST(Pipeline, RejectsInvalidConfigurations) {
 	EXPECT_THROW(load_pipeline("no-such-file.json"), std::runtime_error);
 	EXPECT_NO_THROW(load_pipeline_from_string(R"({"passes": [{"uuid": "pluto"}, {"uuid": "codegen-cloog"}]})"));
 }
+#endif
 
+#if PESTO_HAS_CLAN && PESTO_HAS_PASS_PLUTO && PESTO_HAS_PASS_PARAM_TILING && PESTO_HAS_PASS_CLOOG_CODEGEN
 // The library calls of doc/library.md give the file the command line writes.
 TEST(Pipeline, LibraryRunMatchesTheCommandLine) {
 	const std::string config = R"({"passes": [
@@ -669,6 +738,39 @@ TEST(Pipeline, LibraryRunMatchesTheCommandLine) {
 		cli_text.replace(at, 4, "library.");
 	}
 	EXPECT_EQ(library_text, cli_text);
+}
+#endif
+
+std::vector<std::string> split(const std::string &list) {
+	std::vector<std::string> items;
+	std::stringstream stream(list);
+	for (std::string item; std::getline(stream, item, ',');) {
+		if (!item.empty()) {
+			items.push_back(item);
+		}
+	}
+	return items;
+}
+
+// The passes lib/CMakeLists.txt built are registered; a pipeline naming one it left out names the
+// switches that build it.
+TEST(Pipeline, RegistersTheBuiltPassesAndNamesTheMissingSwitches) {
+	auto builder = pesto::pipeline::PassManagerBuilder::create_default();
+	for (const std::string &uuid : split(PESTO_TEST_BUILT_PASSES)) {
+		EXPECT_TRUE(builder->has_pass_builder(uuid)) << uuid;
+	}
+	for (const std::string &entry : split(PESTO_TEST_MISSING_PASSES)) {
+		const std::string uuid = entry.substr(0, entry.find('|'));
+		const std::string switches = entry.substr(entry.find('|') + 1);
+		EXPECT_FALSE(builder->has_pass_builder(uuid)) << uuid;
+		try {
+			pesto::pipeline::load_pipeline_from_string(R"({"passes": [{"uuid": ")" + uuid + R"("}]})");
+			ADD_FAILURE() << "a pipeline with the missing pass " << uuid << " was accepted";
+		} catch (const std::invalid_argument &e) {
+			EXPECT_NE(std::string(e.what()).find("was not built"), std::string::npos) << e.what();
+			EXPECT_NE(std::string(e.what()).find(switches), std::string::npos) << e.what();
+		}
+	}
 }
 
 } // namespace
