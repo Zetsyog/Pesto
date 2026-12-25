@@ -10,8 +10,9 @@
 # unless pesto::isl and pesto::polylib exist. The C++ API of libpesto is experimental (see
 # doc/stability.md); the target names and the components are stable.
 #
-# PESTO_WITH_<LIB> (CLAN, CLOOG, PLUTO, TRAHRHE, MUPARSER) and PESTO_BUILD_PASSES say what this
-# pesto was built with, and PESTO_BUILT_PASSES lists the uuids of its passes (see doc/cmake.md).
+# PESTO_WITH_<LIB> (CLAN, CLOOG, PLUTO, TRAHRHE, MUPARSER, GMP) and PESTO_BUILD_PASSES say what
+# this pesto was built with, and PESTO_BUILT_PASSES lists the uuids of its passes (see
+# doc/cmake.md).
 
 @PACKAGE_INIT@
 
@@ -29,6 +30,7 @@ set(PESTO_WITH_CLOOG @PESTO_WITH_CLOOG@)
 set(PESTO_WITH_PLUTO @PESTO_WITH_PLUTO@)
 set(PESTO_WITH_TRAHRHE @PESTO_WITH_TRAHRHE@)
 set(PESTO_WITH_MUPARSER @PESTO_WITH_MUPARSER@)
+set(PESTO_WITH_GMP @PESTO_WITH_GMP@)
 set(PESTO_BUILD_PASSES @PESTO_BUILD_PASSES@)
 set(PESTO_BUILT_PASSES "@PESTO_BUILT_PASSES@")
 # cmake-format: on

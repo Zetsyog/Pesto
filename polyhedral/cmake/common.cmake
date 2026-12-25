@@ -16,7 +16,9 @@ include_guard(GLOBAL)
 include(GNUInstallDirs)
 
 find_package(PkgConfig REQUIRED)
-pkg_check_modules(GMP REQUIRED IMPORTED_TARGET GLOBAL gmp)
+if(NOT DEFINED PESTO_WITH_GMP OR PESTO_WITH_GMP)
+	pkg_check_modules(GMP REQUIRED IMPORTED_TARGET GLOBAL gmp)
+endif()
 
 # pesto_dep_settings(<target>): build settings of a target built from third-party sources.
 #
@@ -47,17 +49,23 @@ function(pesto_dep_library name)
 	set_property(GLOBAL APPEND PROPERTY PESTO_POLYHEDRAL_TARGETS ${target})
 endfunction()
 
-# pesto_dep_public_headers(<name> <dir>...): the public include directories of pesto_<name>. Their
-# *.h files are installed under ${CMAKE_INSTALL_INCLUDEDIR} when PESTO_INSTALL is ON.
+# pesto_dep_public_headers(<name> <dir>... [EXCLUDE <file name>...]): the public include directories
+# of pesto_<name>. Their *.h files, but those named after EXCLUDE, are installed under
+# ${CMAKE_INSTALL_INCLUDEDIR} when PESTO_INSTALL is ON.
 function(pesto_dep_public_headers name)
-	foreach(dir IN LISTS ARGN)
+	cmake_parse_arguments(PARSE_ARGV 1 arg "" "" "EXCLUDE")
+	set(excluded "")
+	foreach(file IN LISTS arg_EXCLUDE)
+		list(APPEND excluded PATTERN ${file} EXCLUDE)
+	endforeach()
+	foreach(dir IN LISTS arg_UNPARSED_ARGUMENTS)
 		target_include_directories(pesto_${name} PUBLIC $<BUILD_INTERFACE:${dir}>)
 		if(PESTO_INSTALL)
 			install(
 				DIRECTORY ${dir}/
 				DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
 				FILES_MATCHING
-				PATTERN "*.h"
+				PATTERN "*.h" ${excluded}
 			)
 		endif()
 	endforeach()

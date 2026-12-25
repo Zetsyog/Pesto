@@ -57,7 +57,7 @@ using Rows = std::vector<std::vector<long long>>;
 
 /** One part: rows of [e/i | out | in | local | param | cst]. */
 osl_relation_p relation(int type, int n_out, int n_in, int n_local, int n_param, const Rows &rows,
-						int precision = OSL_PRECISION_MP) {
+						int precision = kTestPrecision) {
 	const int n_col = 2 + n_out + n_in + n_local + n_param;
 	osl_relation_p rel = osl_relation_pmalloc(precision, (int)rows.size(), n_col);
 	rel->type = type;
@@ -316,7 +316,7 @@ TEST_F(OslIsl, AccessTypesAndOrderAreKept) {
 }
 
 TEST_F(OslIsl, CoefficientsBeyondThirtyTwoBits) {
-	for (int precision : {OSL_PRECISION_DP, OSL_PRECISION_MP}) {
+	for (int precision : {OSL_PRECISION_DP, kTestPrecision}) {
 		SCOPED_TRACE(precision);
 		// 0 <= i <= 3000000000, i >= -5000000000 * N.
 		Statement s{
@@ -333,6 +333,7 @@ TEST_F(OslIsl, CoefficientsBeyondThirtyTwoBits) {
 }
 
 TEST_F(OslIsl, MultiPrecisionBeyondSixtyFourBits) {
+	PESTO_TEST_REQUIRES(PESTO_HAS_GMP);
 	// i <= 2^70, in an MP relation.
 	osl_relation_p domain = relation(OSL_TYPE_DOMAIN, 1, 0, 0, 0, {{1, 1, 0}, {1, -1, 0}});
 	ASSERT_EQ(osl_int_sscanf("1180591620717411303424", OSL_PRECISION_MP, &domain->m[1][2]), 1);
@@ -356,8 +357,12 @@ TEST_F(OslIsl, MultiPrecisionBeyondSixtyFourBits) {
 /* ---- Relation layer -------------------------------------------------------------------------- */
 
 TEST_F(OslIsl, ValuesConvertExactlyAndOverflowThrows) {
+	// Multiple precision values, only in a pesto with GMP.
 	for (const char *text : {"0", "-1", "2147483648", "-9223372036854775808", "9223372036854775807",
 							 "1180591620717411303424", "-1180591620717411303424"}) {
+		if (!PESTO_HAS_GMP) {
+			break;
+		}
 		SCOPED_TRACE(text);
 		isl_val *v = isl_val_read_from_str(ctx(), text);
 		osl_int_t mp;
@@ -390,7 +395,7 @@ void expect_map_round_trip(isl_ctx *ctx, const char *text) {
 	SCOPED_TRACE(text);
 	isl_map *map = isl_map_read_from_str(ctx, text);
 	ASSERT_NE(map, nullptr);
-	Relation rel(pesto::ir::detail::map_to_relation(map, OSL_TYPE_SCATTERING, OSL_PRECISION_MP));
+	Relation rel(pesto::ir::detail::map_to_relation(map, OSL_TYPE_SCATTERING, kTestPrecision));
 	ASSERT_NE(rel, nullptr);
 	EXPECT_EQ(rel->nb_input_dims, isl_map_dim(map, isl_dim_in));
 	EXPECT_EQ(rel->nb_output_dims, isl_map_dim(map, isl_dim_out));
@@ -413,7 +418,7 @@ TEST_F(OslIsl, MapsWithDivsUnionsAndParametersRoundTrip) {
 
 TEST_F(OslIsl, EmptyMapGivesOneInfeasiblePart) {
 	isl_map *empty = isl_map_read_from_str(ctx(), "[N] -> { S_0[i] -> [j] : 1 = 0 }");
-	Relation rel(pesto::ir::detail::map_to_relation(empty, OSL_TYPE_SCATTERING, OSL_PRECISION_MP));
+	Relation rel(pesto::ir::detail::map_to_relation(empty, OSL_TYPE_SCATTERING, kTestPrecision));
 	EXPECT_EQ(rel->next, nullptr);
 	EXPECT_EQ(rel->nb_rows, 1);
 	isl_map_free(empty);

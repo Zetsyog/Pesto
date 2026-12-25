@@ -22,6 +22,7 @@
 #include <isl/union_map.h>
 
 #include <osl/generic.h>
+#include <osl/macros.h>
 #include <osl/relation.h>
 #include <osl/relation_list.h>
 #include <osl/scop.h>
@@ -40,6 +41,9 @@
 namespace osl_isl_test {
 
 namespace fs = std::filesystem;
+
+/** The precision of the test relations: multiple precision, or 64 bits in a pesto without GMP. */
+inline constexpr int kTestPrecision = PESTO_HAS_GMP ? OSL_PRECISION_MP : OSL_PRECISION_DP;
 using pesto::ir::IslScop;
 
 struct CtxDeleter {

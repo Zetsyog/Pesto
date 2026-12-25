@@ -82,5 +82,11 @@
     "hash": "sha256-jgRVtvR8XhG5XkpsDkP9qhydsMAux2qLjUmuGVKffsE=",
     "noVendor": true,
     "note": "no license: never vendored"
+  },
+  "imath": {
+    "git": "https://github.com/creachadair/imath.git",
+    "rev": "48932bf246a758929e00bee4ef2c0e0dd91a81c2",
+    "hash": "sha256-P78OTktN5FhFDMOTS9avht9fx/9JBccyrfo7QhqIRKc=",
+    "note": "isl's imath submodule, for PESTO_WITH_GMP=OFF"
   }
 }

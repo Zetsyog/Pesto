@@ -65,13 +65,24 @@ option(PESTO_WITH_CLAN "Build clan, the C frontend (pesto::read_source)" ON)
 option(PESTO_WITH_CLOOG "Build CLooG, the clast IR and the code generation passes"
 	   ${PESTO_BUILD_PASSES}
 )
-option(PESTO_WITH_PLUTO "Build Pluto (with candl and piplib) and the pluto pass"
-	   ${PESTO_BUILD_PASSES}
+# Without GMP, isl uses imath, osl and CLooG 64-bit integers, and Pluto and trahrhe (which need GMP)
+# are left out, whatever PESTO_WITH_PLUTO and PESTO_WITH_TRAHRHE say.
+option(PESTO_WITH_GMP "Build with GMP (OFF: imath and 64-bit integers, without Pluto and trahrhe)"
+	   ON
 )
-option(PESTO_WITH_TRAHRHE
-	   "Build trahrhe (with barvinok, polylib and iscc) and the tiling passes that use it"
-	   ${PESTO_BUILD_PASSES}
+include(CMakeDependentOption)
+cmake_dependent_option(
+	PESTO_WITH_PLUTO "Build Pluto (with candl and piplib) and the pluto pass" ${PESTO_BUILD_PASSES}
+	"PESTO_WITH_GMP" OFF
 )
+cmake_dependent_option(
+	PESTO_WITH_TRAHRHE
+	"Build trahrhe (with barvinok, polylib and iscc) and the tiling passes that use it"
+	${PESTO_BUILD_PASSES} "PESTO_WITH_GMP" OFF
+)
+if(NOT PESTO_WITH_GMP)
+	message(STATUS "Without GMP: Pluto and trahrhe are left out")
+endif()
 option(PESTO_WITH_MUPARSER "Build muparser and the match pass" ${PESTO_BUILD_PASSES})
 # The optional libraries, as polyhedral/ and PESTO_WITH_<NAME> name them.
 set(PESTO_OPTIONAL_LIBS clan cloog pluto trahrhe muparser)
