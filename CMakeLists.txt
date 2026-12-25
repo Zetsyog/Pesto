@@ -86,6 +86,11 @@ endif()
 option(PESTO_WITH_MUPARSER "Build muparser and the match pass" ${PESTO_BUILD_PASSES})
 # The optional libraries, as polyhedral/ and PESTO_WITH_<NAME> name them.
 set(PESTO_OPTIONAL_LIBS clan cloog pluto trahrhe muparser)
+# The LGPL libraries as shared libraries (see THIRD_PARTY.md): pesto then links them dynamically,
+# with the libraries they need (isl, osl), and its command line finds them in ../lib.
+option(PESTO_SHARED_LGPL
+	   "Build the LGPL libraries (CLooG, clan, PipLib, candl) as shared libraries" OFF
+)
 if(PESTO_BUILD_TESTS AND NOT PESTO_BUILD_CLI)
 	message(FATAL_ERROR "PESTO_BUILD_TESTS needs PESTO_BUILD_CLI")
 endif()
@@ -153,6 +158,10 @@ endif()
 # barvinok, so with PESTO_WITH_TRAHRHE.
 set(PESTO_BUILD_ISCC_DEFAULT ${PESTO_BUILD_CLI})
 set(PESTO_ISCC_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
+set(PESTO_POLYHEDRAL_SHARED_REQUIRED "")
+if(PESTO_SHARED_LGPL)
+	set(PESTO_POLYHEDRAL_SHARED_REQUIRED clan cloog piplib candl)
+endif()
 # A build directory configured before the PESTO_WITH_* switches may still hold
 # PESTO_POLYHEDRAL_LIBS=all, which builds the libraries switched off anyway.
 if(PESTO_BUILD_LIB AND "all" IN_LIST PESTO_POLYHEDRAL_LIBS)

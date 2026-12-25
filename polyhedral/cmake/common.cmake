@@ -38,11 +38,20 @@ function(pesto_dep_settings target)
 	target_compile_options(${target} PRIVATE -w -O2 -fno-strict-aliasing -UNDEBUG)
 endfunction()
 
-# pesto_dep_library(<name> <sources>...): the static library pesto_<name> (alias pesto::<name>)
-# built from third-party sources. It is installed and exported when PESTO_INSTALL is ON.
+# pesto_dep_library(<name> <sources>...): the library pesto_<name> (alias pesto::<name>) built from
+# third-party sources: static, or shared when <name> is in PESTO_POLYHEDRAL_SHARED_LIBS (its version
+# is pesto's: there is no ABI promise across releases). It is installed and exported when
+# PESTO_INSTALL is ON.
 function(pesto_dep_library name)
 	set(target pesto_${name})
-	add_library(${target} STATIC ${ARGN})
+	if(name IN_LIST PESTO_POLYHEDRAL_SHARED_LIBS)
+		add_library(${target} SHARED ${ARGN})
+		set_target_properties(
+			${target} PROPERTIES VERSION ${PROJECT_VERSION} SOVERSION ${PROJECT_VERSION}
+		)
+	else()
+		add_library(${target} STATIC ${ARGN})
+	endif()
 	add_library(pesto::${name} ALIAS ${target})
 	set_target_properties(${target} PROPERTIES EXPORT_NAME ${name})
 	pesto_dep_settings(${target})

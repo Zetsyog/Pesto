@@ -145,6 +145,29 @@ foreach(lib IN LISTS _pesto_known_libs)
 endforeach()
 message(STATUS "Polyhedral libraries: ${PESTO_POLYHEDRAL_BUILT_LIBS}")
 
+# The shared libraries: those of PESTO_POLYHEDRAL_SHARED and of PESTO_POLYHEDRAL_SHARED_REQUIRED
+# (set by pesto) that are built, with everything they need, so that no library is both inside a
+# shared one and linked statically next to it. trahrhe, built by its own project, stays static.
+set(PESTO_POLYHEDRAL_SHARED
+	""
+	CACHE STRING "Polyhedral libraries to build as shared libraries (with those they need)"
+)
+set(_pesto_wanted ${PESTO_POLYHEDRAL_SHARED} ${PESTO_POLYHEDRAL_SHARED_REQUIRED})
+set(PESTO_POLYHEDRAL_SHARED_LIBS "")
+while(_pesto_wanted)
+	list(POP_FRONT _pesto_wanted lib)
+	if(lib STREQUAL "trahrhe")
+		message(FATAL_ERROR "PESTO_POLYHEDRAL_SHARED: trahrhe cannot be built shared")
+	endif()
+	if(lib IN_LIST PESTO_POLYHEDRAL_BUILT_LIBS AND NOT lib IN_LIST PESTO_POLYHEDRAL_SHARED_LIBS)
+		list(APPEND PESTO_POLYHEDRAL_SHARED_LIBS ${lib})
+		list(APPEND _pesto_wanted ${_pesto_needs_${lib}})
+	endif()
+endwhile()
+if(PESTO_POLYHEDRAL_SHARED_LIBS)
+	message(STATUS "Polyhedral libraries built shared: ${PESTO_POLYHEDRAL_SHARED_LIBS}")
+endif()
+
 # ##################################################################################################
 # The libraries
 # ##################################################################################################
@@ -210,6 +233,7 @@ if(_pesto_targets)
 		TARGETS ${_pesto_targets}
 		EXPORT pesto-polyhedralTargets
 		ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+		LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
 		RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 	)
 	install(
