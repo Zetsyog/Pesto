@@ -109,26 +109,40 @@ test:compiler-regressions:
       - compiler-regressions/
     expire_in: 1 week
 
-# The smallest libpesto: isl and osl only, no passes, no C frontend (see
-# doc/cmake.md). Configured and built in the image, from the sources its build
-# fetched: no network. The workflow label then holds the unit tests that need
-# no optional library.
-test:minimal:
+# Builds of the configurations of THIRD_PARTY.md, configured in the image from
+# the sources its build fetched (only imath, which a GMP build does not use,
+# is downloaded). See doc/cmake.md.
+.test:configuration:
   extends: .test
   script:
     - |
-      docker run --rm "$DOCKER_IMAGE" sh -c '
+      docker run --rm -e CONFIG_ARGS -e TEST_LABELS "$DOCKER_IMAGE" sh -c '
         set -e;
         sources="";
         for dir in build/_deps/*-src; do
           name=$(basename "$dir" -src | tr "a-z-" "A-Z_");
           sources="$sources -DFETCHCONTENT_SOURCE_DIR_$name=$PWD/$dir";
         done;
-        cmake -S . -B build-minimal -DCMAKE_BUILD_TYPE=Debug -DPESTO_ENABLE_SANITIZERS=ON \
-          -DPESTO_BUILD_PASSES=OFF -DPESTO_WITH_CLAN=OFF \
-          -DPESTO_ENABLE_BENCHMARKS=OFF -DPESTO_ENABLE_BENCH_REGRESSIONS=OFF $sources;
-        cmake --build build-minimal -j4 --target pesto-cli pesto_gtest pesto_header_check;
-        ctest --test-dir build-minimal --output-on-failure --parallel 4 -L workflow'
+        cmake -S . -B build-configuration -DCMAKE_BUILD_TYPE=Debug -DPESTO_ENABLE_SANITIZERS=ON \
+          -DPESTO_ENABLE_BENCHMARKS=OFF -DPESTO_ENABLE_BENCH_REGRESSIONS=OFF $CONFIG_ARGS $sources;
+        cmake --build build-configuration -j4 --target pesto-cli pesto_gtest pesto_header_check;
+        ctest --test-dir build-configuration --output-on-failure --parallel 4 -L "$TEST_LABELS"'
+
+# The smallest libpesto, MIT and BSD code only: isl (on imath) and osl, no
+# passes, no clan, no GMP. The workflow label holds its unit tests.
+test:minimal:
+  extends: .test:configuration
+  variables:
+    CONFIG_ARGS: "-DPESTO_BUILD_PASSES=OFF -DPESTO_WITH_CLAN=OFF -DPESTO_WITH_GMP=OFF"
+    TEST_LABELS: "workflow"
+
+# The command line without GMP (64-bit CLooG), its LGPL libraries shared: the
+# workflow and fixture cases its passes can run.
+test:permissive:
+  extends: .test:configuration
+  variables:
+    CONFIG_ARGS: "-DPESTO_WITH_GMP=OFF -DPESTO_SHARED_LGPL=ON"
+    TEST_LABELS: "workflow|regression"
 
 # The examples/ projects, built as other projects use pesto: FetchContent, the
 # polyhedral libraries alone, a pass in a shared library, and find_package on an

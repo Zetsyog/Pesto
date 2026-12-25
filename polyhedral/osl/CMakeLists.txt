@@ -5,7 +5,7 @@
 #
 # Copyright (c) 2024 Clément Rossetti
 #
-# OpenScop Library (osl), with GMP support.
+# OpenScop Library (osl), with GMP support (multiple precision) unless PESTO_WITH_GMP=OFF.
 
 set(src ${PESTO_DEP_SOURCE_DIR})
 set(bin ${CMAKE_CURRENT_BINARY_DIR})
@@ -25,8 +25,10 @@ pesto_dep_sources(sources ${src}/source
 )
 # cmake-format: on
 pesto_dep_library(osl ${sources})
-# Only osl's own sources see the GMP member of osl_int_t (it is a pointer either way), as in the
-# upstream build.
-target_compile_definitions(pesto_osl PRIVATE OSL_GMP_IS_HERE)
 pesto_dep_public_headers(osl ${bin}/include ${src}/include)
-target_link_libraries(pesto_osl PUBLIC PkgConfig::GMP)
+# Only osl's own sources see the GMP member of osl_int_t (it is a pointer either way), as in the
+# upstream build. Without it, osl's default precision is 64 bits.
+if(PESTO_WITH_GMP)
+	target_compile_definitions(pesto_osl PRIVATE OSL_GMP_IS_HERE)
+	target_link_libraries(pesto_osl PUBLIC PkgConfig::GMP)
+endif()

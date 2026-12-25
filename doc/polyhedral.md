@@ -49,6 +49,14 @@ a subproject, it builds everything unless `PESTO_POLYHEDRAL_LIBS` says otherwise
 install rules. `PESTO_BUILD_ISCC` (default: on when top-level) also builds barvinok's `iscc`
 calculator (`pesto::iscc`) when barvinok is built.
 
+`PESTO_WITH_GMP=OFF` builds without GMP: isl with imath (MIT, the `imath` pin), OpenScop and CLooG
+with 64-bit integers. PolyLib, Pluto, barvinok and trahrhe need GMP: `all` leaves them out, and
+naming one fails. The package sets `PESTO_WITH_GMP`.
+
+`PESTO_POLYHEDRAL_SHARED` lists libraries to build as shared libraries (`libpesto_<name>.so`),
+with everything they need, so that a library is never both inside a shared one and linked
+statically beside it. trahrhe, built by its own project, stays static. Their version is pesto's.
+
 ## The libraries
 
 Every library is the static library `libpesto_<name>.a`, target `pesto::<name>`. The target

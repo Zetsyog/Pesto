@@ -17,7 +17,6 @@
 #include <isl/union_map.h>
 #include <isl/union_set.h>
 #include <isl/val.h>
-#include <isl/val_gmp.h>
 #include <isl/vec.h>
 
 #include <osl/osl.h>

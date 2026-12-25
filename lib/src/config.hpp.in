@@ -10,6 +10,8 @@
 // PESTO_HAS_<LIB>: libpesto was built with that library (PESTO_WITH_<LIB>), and has the API that
 //   needs it: CLAN, pesto::read_source(); CLOOG, the clast IR (ClastIR, pesto/support/clast.h);
 //   PLUTO, PlutoWrapper. TRAHRHE and MUPARSER are only used by passes.
+// PESTO_HAS_GMP: isl, osl and CLooG use GMP integers (PESTO_WITH_GMP). Without it, isl uses imath,
+//   OpenScop's default precision is 64 bits and clast integers are long long.
 // PESTO_HAS_PASSES: the passes were built (PESTO_BUILD_PASSES).
 // PESTO_HAS_PASS_<NAME>: the pass <Name>Pass was built, and its header is installed.
 

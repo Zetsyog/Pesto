@@ -28,6 +28,9 @@ project(
 )
 
 option(PESTO_INSTALL "Generate the install rules" ${PROJECT_IS_TOP_LEVEL})
+# Without GMP, isl uses imath (bundled with isl), osl and CLooG 64-bit integers, and the libraries
+# that need GMP are left out (see doc/polyhedral.md).
+option(PESTO_WITH_GMP "Build with GMP (OFF: imath and 64-bit integers, no GMP-only libraries)" ON)
 
 # ##################################################################################################
 # Which libraries
@@ -48,6 +51,8 @@ set(PESTO_POLYHEDRAL_ALL_LIBS
 	trahrhe
 )
 set(PESTO_POLYHEDRAL_OPTIONAL_LIBS clay chlore)
+# The libraries that cannot be built without GMP.
+set(PESTO_POLYHEDRAL_GMP_LIBS polylib pluto barvinok trahrhe)
 set(_pesto_known_libs ${PESTO_POLYHEDRAL_ALL_LIBS} ${PESTO_POLYHEDRAL_OPTIONAL_LIBS})
 # cmake-format: off
 set(_pesto_needs_piplib   "")
@@ -95,8 +100,12 @@ option(PESTO_BUILD_ISCC "Build iscc, barvinok's calculator, when barvinok is bui
 # The selection: the requested libraries ('all' among them stands for PESTO_POLYHEDRAL_ALL_LIBS, so
 # that 'all;clay' adds an optional one), those of PESTO_POLYHEDRAL_REQUIRED (set by pesto), and
 # everything they need.
+set(_pesto_all ${PESTO_POLYHEDRAL_ALL_LIBS})
+if(NOT PESTO_WITH_GMP)
+	list(REMOVE_ITEM _pesto_all ${PESTO_POLYHEDRAL_GMP_LIBS})
+endif()
 set(_pesto_wanted ${PESTO_POLYHEDRAL_LIBS} ${PESTO_POLYHEDRAL_REQUIRED})
-list(TRANSFORM _pesto_wanted REPLACE "^all$" "${PESTO_POLYHEDRAL_ALL_LIBS}")
+list(TRANSFORM _pesto_wanted REPLACE "^all$" "${_pesto_all}")
 foreach(lib IN LISTS _pesto_wanted)
 	if(NOT lib IN_LIST _pesto_known_libs)
 		message(
@@ -113,6 +122,21 @@ while(_pesto_wanted)
 		list(APPEND _pesto_wanted ${_pesto_needs_${lib}})
 	endif()
 endwhile()
+if(NOT PESTO_WITH_GMP)
+	foreach(lib IN LISTS _pesto_closure)
+		if(lib IN_LIST PESTO_POLYHEDRAL_GMP_LIBS)
+			message(FATAL_ERROR "${lib} needs GMP: it cannot be built with PESTO_WITH_GMP=OFF")
+		endif()
+	endforeach()
+	foreach(lib IN ITEMS osl cloog polylib barvinok)
+		string(TOUPPER ${lib} upper)
+		if(PESTO_USE_SYSTEM_${upper})
+			message(FATAL_ERROR "PESTO_USE_SYSTEM_${upper}: a system ${lib} uses GMP, "
+								"which PESTO_WITH_GMP=OFF leaves out"
+			)
+		endif()
+	endforeach()
+endif()
 set(PESTO_POLYHEDRAL_BUILT_LIBS "")
 foreach(lib IN LISTS _pesto_known_libs)
 	if(lib IN_LIST _pesto_closure)
@@ -120,6 +144,29 @@ foreach(lib IN LISTS _pesto_known_libs)
 	endif()
 endforeach()
 message(STATUS "Polyhedral libraries: ${PESTO_POLYHEDRAL_BUILT_LIBS}")
+
+# The shared libraries: those of PESTO_POLYHEDRAL_SHARED and of PESTO_POLYHEDRAL_SHARED_REQUIRED
+# (set by pesto) that are built, with everything they need, so that no library is both inside a
+# shared one and linked statically next to it. trahrhe, built by its own project, stays static.
+set(PESTO_POLYHEDRAL_SHARED
+	""
+	CACHE STRING "Polyhedral libraries to build as shared libraries (with those they need)"
+)
+set(_pesto_wanted ${PESTO_POLYHEDRAL_SHARED} ${PESTO_POLYHEDRAL_SHARED_REQUIRED})
+set(PESTO_POLYHEDRAL_SHARED_LIBS "")
+while(_pesto_wanted)
+	list(POP_FRONT _pesto_wanted lib)
+	if(lib STREQUAL "trahrhe")
+		message(FATAL_ERROR "PESTO_POLYHEDRAL_SHARED: trahrhe cannot be built shared")
+	endif()
+	if(lib IN_LIST PESTO_POLYHEDRAL_BUILT_LIBS AND NOT lib IN_LIST PESTO_POLYHEDRAL_SHARED_LIBS)
+		list(APPEND PESTO_POLYHEDRAL_SHARED_LIBS ${lib})
+		list(APPEND _pesto_wanted ${_pesto_needs_${lib}})
+	endif()
+endwhile()
+if(PESTO_POLYHEDRAL_SHARED_LIBS)
+	message(STATUS "Polyhedral libraries built shared: ${PESTO_POLYHEDRAL_SHARED_LIBS}")
+endif()
 
 # ##################################################################################################
 # The libraries
@@ -186,6 +233,7 @@ if(_pesto_targets)
 		TARGETS ${_pesto_targets}
 		EXPORT pesto-polyhedralTargets
 		ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+		LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
 		RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 	)
 	install(

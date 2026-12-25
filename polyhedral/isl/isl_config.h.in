@@ -1,8 +1,10 @@
-/* isl_config.h for Linux (GCC or Clang), as isl's configure generates it there. */
+/*
+ * isl_config.h for Linux (GCC or Clang), as isl's configure generates it there: with GMP
+ * (--with-int=gmp), or with imath and the small integer optimization (--with-int=imath).
+ */
 
 #define GCC_WARN_UNUSED_RESULT __attribute__((__warn_unused_result__))
 #define HAVE_DECL_FFS 1
-#define HAVE_DECL_MP_GET_MEMORY_FUNCTIONS 1
 #define HAVE_DECL_SNPRINTF 1
 #define HAVE_DECL_STRCASECMP 1
 #define HAVE_DECL_STRNCASECMP 1
@@ -12,7 +14,6 @@
 #define HAVE_DECL__STRNICMP 0
 #define HAVE_DECL___BUILTIN_FFS 1
 #define HAVE_INTTYPES_H 1
-#define HAVE_LIBGMP 1
 #define HAVE_STDINT_H 1
 #define HAVE_STDIO_H 1
 #define HAVE_STDLIB_H 1
@@ -28,7 +29,7 @@
 #define PACKAGE_TARNAME "isl"
 #define PACKAGE_VERSION "0.28"
 #define STDC_HEADERS 1
-#define USE_GMP_FOR_MP
+@ISL_MP_DEFINES@
 #define VERSION "0.28"
 
 #include <isl_config_post.h>
