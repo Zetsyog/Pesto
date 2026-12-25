@@ -126,6 +126,7 @@ fails to build on your system, or that you have no use for, out of the way.
 | `PESTO_WITH_PLUTO`    | Pluto, candl, PipLib                       | `PlutoWrapper`, the `pluto` pass                                       |
 | `PESTO_WITH_TRAHRHE`  | trahrhe, barvinok, PolyLib, iscc           | the `param-tiling` and `isl-tpz-tiling` passes                         |
 | `PESTO_WITH_MUPARSER` | muparser                                   | the `match` pass                                                       |
+| `PESTO_WITH_GMP`      | GMP integers in isl, OpenScop and CLooG    | Pluto, trahrhe (forced off without GMP)                                |
 | `PESTO_BUILD_PASSES`  |                                            | every pass: `OFF` builds the core of libpesto only (IRs, pass manager, pipelines, `emit_source()`) |
 
 They are all `ON` by default. `PESTO_WITH_CLOOG`, `PESTO_WITH_PLUTO`, `PESTO_WITH_TRAHRHE` and
@@ -161,6 +162,19 @@ In C++, `<pesto/config.hpp>` says what the library was built with: `PESTO_HAS_CL
 
 The test suite leaves out the cases whose passes were not built, and configure says how many.
 
+Without GMP (`-DPESTO_WITH_GMP=OFF`), isl uses imath, its bundled MIT integer library (fetched as
+the `imath` pin), and OpenScop and CLooG use 64-bit integers: code generation still works, on
+programs whose coefficients and bounds fit in 64 bits. Pluto and trahrhe need GMP, so
+`PESTO_WITH_PLUTO` and `PESTO_WITH_TRAHRHE` are then off whatever their value.
+`PESTO_HAS_GMP` says which integers a libpesto has.
+
+`-DPESTO_SHARED_LGPL=ON` builds the LGPL libraries (CLooG, clan, PipLib, candl) as shared
+libraries, with isl and OpenScop, which they need, instead of static ones. The `pesto` command
+links them dynamically, and finds them in `../lib` once installed. Within `polyhedral/`,
+`PESTO_POLYHEDRAL_SHARED` lists the libraries to build shared, for any of them but trahrhe.
+[THIRD_PARTY.md](../THIRD_PARTY.md#what-a-configuration-means-for-binaries) explains what these
+two options change for redistributing a binary.
+
 A build directory configured before these options may hold `PESTO_POLYHEDRAL_LIBS=all`, which
 builds every library anyway: configure it once with `-DPESTO_POLYHEDRAL_LIBS=` (configure warns).
 
@@ -176,7 +190,8 @@ subproject (FetchContent, `add_subdirectory`).
 | `PESTO_BUILD_TESTS`          | `ON`      | `OFF`      | configure the test suite (needs `PESTO_BUILD_CLI`, and iscc with `PESTO_WITH_TRAHRHE`)             |
 | `PESTO_INSTALL`              | `ON`      | `OFF`      | generate the install rules: command, libraries, headers, CMake packages                            |
 | `PESTO_BUILD_PASSES`         | `ON`      | `ON`       | build the passes ([Optional libraries and passes](#optional-libraries-and-passes))                 |
-| `PESTO_WITH_<LIB>`           | `ON`      | `ON`       | build libpesto with `CLAN`, `CLOOG`, `PLUTO`, `TRAHRHE` or `MUPARSER` ([Optional libraries and passes](#optional-libraries-and-passes)) |
+| `PESTO_WITH_<LIB>`           | `ON`      | `ON`       | build libpesto with `CLAN`, `CLOOG`, `PLUTO`, `TRAHRHE`, `MUPARSER` or `GMP` ([Optional libraries and passes](#optional-libraries-and-passes)) |
+| `PESTO_SHARED_LGPL`          | `OFF`     | `OFF`      | build CLooG, clan, PipLib and candl (with isl and OpenScop) as shared libraries                    |
 | `PESTO_POLYHEDRAL_LIBS`      | empty     | empty      | polyhedral libraries to build besides those libpesto needs (`all`, or a list); `all` without libpesto |
 | `PESTO_BUILD_ISCC`           | = CLI     | `OFF`      | build iscc, barvinok's calculator (target `pesto::iscc`), when barvinok is built                   |
 | `PESTO_USE_SYSTEM_<LIB>`     | `OFF`     | `OFF`      | use a system copy of `<LIB>`: `OSL`, `PIPLIB`, `CANDL`, `CLAN`, `CLOOG`, `POLYLIB`, `BARVINOK` (see [polyhedral.md](polyhedral.md#system-libraries)) |
