@@ -56,6 +56,25 @@ option(PESTO_INSTALL
 if(PESTO_BUILD_CLI AND NOT PESTO_BUILD_LIB)
 	message(FATAL_ERROR "PESTO_BUILD_CLI needs PESTO_BUILD_LIB")
 endif()
+# What libpesto is built with (see doc/cmake.md). isl and osl are always built. A library switched
+# off is neither fetched, built nor linked, and the passes that need it are left out. The libraries
+# only the passes use follow PESTO_BUILD_PASSES by default: -DPESTO_BUILD_PASSES=OFF alone gives the
+# smallest libpesto.
+option(PESTO_BUILD_PASSES "Build the passes (OFF: the core of libpesto only)" ON)
+option(PESTO_WITH_CLAN "Build clan, the C frontend (pesto::read_source)" ON)
+option(PESTO_WITH_CLOOG "Build CLooG, the clast IR and the code generation passes"
+	   ${PESTO_BUILD_PASSES}
+)
+option(PESTO_WITH_PLUTO "Build Pluto (with candl and piplib) and the pluto pass"
+	   ${PESTO_BUILD_PASSES}
+)
+option(PESTO_WITH_TRAHRHE
+	   "Build trahrhe (with barvinok, polylib and iscc) and the tiling passes that use it"
+	   ${PESTO_BUILD_PASSES}
+)
+option(PESTO_WITH_MUPARSER "Build muparser and the match pass" ${PESTO_BUILD_PASSES})
+# The optional libraries, as polyhedral/ and PESTO_WITH_<NAME> name them.
+set(PESTO_OPTIONAL_LIBS clan cloog pluto trahrhe muparser)
 if(PESTO_BUILD_TESTS AND NOT PESTO_BUILD_CLI)
 	message(FATAL_ERROR "PESTO_BUILD_TESTS needs PESTO_BUILD_CLI")
 endif()
@@ -91,7 +110,9 @@ include(cmake/deps.cmake)
 find_package(Doxygen)
 
 if(PESTO_BUILD_LIB)
-	include(cmake/muparser.cmake)
+	if(PESTO_WITH_MUPARSER)
+		include(cmake/muparser.cmake)
+	endif()
 	include(cmake/spdlog.cmake)
 	include(cmake/json.cmake)
 endif()
@@ -99,30 +120,40 @@ if(PESTO_BUILD_TESTS)
 	include(cmake/gtest.cmake)
 endif()
 
-# Polyhedral libraries (polyhedral/, the pesto-polyhedral project): what libpesto and the CLI need,
-# plus PESTO_POLYHEDRAL_LIBS (everything when pesto is the top-level project).
+# Polyhedral libraries (polyhedral/, the pesto-polyhedral project): what libpesto needs (isl, osl
+# and the libraries switched on), plus PESTO_POLYHEDRAL_LIBS. With every switch on, that is every
+# library of 'all'. Without libpesto, a top-level build builds them all.
 set(PESTO_POLYHEDRAL_REQUIRED "")
 if(PESTO_BUILD_LIB)
-	list(
-		APPEND
-		PESTO_POLYHEDRAL_REQUIRED
-		isl
-		osl
-		cloog
-		pluto
-		polylib
-		trahrhe
-		clan
-	)
+	list(APPEND PESTO_POLYHEDRAL_REQUIRED isl osl)
+	foreach(lib IN LISTS PESTO_OPTIONAL_LIBS)
+		string(TOUPPER ${lib} upper)
+		if(PESTO_WITH_${upper} AND NOT lib STREQUAL "muparser")
+			list(APPEND PESTO_POLYHEDRAL_REQUIRED ${lib})
+		endif()
+	endforeach()
 endif()
-if(PROJECT_IS_TOP_LEVEL)
+if(PROJECT_IS_TOP_LEVEL AND NOT PESTO_BUILD_LIB)
 	set(PESTO_POLYHEDRAL_LIBS_DEFAULT all)
 else()
 	set(PESTO_POLYHEDRAL_LIBS_DEFAULT "")
 endif()
-# iscc is not linked in, but the TPZ tooling and the tests use it (build/bin/iscc).
+# iscc is not linked in, but the TPZ tooling and the tests use it (build/bin/iscc). It comes with
+# barvinok, so with PESTO_WITH_TRAHRHE.
 set(PESTO_BUILD_ISCC_DEFAULT ${PESTO_BUILD_CLI})
 set(PESTO_ISCC_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
+# A build directory configured before the PESTO_WITH_* switches may still hold
+# PESTO_POLYHEDRAL_LIBS=all, which builds the libraries switched off anyway.
+if(PESTO_BUILD_LIB AND "all" IN_LIST PESTO_POLYHEDRAL_LIBS)
+	foreach(lib IN ITEMS clan cloog pluto trahrhe)
+		string(TOUPPER ${lib} upper)
+		if(NOT PESTO_WITH_${upper})
+			message(WARNING "PESTO_POLYHEDRAL_LIBS=all builds ${lib} although PESTO_WITH_${upper} "
+							"is OFF: configure with -DPESTO_POLYHEDRAL_LIBS= to leave it out"
+			)
+		endif()
+	endforeach()
+endif()
 add_subdirectory(polyhedral)
 
 # ##################################################################################################
@@ -143,7 +174,7 @@ endif()
 # Tests
 # ##################################################################################################
 if(PESTO_BUILD_TESTS)
-	if(NOT TARGET pesto::iscc)
+	if(PESTO_WITH_TRAHRHE AND NOT TARGET pesto::iscc)
 		message(FATAL_ERROR "PESTO_BUILD_TESTS needs iscc: turn PESTO_BUILD_ISCC on")
 	endif()
 	enable_testing()
