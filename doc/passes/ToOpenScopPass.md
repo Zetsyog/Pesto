@@ -3,6 +3,8 @@
 Converts the isl IR back to OpenScop (`to-openscop`), so that OpenScop passes and `codegen-cloog`
 can follow a pass that works on isl.
 
+Built with `PESTO_BUILD_PASSES`: it needs no optional library ([cmake.md](../cmake.md#optional-libraries-and-passes)).
+
 Input: isl IR. Output: OpenScop IR. The pass takes no option. See
 [ToIslPass](ToIslPass.md) for an example pipeline.
 

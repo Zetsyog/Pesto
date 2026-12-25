@@ -77,9 +77,11 @@ The pins are in [cmake/deps.json](../cmake/deps.json), and each library's build 
 [THIRD_PARTY.md](../THIRD_PARTY.md).
 
 libpesto links isl, OpenScop, CLooG, Pluto, PolyLib and trahrhe publicly (and so, through them,
-PipLib, candl and barvinok). PolyLib is linked even though libpesto's own code does not use it
-yet: it is part of what every pesto user can rely on, in passes and in programs using the
-`pesto` package. clan is built for the command line only.
+PipLib, candl and barvinok), and clan privately, for `pesto::read_source()`. PolyLib is linked
+even though libpesto's own code does not use it yet: it is part of what every pesto user can rely
+on, in passes and in programs using the `pesto` package, when trahrhe brings it. Only isl and
+OpenScop are always there: the others follow the `PESTO_WITH_<LIB>` switches of pesto's build
+([cmake.md](cmake.md#optional-libraries-and-passes)), and pesto asks `polyhedral/` for those only.
 
 ### Optional libraries
 

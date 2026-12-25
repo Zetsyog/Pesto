@@ -3,6 +3,8 @@
 Writes the current scop in OpenScop format, for debugging (`dump-osl`). It does
 not change the scop.
 
+Built with `PESTO_BUILD_PASSES`: it needs no optional library ([cmake.md](../cmake.md#optional-libraries-and-passes)).
+
 Input and output: OpenScop IR. The pass can be used several times in a
 pipeline; each run writes the next file.
 

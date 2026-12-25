@@ -10,6 +10,9 @@ CLooG, Pluto, PolyLib, barvinok, trahrhe). There are three ways to get it:
 | [find_package](#find_package)            | use a pesto installed with `cmake --install`      | [examples/find_package](../examples/find_package)           |
 | [Polyhedral libraries only](#polyhedral-libraries-only) | isl, OpenScop, ... without libpesto | [examples/polyhedral-only](../examples/polyhedral-only)    |
 
+Any of them can leave out the optional libraries, and the passes that need them: see
+[Optional libraries and passes](#optional-libraries-and-passes).
+
 [examples/custom-pass](../examples/custom-pass) shows how to write a new pass outside the pesto
 tree, and [library.md](library.md) introduces the C++ API.
 
@@ -45,8 +48,9 @@ set(PESTO_POLYHEDRAL_LIBS clan) # added to what libpesto needs
 ```
 
 The system requirements are those of the README (GMP and NTL), since libpesto needs barvinok
-and trahrhe. Use [the polyhedral libraries only](#polyhedral-libraries-only) to
-avoid them.
+and trahrhe. Set `PESTO_WITH_TRAHRHE` to `OFF` to do without NTL (see
+[Optional libraries and passes](#optional-libraries-and-passes)), or use
+[the polyhedral libraries only](#polyhedral-libraries-only).
 
 To build pesto from a local checkout instead of the git repository, set
 `FETCHCONTENT_SOURCE_DIR_PESTO=<path to pesto>`.
@@ -80,7 +84,9 @@ them:
 find_package(pesto 1.0 REQUIRED COMPONENTS clan polylib)
 ```
 
-`PESTO_POLYHEDRAL_LIBS` lists the polyhedral libraries the package holds.
+`PESTO_POLYHEDRAL_LIBS` lists the polyhedral libraries the package holds. `PESTO_WITH_<LIB>`,
+`PESTO_BUILD_PASSES` and `PESTO_BUILT_PASSES` (the uuids of the passes) say what libpesto was built
+with.
 
 The package version follows pesto's: `find_package(pesto 1.0)` accepts any 1.x.
 
@@ -107,6 +113,57 @@ The same project can be installed alone (`cmake -S polyhedral -B build-polyhedra
 `cmake --install`) and used with `find_package(pesto-polyhedral REQUIRED COMPONENTS isl osl)`.
 Within pesto's own build, `-DPESTO_BUILD_LIB=OFF` does the same.
 
+## Optional libraries and passes
+
+libpesto always needs isl and OpenScop. Every other library can be left out: it is then neither
+fetched, built nor linked, and the passes that need it are not built. This keeps a library that
+fails to build on your system, or that you have no use for, out of the way.
+
+| Option                | Builds                                     | Needed by                                                              |
+| --------------------- | ------------------------------------------ | ---------------------------------------------------------------------- |
+| `PESTO_WITH_CLAN`     | clan                                       | `pesto::read_source()`, so the command's C input (OpenScop input stays) |
+| `PESTO_WITH_CLOOG`    | CLooG                                      | the clast IR, and every pass that generates code or tiles              |
+| `PESTO_WITH_PLUTO`    | Pluto, candl, PipLib                       | `PlutoWrapper`, the `pluto` pass                                       |
+| `PESTO_WITH_TRAHRHE`  | trahrhe, barvinok, PolyLib, iscc           | the `param-tiling` and `isl-tpz-tiling` passes                         |
+| `PESTO_WITH_MUPARSER` | muparser                                   | the `match` pass                                                       |
+| `PESTO_BUILD_PASSES`  |                                            | every pass: `OFF` builds the core of libpesto only (IRs, pass manager, pipelines, `emit_source()`) |
+
+They are all `ON` by default. `PESTO_WITH_CLOOG`, `PESTO_WITH_PLUTO`, `PESTO_WITH_TRAHRHE` and
+`PESTO_WITH_MUPARSER` default to the value of `PESTO_BUILD_PASSES`, so that
+`-DPESTO_BUILD_PASSES=OFF` alone builds the smallest libpesto, with isl, OpenScop and clan.
+`-DPESTO_WITH_CLAN=OFF` drops clan too.
+
+What each pass needs:
+
+| Pass                                                            | Needs                    |
+| --------------------------------------------------------------- | ------------------------ |
+| `dump-osl`, `param-context`, `skew`, `to-isl`, `to-openscop`    |                          |
+| `match`                                                         | muparser                 |
+| `codegen-clast`, `codegen-cloog`, `clast-custom-vec-pragma`     | CLooG                    |
+| `pluto`                                                         | Pluto, CLooG             |
+| `param-tiling`, `isl-tpz-tiling`                                | trahrhe, CLooG           |
+
+Configure prints the passes it builds and those it leaves out. A pipeline that names a pass left
+out is rejected with the switches that build it:
+
+```text
+Pass 'pluto' was not built in this pesto: configure with PESTO_WITH_PLUTO=ON
+```
+
+The command line has no default pipeline without `codegen-cloog`, and reads OpenScop only
+(`--readscop`) without clan.
+
+In C++, `<pesto/config.hpp>` says what the library was built with: `PESTO_HAS_CLAN`,
+`PESTO_HAS_CLOOG`, `PESTO_HAS_PLUTO`, `PESTO_HAS_TRAHRHE`, `PESTO_HAS_MUPARSER`,
+`PESTO_HAS_PASSES`, and `PESTO_HAS_PASS_<NAME>` for each pass (`PESTO_HAS_PASS_TPZ_TILING` for
+`TpzTilingPass`), each `1` or `0`. Only the headers of what was built are installed, and
+`<pesto/pesto.hpp>` includes those.
+
+The test suite leaves out the cases whose passes were not built, and configure says how many.
+
+A build directory configured before these options may hold `PESTO_POLYHEDRAL_LIBS=all`, which
+builds every library anyway: configure it once with `-DPESTO_POLYHEDRAL_LIBS=` (configure warns).
+
 ## Options
 
 The defaults depend on whether pesto is the top-level project (`cmake -S <pesto>`) or a
@@ -116,9 +173,11 @@ subproject (FetchContent, `add_subdirectory`).
 | ---------------------------- | --------- | ---------- | -------------------------------------------------------------------------------------------------- |
 | `PESTO_BUILD_LIB`            | `ON`      | `ON`       | build libpesto; `OFF` builds only the polyhedral libraries                                         |
 | `PESTO_BUILD_CLI`            | `ON`      | `OFF`      | build the `pesto` command (needs `PESTO_BUILD_LIB`)                                                |
-| `PESTO_BUILD_TESTS`          | `ON`      | `OFF`      | configure the test suite (needs `PESTO_BUILD_CLI` and iscc)                                        |
+| `PESTO_BUILD_TESTS`          | `ON`      | `OFF`      | configure the test suite (needs `PESTO_BUILD_CLI`, and iscc with `PESTO_WITH_TRAHRHE`)             |
 | `PESTO_INSTALL`              | `ON`      | `OFF`      | generate the install rules: command, libraries, headers, CMake packages                            |
-| `PESTO_POLYHEDRAL_LIBS`      | `all`     | empty      | polyhedral libraries to build besides those libpesto and the CLI need (`all`, or a list)           |
+| `PESTO_BUILD_PASSES`         | `ON`      | `ON`       | build the passes ([Optional libraries and passes](#optional-libraries-and-passes))                 |
+| `PESTO_WITH_<LIB>`           | `ON`      | `ON`       | build libpesto with `CLAN`, `CLOOG`, `PLUTO`, `TRAHRHE` or `MUPARSER` ([Optional libraries and passes](#optional-libraries-and-passes)) |
+| `PESTO_POLYHEDRAL_LIBS`      | empty     | empty      | polyhedral libraries to build besides those libpesto needs (`all`, or a list); `all` without libpesto |
 | `PESTO_BUILD_ISCC`           | = CLI     | `OFF`      | build iscc, barvinok's calculator (target `pesto::iscc`), when barvinok is built                   |
 | `PESTO_USE_SYSTEM_<LIB>`     | `OFF`     | `OFF`      | use a system copy of `<LIB>`: `OSL`, `PIPLIB`, `CANDL`, `CLAN`, `CLOOG`, `POLYLIB`, `BARVINOK` (see [polyhedral.md](polyhedral.md#system-libraries)) |
 | `PESTO_VENDOR_DIR`           | `vendor/` | `vendor/`  | directory of vendored source archives ([releasing.md](releasing.md#the-full-source-tarball))       |
@@ -137,18 +196,18 @@ command line with `-D<option>=<value>`.
 | `pesto::pesto`    | libpesto: pass manager, passes, IRs (C++23)                  |                    |
 | `pesto::isl`      | isl                                                          | yes                |
 | `pesto::osl`      | OpenScop                                                     | yes                |
-| `pesto::piplib`   | PipLib (64-bit integers)                                     | yes                |
-| `pesto::candl`    | candl                                                        | yes                |
-| `pesto::cloog`    | CLooG (isl backend)                                          | yes                |
-| `pesto::pluto`    | Pluto (libpluto)                                             | yes                |
-| `pesto::polylib`  | PolyLib (GMP)                                                | yes                |
-| `pesto::barvinok` | barvinok                                                     | yes                |
-| `pesto::trahrhe`  | trahrhe                                                      | yes                |
-| `pesto::clan`     | clan                                                         | for the CLI only   |
+| `pesto::piplib`   | PipLib (64-bit integers)                                     | `PESTO_WITH_PLUTO` |
+| `pesto::candl`    | candl                                                        | `PESTO_WITH_PLUTO` |
+| `pesto::cloog`    | CLooG (isl backend)                                          | `PESTO_WITH_CLOOG` |
+| `pesto::pluto`    | Pluto (libpluto)                                             | `PESTO_WITH_PLUTO` |
+| `pesto::polylib`  | PolyLib (GMP)                                                | `PESTO_WITH_TRAHRHE` |
+| `pesto::barvinok` | barvinok                                                     | `PESTO_WITH_TRAHRHE` |
+| `pesto::trahrhe`  | trahrhe                                                      | `PESTO_WITH_TRAHRHE` |
+| `pesto::clan`     | clan                                                         | `PESTO_WITH_CLAN`, privately |
 | `pesto::iscc`     | iscc, barvinok's calculator (executable)                     | for the tests only |
 
-`pesto::pesto` links the libraries marked "yes" publicly: a target that links it can include
-their headers. The table in [polyhedral.md](polyhedral.md#the-libraries) gives each library's
+`pesto::pesto` links the libraries it is built with publicly, but clan: a target that links it
+can include their headers. The table in [polyhedral.md](polyhedral.md#the-libraries) gives each library's
 headers, pinned version and manual.
 
 The CMake interface (these targets, the packages and their components, the options above) is

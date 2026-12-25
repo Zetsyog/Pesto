@@ -4,6 +4,8 @@ Generates the C code of the scop with CLooG (`codegen-cloog`). Every pipeline
 that writes C ends with it, and pesto runs it alone when no configuration is
 given.
 
+Built with `PESTO_BUILD_PASSES` and `PESTO_WITH_CLOOG` ([cmake.md](../cmake.md#optional-libraries-and-passes)).
+
 Input: OpenScop IR or Clast IR. On OpenScop IR it first builds the clast itself,
 with the options below. On Clast IR (after `param-tiling`, `isl-tpz-tiling`,
 `codegen-clast` or `clast-custom-vec-pragma`) it prints that clast and ignores the

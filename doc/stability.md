@@ -92,7 +92,8 @@ How other CMake projects use pesto, described in [cmake.md](cmake.md) and
   `barvinok`, `trahrhe`) and `pesto::iscc`;
 - the CMake packages `pesto` and `pesto-polyhedral`, with polyhedral library
   names as components, and the `polyhedral/` project (`SOURCE_SUBDIR polyhedral`);
-- the options of [cmake.md](cmake.md#options), with their defaults.
+- the options of [cmake.md](cmake.md#options), with their defaults, and the variables the
+  `pesto` package sets (`PESTO_WITH_<LIB>`, `PESTO_BUILD_PASSES`, `PESTO_BUILT_PASSES`).
 
 A target only links what its library needs: new dependencies may appear. Which
 fork or revision of a polyhedral library is pinned, and so its API, follows
@@ -102,7 +103,8 @@ that library, not pesto's version.
 
 The installed headers, `<pesto/...>` (`lib/include/pesto/` in the sources), described in
 [library.md](library.md): the bundle, IRs, pass manager and passes, their `Options`, metadata
-and by-products, `pipeline::load_pipeline`, `read_source` / `emit_source`, and logging. The C helpers of
+and by-products, `pipeline::load_pipeline`, `read_source` / `emit_source`, logging, and the
+`PESTO_HAS_*` macros of `<pesto/config.hpp>`. The C helpers of
 `<pesto/support/*.h>` are installed but not covered (see below).
 
 The headers are C++23: `pesto::pesto` requires `cxx_std_23` of the targets that link it.
@@ -123,6 +125,9 @@ a schedule built by `to-isl` keeps meeting every rule of the contract in 1.x, an
 may add rules that every such schedule already meets.
 
 There is no ABI promise: libpesto is a static library, so rebuild against each release.
+
+The promise is for a libpesto built with every option on. One built without some libraries or
+passes lacks their API, as `<pesto/config.hpp>` says; the API it has is the same.
 
 `ParamTilingPass::TilingType::kScheduled` and `ParamTilingPass::SkewedTilesPolicy::kScheduled`
 are experimental, as their configuration keys are: they stay accepted, but the code they
