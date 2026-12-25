@@ -109,6 +109,27 @@ test:compiler-regressions:
       - compiler-regressions/
     expire_in: 1 week
 
+# The smallest libpesto: isl and osl only, no passes, no C frontend (see
+# doc/cmake.md). Configured and built in the image, from the sources its build
+# fetched: no network. The workflow label then holds the unit tests that need
+# no optional library.
+test:minimal:
+  extends: .test
+  script:
+    - |
+      docker run --rm "$DOCKER_IMAGE" sh -c '
+        set -e;
+        sources="";
+        for dir in build/_deps/*-src; do
+          name=$(basename "$dir" -src | tr "a-z-" "A-Z_");
+          sources="$sources -DFETCHCONTENT_SOURCE_DIR_$name=$PWD/$dir";
+        done;
+        cmake -S . -B build-minimal -DCMAKE_BUILD_TYPE=Debug -DPESTO_ENABLE_SANITIZERS=ON \
+          -DPESTO_BUILD_PASSES=OFF -DPESTO_WITH_CLAN=OFF \
+          -DPESTO_ENABLE_BENCHMARKS=OFF -DPESTO_ENABLE_BENCH_REGRESSIONS=OFF $sources;
+        cmake --build build-minimal -j4 --target pesto-cli pesto_gtest pesto_header_check;
+        ctest --test-dir build-minimal --output-on-failure --parallel 4 -L workflow'
+
 # The examples/ projects, built as other projects use pesto: FetchContent, the
 # polyhedral libraries alone, a pass in a shared library, and find_package on an
 # install of the image's build (see doc/cmake.md). They reuse the sources the
