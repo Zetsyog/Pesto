@@ -58,8 +58,8 @@ class Vec2i {
 	}
 
 	void set(long x, long y) {
-		x = x;
-		y = y;
+		this->x = x;
+		this->y = y;
 	}
 
 	long cross(const Vec2i &other) const {
