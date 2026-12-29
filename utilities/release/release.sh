@@ -9,7 +9,6 @@
 set -euo pipefail
 
 REMOTE="${PESTO_RELEASE_REMOTE:-origin}"
-MIRROR="${PESTO_RELEASE_MIRROR:-github}"
 
 die() {
     echo "release: $*" >&2
@@ -145,7 +144,7 @@ prepare() {
     cat <<EOT
 release: $tag tagged (message: git tag -n99 $tag). Publish with:
 
-  git push --atomic $REMOTE main $tag && git push $MIRROR main $tag
+  git push --atomic $REMOTE main $tag
 
 EOT
     if [[ "$version" == *-rc.* ]]; then
@@ -178,7 +177,7 @@ start_dev() {
     cat <<EOT
 release: dev is now at $version-dev. Publish with:
 
-  git push $REMOTE dev && git push $MIRROR dev
+  git push $REMOTE dev
 EOT
 }
 

@@ -32,6 +32,10 @@ Release files:
 ## Before the first release (once)
 
 - Protect the `v*` tags on GitLab (Settings → Repository → Protected tags).
+- Create a fine-grained GitHub token limited to the mirror (`Zetsyog/Pesto`), with the repository
+  permission "Contents: Read and write". Store it on GitLab as the CI/CD variable
+  `GITHUB_RELEASE_TOKEN`, masked and protected (Settings → CI/CD → Variables). Replace it when it
+  expires: only `release:github` uses it.
 - Check that the container registry and the package registry are enabled (Settings → General →
   Visibility, project features, permissions).
 - Check that the pipeline passes on `main`.
@@ -67,14 +71,15 @@ All commands run in the dev shell (`nix develop`, which provides `git-cliff`).
    If the check fails or you press Ctrl-C at the pause, `VERSION` and `CHANGELOG.md` are
    restored.
 
-3. Publish: push `main` and the tag to GitLab, then to the GitHub mirror.
+3. Publish: push `main` and the tag to GitLab, which mirrors them to GitHub.
 
    ```bash
-   git push --atomic origin main v1.0.0 && git push github main v1.0.0
+   git push --atomic origin main v1.0.0
    ```
 
    The tag pipeline runs the build and test gate (benchmark regressions on the medium dataset),
-   then the `release:*` jobs. Check the release page and the container registry on GitLab.
+   then the `release:*` jobs. Check the release page and the container registry on GitLab,
+   and the release on GitHub.
 
 4. Start the next version on `dev`. This merges `main` (release commit and tag) into `dev` and
    sets `VERSION` to `1.1.0-dev`:
@@ -82,7 +87,7 @@ All commands run in the dev shell (`nix develop`, which provides `git-cliff`).
    ```bash
    git switch dev
    utilities/release/release.sh start-dev 1.1.0
-   git push origin dev && git push github dev
+   git push origin dev
    ```
 
 ## Release candidates
@@ -95,8 +100,8 @@ differences:
 - `CHANGELOG.md` lists everything since the last final release (candidate tags are ignored by
   `git-cliff`), so the final release lists the same changes.
 - CI publishes everything, as for a release: GitLab release (its notes start with a "Release
-  candidate" line; GitLab has no pre-release flag), tarball and Docker image `X.Y.Z-rc.N`. The
-  image is not tagged `X.Y` or `latest`.
+  candidate" line; GitLab has no pre-release flag), GitHub release (marked as a pre-release),
+  tarball and Docker image `X.Y.Z-rc.N`. The image is not tagged `X.Y` or `latest`.
 - Do not run `start-dev`: `dev` keeps its `-dev` version. Fix the problems the candidate showed
   on `dev`, merge `dev` into `main`, and prepare the next candidate (`1.0.0-rc.2`), or the
   release itself (`1.0.0`).
@@ -113,6 +118,9 @@ differences:
 - **The tag is pushed but the release jobs failed** (for example the package registry is
   disabled): fix the CI on `dev`, then delete the tag on GitLab and locally and release again.
   Do this only while no GitLab release exists for that tag.
+- **Only `release:github` failed**: the GitLab release is published and the pipeline still passes,
+  with a warning. Fix the cause (usually an expired token, or a mirror that is late) and retry the
+  job. If a GitHub release already exists for the tag, delete that release (not the tag) first.
 - **A release is published and broken**: do not move its tag. Fix the problem and release
   `X.Y.(Z+1)`.
 
@@ -126,6 +134,7 @@ differences:
 | `release:verify-source` | builds that tarball inside the CI image with `--network none` (it gates the release)              |
 | `release:notes`         | `release-notes.md`: the version's section of `CHANGELOG.md`                                       |
 | `release:publish`       | the GitLab Release, with the notes and links to the tarball, checksum and image                   |
+| `release:github`        | a GitHub release on the mirror: same notes, tarball and checksum (may fail without failing the pipeline) |
 
 The sanitizer test image of a tag pipeline goes to `$CI_REGISTRY_IMAGE/ci:vX.Y.Z` and never
 takes the version tag.
