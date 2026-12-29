@@ -43,6 +43,38 @@ So a pipeline starts with OpenScop passes and ends with `codegen-cloog`. A pass
 on the isl IR sits between a `to-isl` and a `to-openscop` pass: the pass manager
 rejects a pipeline where one is missing, and its error names the pass to insert.
 
+```mermaid
+flowchart TD
+    input(["C source with #pragma scop"])
+
+    subgraph passes[" "]
+        osl["<b>OpenScop IR</b><br/>param-context, pluto, skew, match, dump-osl"]
+        isl["<b>isl IR</b><br/>passes on the schedule tree"]
+        clast["<b>Clast IR</b><br/>clast-custom-vec-pragma"]
+    end
+
+    code["Generated scop code"]
+    emit["Preprocess macros if any,<br/>replace the scop in the source"]
+    output(["Transformed C source"])
+    headers(["Generated headers<br/>(trahrhe, maxcut)"])
+
+    input -->|"clan"| osl
+    osl -->|"to-isl"| isl
+    isl -->|"to-openscop"| osl
+    osl -->|"codegen-clast, param-tiling<br/>or isl-tpz-tiling"| clast
+    clast -->|"codegen-cloog"| code
+    code --> emit
+    emit --> output
+    clast -.->|"tiling passes only"| headers
+    headers -.->|"#include"| output
+```
+
+The frame is the JSON pipeline. Passes named in a box keep the IR, passes on an
+arrow change it. `codegen-cloog` also accepts the OpenScop IR directly: it then
+builds the Clast itself. With `--readscop`, an OpenScop file replaces the C
+source, for analysis and dump pipelines only: assembling a C output needs the
+original C input.
+
 ## Existing passes
 
 | uuid                      | IR in → out         | Purpose                                                  | Doc                                                |
