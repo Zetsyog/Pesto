@@ -3,7 +3,7 @@
 libpesto (`pesto::pesto`, C++23) is what the `pesto` command is built on: a pass manager, the
 passes of [passes.md](passes.md), and the intermediate representations they work on. Use it to
 run passes from your own program, or to write new passes. [cmake.md](cmake.md) explains how to
-link it.
+link it, and [architecture.md](architecture.md) shows how its parts interact.
 
 The C++ API is stable within 1.x: source compatible, with no ABI promise
 ([stability.md](stability.md#c-api-of-libpesto)). The headers are under `<pesto/...>`
