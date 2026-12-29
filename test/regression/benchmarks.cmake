@@ -10,6 +10,11 @@ option(PESTO_ENABLE_BENCH_REGRESSIONS "Run PolyBench and NPDP kernels as regress
 if(NOT PESTO_ENABLE_BENCH_REGRESSIONS)
 	return()
 endif()
+# The kernels are C files.
+if(NOT PESTO_WITH_CLAN)
+	set_property(GLOBAL APPEND PROPERTY PESTO_TESTS_LEFT_OUT bench-*)
+	return()
+endif()
 
 include(FetchContent)
 # SOURCE_SUBDIR points nowhere: these are plain source trees, never built.
@@ -74,6 +79,12 @@ set(PESTO_BENCH_POLYCC
 # Extra polycc flags for the Pluto reference pipeline.
 set(PESTO_BENCH_POLYCC_FLAGS_heat-3d --nocloogbacktrack)
 
+# iscc comes with trahrhe; only the tpz pipeline needs it.
+set(_pesto_bench_iscc_args "")
+if(TARGET pesto::iscc)
+	set(_pesto_bench_iscc_args --iscc "$<TARGET_FILE:pesto::iscc>")
+endif()
+
 # _pesto_bench_command(<suite> <kernel> <pipeline> <work-dir> <out-var>)
 function(_pesto_bench_command suite kernel pipeline work_dir var)
 	get_filename_component(name "${kernel}" NAME)
@@ -112,8 +123,7 @@ function(_pesto_bench_command suite kernel pipeline work_dir var)
 		"${Python3_EXECUTABLE}"
 		--gen-maxcut
 		"${PROJECT_SOURCE_DIR}/utilities/gen_maxcut.py"
-		--iscc
-		"$<TARGET_FILE:pesto::iscc>"
+		${_pesto_bench_iscc_args}
 		"--polycc=${PESTO_BENCH_POLYCC}"
 		"--polycc-flags=${PESTO_BENCH_POLYCC_FLAGS_${name}}"
 		PARENT_SCOPE
@@ -187,6 +197,27 @@ function(_pesto_bench_rows var)
 			list(REMOVE_ITEM probed pluto)
 			list(REMOVE_ITEM tested pluto)
 		endif()
+		# Leave out the pipelines whose passes this build does not have ("pluto" runs polycc).
+		foreach(pipeline IN LISTS probed)
+			if(pipeline STREQUAL "pluto")
+				continue()
+			elseif(pipeline STREQUAL "default")
+				set(where PASSES codegen-cloog)
+			elseif(pipeline STREQUAL "handtuned")
+				set(where CONFIGS "${PESTO_BENCH_HANDTUNED_DIR}/${suite}/${name}.json")
+			else()
+				set(where CONFIGS "${CMAKE_CURRENT_SOURCE_DIR}/pipelines/${pipeline}.json.in")
+			endif()
+			set(test bench-${suite}-${name}-${pipeline})
+			if(NOT pipeline IN_LIST tested)
+				set(test probe-${suite}-${name}-${pipeline})
+			endif()
+			pesto_pipeline_available(available ${test} ${where})
+			if(NOT available)
+				list(REMOVE_ITEM probed ${pipeline})
+				list(REMOVE_ITEM tested ${pipeline})
+			endif()
+		endforeach()
 		list(JOIN probed "," probed)
 		list(JOIN tested "," tested)
 		list(APPEND rows "${suite}|${kernel}|${probed}|${tested}")

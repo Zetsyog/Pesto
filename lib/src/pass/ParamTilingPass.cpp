@@ -42,7 +42,6 @@
 #include <pesto/pass/CloogCodegenPass.hpp>
 #include <pesto/pass/ParamTilingPass.hpp>
 #include <pesto/pass/Pass.hpp>
-#include <pesto/pass/PlutoPass.hpp>
 #include <pesto/support/clast.h>
 #include <pesto/support/isl.h>
 #include <pesto/support/osl.h>

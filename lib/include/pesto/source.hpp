@@ -12,9 +12,11 @@
 #include <string>
 
 #include <pesto/Bundle.hpp>
+#include <pesto/config.hpp>
 
 namespace pesto {
 
+#if PESTO_HAS_CLAN
 /**
  * Reads the scop of a C file with clan, for a source-to-source run ending in emit_source().
  *
@@ -22,8 +24,11 @@ namespace pesto {
  * write headers name them after `output_c`), and the scop's metadata::SourceRegion. Throws
  * std::runtime_error when the file cannot be read or holds no scop, std::invalid_argument when it
  * holds more than one scop or a scop without statements.
+ *
+ * Only in a libpesto built with clan (PESTO_HAS_CLAN).
  */
 Bundle read_source(const std::filesystem::path &input_c, const std::filesystem::path &output_c);
+#endif
 
 struct EmitOptions {
 	/**

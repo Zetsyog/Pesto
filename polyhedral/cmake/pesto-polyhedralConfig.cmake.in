@@ -12,8 +12,10 @@
 
 include(CMakeFindDependencyMacro)
 
+# PESTO_WITH_GMP: whether these libraries were built with GMP (see doc/polyhedral.md).
+set(PESTO_WITH_GMP @PESTO_WITH_GMP@)
 find_dependency(PkgConfig)
-if(NOT TARGET PkgConfig::GMP)
+if(PESTO_WITH_GMP AND NOT TARGET PkgConfig::GMP)
 	pkg_check_modules(GMP REQUIRED IMPORTED_TARGET gmp)
 endif()
 if(@PESTO_POLYHEDRAL_NEEDS_THREADS@)

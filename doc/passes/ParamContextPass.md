@@ -5,6 +5,8 @@ OpenScop IR, so every later pass sees the constraint: Pluto, the tiling passes
 and code generation. The generated code is only correct for parameter values
 that satisfy it.
 
+Built with `PESTO_BUILD_PASSES`: it needs no optional library ([cmake.md](../cmake.md#optional-libraries-and-passes)).
+
 ```json
 {
     "passes": [

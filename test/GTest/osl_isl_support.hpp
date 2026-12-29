@@ -22,18 +22,28 @@
 #include <isl/union_map.h>
 
 #include <osl/generic.h>
+#include <osl/macros.h>
 #include <osl/relation.h>
 #include <osl/relation_list.h>
 #include <osl/scop.h>
 #include <osl/statement.h>
 
+#include <pesto/config.hpp>
 #include <pesto/ir/OpenScopIR.hpp>
 #include <pesto/ir/OslIsl.hpp>
 #include <pesto/source.hpp>
 
+/** Skips the test unless `feature`, a PESTO_HAS_* macro of pesto/config.hpp, is 1. */
+#define PESTO_TEST_REQUIRES(feature)                                                                                   \
+	if (!(feature))                                                                                                    \
+	GTEST_SKIP() << "pesto was built without " #feature
+
 namespace osl_isl_test {
 
 namespace fs = std::filesystem;
+
+/** The precision of the test relations: multiple precision, or 64 bits in a pesto without GMP. */
+inline constexpr int kTestPrecision = PESTO_HAS_GMP ? OSL_PRECISION_MP : OSL_PRECISION_DP;
 using pesto::ir::IslScop;
 
 struct CtxDeleter {
@@ -164,9 +174,15 @@ inline std::vector<fs::path> files_in(const fs::path &dir, std::string_view exte
 	return files;
 }
 
+// Without clan, the tests that read C files start with PESTO_TEST_REQUIRES(PESTO_HAS_CLAN).
 inline Scop read_c(const fs::path &file, const fs::path &dir) {
+#if PESTO_HAS_CLAN
 	pesto::Bundle bundle = pesto::read_source(file, dir / file.filename());
 	return Scop(bundle.ir<pesto::ir::OpenScopIR>().release());
+#else
+	(void)dir;
+	throw std::logic_error("reading " + file.string() + " needs clan");
+#endif
 }
 
 inline Scop read_osl(const fs::path &file) {

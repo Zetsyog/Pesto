@@ -16,8 +16,6 @@
 #include <isl/schedule.h>
 #include <isl/union_set.h>
 
-#include <cloog/cloog.h>
-
 #include <osl/extensions/loop.h>
 #include <osl/extensions/scatnames.h>
 #include <osl/generic.h>
@@ -100,7 +98,7 @@ void write_loops(osl_scop_p scop, const std::vector<detail::ParallelLoop> &loops
 		for (std::size_t k = 0; k < loop.statements.size(); ++k)
 			entry->stmt_ids[k] = (int)loop.statements[k] + 1;
 		entry->private_vars = strdup(privates.c_str());
-		entry->directive = CLAST_PARALLEL_OMP;
+		entry->directive = OSL_LOOP_DIRECTIVE_PARALLEL;
 		osl_loop_add(entry, &head);
 	}
 	if (head != nullptr)

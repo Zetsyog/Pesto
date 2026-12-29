@@ -5,6 +5,8 @@ Rewrites the scattering of every statement with a user-given affine skewing
 the skewed dependence distance vectors must fall in the `(1,0)`-`(1,1)` cone,
 and the pass checks this itself and fails with a precise message if they do not.
 
+Built with `PESTO_BUILD_PASSES`: it needs no optional library ([cmake.md](../cmake.md#optional-libraries-and-passes)).
+
 Input and output: OpenScop IR. The input scattering must be the identity, so run
 Pluto with `"identity": true` (and no tiling) first.
 

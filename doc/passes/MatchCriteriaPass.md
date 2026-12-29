@@ -3,6 +3,8 @@
 Runs one of two sub-pipelines depending on a condition on the scop (`match`).
 It lets a single configuration handle kernels of different shapes.
 
+Built with `PESTO_BUILD_PASSES` and `PESTO_WITH_MUPARSER` ([cmake.md](../cmake.md#optional-libraries-and-passes)).
+
 Input and output: OpenScop IR. The pass declares OpenScop IR as its output, so
 keep code generation (`codegen-cloog`, tiling passes that produce a clast) after
 `match`, not inside a branch.

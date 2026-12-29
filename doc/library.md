@@ -3,12 +3,17 @@
 libpesto (`pesto::pesto`, C++23) is what the `pesto` command is built on: a pass manager, the
 passes of [passes.md](passes.md), and the intermediate representations they work on. Use it to
 run passes from your own program, or to write new passes. [cmake.md](cmake.md) explains how to
-link it.
+link it, and [architecture.md](architecture.md) shows how its parts interact.
 
 The C++ API is stable within 1.x: source compatible, with no ABI promise
 ([stability.md](stability.md#c-api-of-libpesto)). The headers are under `<pesto/...>`
 (`<pesto/pesto.hpp>` includes them all), and the library's public link interface brings in those
 of isl, OpenScop, CLooG, Pluto, PolyLib, trahrhe and spdlog ([polyhedral.md](polyhedral.md)).
+
+A libpesto may be built without some of these libraries, and the passes that need them
+([cmake.md](cmake.md#optional-libraries-and-passes)). `<pesto/config.hpp>` says what it has:
+test `PESTO_HAS_PLUTO`, `PESTO_HAS_PASS_TPZ_TILING`, ... (each `1` or `0`) before using an
+optional part, for code that must build against any libpesto.
 
 ## Running passes
 
@@ -91,7 +96,7 @@ bundle = passes.run(std::move(bundle));
 pesto::emit_source(bundle); // writes kernel.pesto.c
 ```
 
-`read_source` extracts the scop with clan and records where it is in the file
+`read_source` (only with `PESTO_HAS_CLAN`) extracts the scop with clan and records where it is in the file
 (`metadata::SourceRegion`) and both paths (`metadata::FileInfo`: tiling passes write their
 headers next to the output, named after it, and throw `std::invalid_argument` when a bundle
 without a `FileInfo` needs one). `load_pipeline` (or `load_pipeline_from_string`) reads the same JSON

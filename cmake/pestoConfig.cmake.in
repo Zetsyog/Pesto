@@ -9,6 +9,10 @@
 # Components are polyhedral library names: find_package(pesto REQUIRED COMPONENTS isl polylib) fails
 # unless pesto::isl and pesto::polylib exist. The C++ API of libpesto is experimental (see
 # doc/stability.md); the target names and the components are stable.
+#
+# PESTO_WITH_<LIB> (CLAN, CLOOG, PLUTO, TRAHRHE, MUPARSER, GMP), PESTO_SHARED_LGPL and
+# PESTO_BUILD_PASSES say what this pesto was built with, and PESTO_BUILT_PASSES lists the uuids of
+# its passes (see doc/cmake.md).
 
 @PACKAGE_INIT@
 
@@ -19,7 +23,21 @@ find_dependency(
 	pesto-polyhedral @PROJECT_VERSION@ EXACT PATHS "${CMAKE_CURRENT_LIST_DIR}/.." NO_DEFAULT_PATH
 )
 find_dependency(spdlog)
-find_dependency(muparser)
+
+# cmake-format: off
+set(PESTO_WITH_CLAN @PESTO_WITH_CLAN@)
+set(PESTO_WITH_CLOOG @PESTO_WITH_CLOOG@)
+set(PESTO_WITH_PLUTO @PESTO_WITH_PLUTO@)
+set(PESTO_WITH_TRAHRHE @PESTO_WITH_TRAHRHE@)
+set(PESTO_WITH_MUPARSER @PESTO_WITH_MUPARSER@)
+set(PESTO_WITH_GMP @PESTO_WITH_GMP@)
+set(PESTO_SHARED_LGPL @PESTO_SHARED_LGPL@)
+set(PESTO_BUILD_PASSES @PESTO_BUILD_PASSES@)
+set(PESTO_BUILT_PASSES "@PESTO_BUILT_PASSES@")
+# cmake-format: on
+if(PESTO_WITH_MUPARSER)
+	find_dependency(muparser)
+endif()
 
 include(${CMAKE_CURRENT_LIST_DIR}/pestoTargets.cmake)
 

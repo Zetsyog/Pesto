@@ -4,12 +4,13 @@ option(PESTO_ENABLE_SANITIZERS
 	   "Instrument PESTO with AddressSanitizer and UndefinedBehaviorSanitizer" OFF
 )
 
-foreach(pesto_checked_target IN ITEMS pesto pesto-cli pesto_gtest)
+foreach(pesto_checked_target IN ITEMS pesto pesto-cli pesto_gtest pesto_header_check)
 	if(NOT TARGET ${pesto_checked_target})
 		continue() # not built (PESTO_BUILD_LIB, PESTO_BUILD_CLI, PESTO_BUILD_TESTS)
 	endif()
 	# Warnings for pesto's own code only (not the fetched dependencies, nor a parent project).
-	target_compile_options(${pesto_checked_target} PRIVATE -Wall -Wextra)
+	# -Werror=undef: a PESTO_HAS_* macro read before pesto/config.hpp would silently be 0.
+	target_compile_options(${pesto_checked_target} PRIVATE -Wall -Wextra -Werror=undef)
 	target_compile_definitions(
 		${pesto_checked_target} PRIVATE $<$<CONFIG:Debug>:_GLIBCXX_ASSERTIONS>
 	)

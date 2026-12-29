@@ -2,6 +2,8 @@
 
 Trapezoidal tiling (`isl-tpz-tiling`).
 
+Built with `PESTO_BUILD_PASSES`, `PESTO_WITH_TRAHRHE` and `PESTO_WITH_CLOOG` ([cmake.md](../cmake.md#optional-libraries-and-passes)).
+
 ```json
 {
     "passes": [

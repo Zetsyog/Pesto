@@ -17,8 +17,10 @@
 #include <stdexcept>
 #include <vector>
 
-#include <clan/clan.h>
 #include <osl/osl.h>
+#if PESTO_HAS_CLAN
+#include <clan/clan.h>
+#endif
 
 #include <pesto/byproduct/HeaderFile.hpp>
 #include <pesto/byproduct/OutputSourceFile.hpp>
@@ -196,6 +198,7 @@ void run_formatter(const std::string &formatter, const std::filesystem::path &ta
 
 } // namespace
 
+#if PESTO_HAS_CLAN
 Bundle read_source(const std::filesystem::path &input_c, const std::filesystem::path &output_c) {
 	FILE *in = fopen(input_c.c_str(), "r");
 	if (in == nullptr) {
@@ -232,6 +235,7 @@ Bundle read_source(const std::filesystem::path &input_c, const std::filesystem::
 	}
 	return bundle;
 }
+#endif
 
 void emit_source(const Bundle &bundle, const EmitOptions &options) {
 	auto generated = output_source_file(bundle);

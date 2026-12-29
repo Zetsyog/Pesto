@@ -27,10 +27,20 @@ install(
 	EXPORT pestoTargets
 	ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
 )
-install(DIRECTORY ${PESTO_SOURCE_HEADER_DIR}/pesto DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-install(FILES ${PESTO_BINARY_HEADER_DIR}/pesto/version.hpp
-		DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/pesto
-)
+# The headers of this build (PESTO_PUBLIC_HEADERS, from lib/CMakeLists.txt): not those of the parts
+# left out. config.hpp and version.hpp are generated.
+foreach(header IN LISTS PESTO_PUBLIC_HEADERS)
+	get_filename_component(dir ${header} DIRECTORY)
+	if(EXISTS ${PESTO_SOURCE_HEADER_DIR}/${header})
+		install(FILES ${PESTO_SOURCE_HEADER_DIR}/${header}
+				DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/${dir}
+		)
+	else()
+		install(FILES ${PESTO_BINARY_HEADER_DIR}/${header}
+				DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/${dir}
+		)
+	endif()
+endforeach()
 install(
 	EXPORT pestoTargets
 	NAMESPACE pesto::
