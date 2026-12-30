@@ -6,6 +6,7 @@ Backgrounds are transparent: use `-light` on light backgrounds and `-dark` on da
 | File | Use |
 |---|---|
 | pesto-banner-light/dark.svg | Full logo: leaf + {pesto} |
+| pesto-banner.svg | Full logo that follows the page colour scheme; use it as the `<img>` fallback, since GitLab strips `<picture>` and `<source>` |
 | pesto-leaf-light/dark.svg | Leaf mark only |
 | pesto-wordmark-light/dark.svg | {pesto} only |
 | favicon.svg | Favicon that switches to the dark colours when the browser is in dark mode |
@@ -28,7 +29,8 @@ Backgrounds are transparent: use `-light` on light backgrounds and `-dark` on da
 ```markdown
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pesto-banner-dark.svg">
-  <img src="pesto-banner-light.svg" alt="pesto" height="96">
+  <source media="(prefers-color-scheme: light)" srcset="pesto-banner-light.svg">
+  <img src="pesto-banner.svg" alt="pesto" height="96">
 </picture>
 ```
 

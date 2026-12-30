@@ -1,7 +1,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="doc/assets/pesto-logo/pesto-banner-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="doc/assets/pesto-logo/pesto-banner-light.svg">
-  <img alt="pesto" src="doc/assets/pesto-logo/pesto-banner-light.svg" width="320">
+  <img alt="pesto" src="doc/assets/pesto-logo/pesto-banner.svg" width="320">
 </picture>
 
 # Pesto &#x1F90C;
